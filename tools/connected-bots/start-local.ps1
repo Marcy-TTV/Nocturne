@@ -1,0 +1,55 @@
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$directory = Join-Path $project 'serveur-nocturne-local'
+$paper = Join-Path $project 'serveur-test/paper.jar'
+$plugin = Join-Path $project 'build/libs/Nocturne-1.0.0-dev.jar'
+$jdk = Get-ChildItem (Join-Path $project '.tools') -Directory -Filter 'jdk*' | Select-Object -First 1
+if (!$jdk -or !(Test-Path (Join-Path $jdk.FullName 'bin/java.exe'))) { throw 'Java 25 est introuvable.' }
+if (!(Test-Path $paper) -or !(Test-Path $plugin)) { throw 'Le JAR Paper ou Nocturne est introuvable. Lancez compiler.bat si necessaire.' }
+
+New-Item -ItemType Directory -Force $directory | Out-Null
+$lock = [IO.File]::Open((Join-Path $directory 'launcher.lock'), 'OpenOrCreate', 'Write', 'None')
+try {
+    $properties = Join-Path $directory 'server.properties'
+    $template = Join-Path $PSScriptRoot 'server.local.properties'
+    if (!(Test-Path $properties)) { Copy-Item $template $properties }
+    $required = @{
+        'server-ip' = '127.0.0.1'
+        'server-port' = '25576'
+        'online-mode' = 'false'
+        'enforce-secure-profile' = 'false'
+        'enable-query' = 'false'
+        'enable-rcon' = 'false'
+        'enable-jmx-monitoring' = 'false'
+        'management-server-enabled' = 'false'
+    }
+    $settings = Get-Content -LiteralPath $properties
+    foreach ($key in $required.Keys) {
+        $matchesForKey = @($settings | Where-Object { $_ -match ('^\s*' + [regex]::Escape($key) + '\s*[:=]') })
+        if ($matchesForKey.Count -ne 1 -or $matchesForKey[0] -cne "$key=$($required[$key])") {
+            throw "Le serveur local exige $key=$($required[$key]). Corrigez uniquement serveur-nocturne-local/server.properties."
+        }
+    }
+    $eula = Join-Path $directory 'eula.txt'
+    if (!(Test-Path $eula)) {
+        Write-Host 'Conditions Minecraft : https://aka.ms/MinecraftEULA'
+        if ((Read-Host "Tapez O si vous acceptez les conditions pour ce serveur de test") -ine 'O') { return }
+        'eula=true' | Set-Content -LiteralPath $eula -Encoding Ascii
+    }
+    $plugins = New-Item -ItemType Directory -Force (Join-Path $directory 'plugins')
+    Copy-Item $paper (Join-Path $directory 'paper.jar') -Force
+    Copy-Item $plugin (Join-Path $plugins.FullName 'Nocturne-1.0.0-dev.jar') -Force
+    $vanilla = Join-Path $project 'serveur-test/cache/mojang_26.3.jar'
+    $localCache = Join-Path $directory 'cache'
+    if ((Test-Path $vanilla) -and !(Test-Path (Join-Path $localCache 'mojang_26.3.jar'))) {
+        New-Item -ItemType Directory -Force $localCache | Out-Null
+        Copy-Item $vanilla $localCache
+    }
+    Write-Host 'Minecraft Java 26.3 : 127.0.0.1:25576'
+    Write-Host 'Console : op VOTRE_PSEUDO, puis /nocturne test en jeu. Pour arreter : stop.'
+    Push-Location $directory
+    try {
+        & (Join-Path $jdk.FullName 'bin/java.exe') '-Dnocturne.localOfflineBots=true' -Xms1G -Xmx3G -jar paper.jar --host 127.0.0.1 --port 25576 --nogui
+        exit $LASTEXITCODE
+    } finally { Pop-Location }
+} finally { $lock.Dispose() }

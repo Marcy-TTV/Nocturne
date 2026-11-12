@@ -1,0 +1,31 @@
+# NOCTURNE | LOUP-GAROU — configuration du prochain lobby.
+minimum-players: 6
+maximum-players: 24
+reconnect-grace-seconds: 60
+public-vote: true
+reveal-dead-roles: true
+sounds: true
+effects-intensity: 1
+resource-pack:
+  enabled: false
+  url: ''
+  sha1: ''
+  required: false
+timers:
+  role-reveal: 12
+  night-transition: 8
+  cupid: 15
+  guard: 15
+  seer: 15
+  pack: 30
+  white-wolf: 15
+  witch: 20
+  raven: 15
+  dawn: 8
+  mayor-election: 45
+  day-discussion: 120
+  day-vote: 75
+  tie-break: 20
+  shoot: 15
+  successor: 15
+  game-end: 20

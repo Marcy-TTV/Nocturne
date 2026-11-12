@@ -1,0 +1,17 @@
+name: Nocturne
+version: '${version}'
+main: fr.marcy.nocturne.bootstrap.NocturnePlugin
+api-version: '26.3'
+description: Loup-Garou Nocturne, jeu de déduction sociale automatisé
+authors: [Marcy]
+website: https://github.com/Marcy-TTV/Loup-Garou-Marcy
+commands:
+  nocturne:
+    description: Ouvre l’administration ou le laboratoire de Nocturne
+    usage: /nocturne <admin|test>
+    aliases: [lg]
+    permission: nocturne.admin
+permissions:
+  nocturne.admin:
+    description: Administrer les parties Nocturne
+    default: op

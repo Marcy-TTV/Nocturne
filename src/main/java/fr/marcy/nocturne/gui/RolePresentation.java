@@ -1,0 +1,51 @@
+package fr.marcy.nocturne.gui;
+
+import fr.marcy.nocturne.role.RoleId;
+import org.bukkit.Material;
+
+/** Vanilla fallback artwork keeps the game usable without a resource pack. */
+public final class RolePresentation {
+    private RolePresentation() {}
+    public static Material icon(RoleId role) {
+        return switch (role.name()) {
+            case "WOLF", "WEREWOLF" -> Material.RED_DYE;
+            case "SEER" -> Material.ENDER_EYE;
+            case "WITCH" -> Material.POTION;
+            case "GUARD", "GUARDIAN" -> Material.SHIELD;
+            case "HUNTER" -> Material.BOW;
+            case "CUPID" -> Material.PINK_DYE;
+            case "RAVEN" -> Material.FEATHER;
+            case "WHITE_WOLF" -> Material.WHITE_DYE;
+            case "JESTER", "FOOL" -> Material.CARVED_PUMPKIN;
+            default -> Material.WHEAT;
+        };
+    }
+    public static String name(RoleId role) {
+        return switch (role.name()) {
+            case "WOLF", "WEREWOLF" -> "Loup-Garou";
+            case "SEER" -> "Voyante";
+            case "WITCH" -> "Sorcière";
+            case "GUARD", "GUARDIAN" -> "Salvateur";
+            case "HUNTER" -> "Chasseur";
+            case "CUPID" -> "Cupidon";
+            case "RAVEN" -> "Corbeau";
+            case "WHITE_WOLF" -> "Loup-Garou Blanc";
+            case "JESTER", "FOOL" -> "Bouffon";
+            default -> "Villageois";
+        };
+    }
+    public static String description(RoleId role) {
+        return switch (role.name()) {
+            case "WOLF", "WEREWOLF" -> "Votez avec la meute la nuit. Éliminez le Village.";
+            case "SEER" -> "La nuit, découvrez secrètement le rôle d'une personne.";
+            case "WITCH" -> "Une potion de vie et une de mort pour toute la partie.";
+            case "GUARD", "GUARDIAN" -> "Protégez une personne. Changez de cible chaque nuit.";
+            case "HUNTER" -> "À votre mort, choisissez une dernière cible.";
+            case "CUPID" -> "La première nuit, liez deux personnes par l'amour.";
+            case "RAVEN" -> "Votre cible recevra deux voix au prochain vote.";
+            case "WHITE_WOLF" -> "Gagnez seul. Attaquez un Loup les nuits paires.";
+            case "JESTER", "FOOL" -> "Faites-vous exécuter par le vote du Village.";
+            default -> "Discutez, observez et éliminez les Loups par le vote.";
+        };
+    }
+}

@@ -1,0 +1,19 @@
+# Présélection initiale de huit participants. Les identifiants restent stables.
+roles:
+  VILLAGER: 4
+  WEREWOLF: 2
+  SEER: 1
+  WITCH: 1
+  GUARD: 0
+  HUNTER: 0
+  CUPID: 0
+  RAVEN: 0
+  WHITE_WOLF: 0
+  JESTER: 0
+presets:
+  '6': { VILLAGER: 3, WEREWOLF: 1, SEER: 1, GUARD: 1 }
+  '8': { VILLAGER: 4, WEREWOLF: 2, SEER: 1, WITCH: 1 }
+  '12': { VILLAGER: 4, WEREWOLF: 3, SEER: 1, WITCH: 1, GUARD: 1, HUNTER: 1, CUPID: 1 }
+  '16': { VILLAGER: 6, WEREWOLF: 4, SEER: 1, WITCH: 1, GUARD: 1, HUNTER: 1, CUPID: 1, RAVEN: 1 }
+  '20': { VILLAGER: 7, WEREWOLF: 5, WHITE_WOLF: 1, SEER: 1, WITCH: 1, GUARD: 1, HUNTER: 1, CUPID: 1, RAVEN: 1, JESTER: 1 }
+  '24': { VILLAGER: 10, WEREWOLF: 6, WHITE_WOLF: 1, SEER: 1, WITCH: 1, GUARD: 1, HUNTER: 1, CUPID: 1, RAVEN: 1, JESTER: 1 }

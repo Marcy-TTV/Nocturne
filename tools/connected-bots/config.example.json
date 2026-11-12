@@ -1,0 +1,8 @@
+{
+  "minecraftPort": 25565,
+  "bridgeFile": "../../serveur-test/plugins/Nocturne/connected-bots-bridge.json",
+  "accounts": [
+    "PseudoMinecraft1",
+    "PseudoMinecraft2"
+  ]
+}

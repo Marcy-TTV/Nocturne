@@ -1,0 +1,275 @@
+package fr.marcy.nocturne.gui;
+
+import fr.marcy.nocturne.config.ConfigService;
+import fr.marcy.nocturne.game.GameController;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.player.Participant;
+import fr.marcy.nocturne.presentation.MessageService;
+import fr.marcy.nocturne.role.RoleAssignmentService;
+import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
+import fr.marcy.nocturne.world.ArenaManager;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+/** Configuration and supervision never expose a participant's secret role. */
+public final class AdminMenu {
+    private final GameController game;
+    private final ConfigService config;
+    private final ArenaManager arena;
+    private final MessageService messages;
+    private final RoleRegistry registry = new RoleRegistry();
+
+    public AdminMenu(GameController game, ConfigService config, ArenaManager arena, MessageService messages) {
+        this.game = game; this.config = config; this.arena = arena; this.messages = messages;
+    }
+
+    private boolean permitted(Player player) {
+        if (player.hasPermission("nocturne.admin")) return true;
+        messages.send(player, "admin.denied"); return false;
+    }
+    private boolean editable(Player player) {
+        if (!permitted(player)) return false;
+        if (game.session().phase() == GamePhase.IDLE || game.session().phase() == GamePhase.LOBBY) return true;
+        messages.send(player, "admin.locked"); return false;
+    }
+    private Consumer<org.bukkit.event.inventory.InventoryClickEvent> admin(Player player, Runnable action) {
+        return event -> { if (permitted(player)) action.run(); };
+    }
+    private Consumer<org.bukkit.event.inventory.InventoryClickEvent> edit(Player player, Runnable action) {
+        return event -> { if (editable(player)) action.run(); };
+    }
+    private GuiMenu back(Player player, String title) {
+        return new GuiMenu(54, title).button(45, Material.ARROW, "Retour", List.of(), admin(player, () -> open(player)))
+                .button(53, Material.BARRIER, "Fermer", List.of(), event -> player.closeInventory());
+    }
+
+    public void open(Player player) {
+        if (!permitted(player)) return;
+        GuiMenu menu = back(player, "NOCTURNE | Administration");
+        menu.button(10, Material.PLAYER_HEAD, "Participants", List.of("Présences et préparation, sans identités secrètes."), admin(player, () -> players(player)));
+        menu.button(12, Material.BOOK, "Distribution des rôles", List.of("Effectifs et présélections de 6 à 24."), admin(player, () -> roles(player)));
+        menu.button(14, Material.CLOCK, "Durées et déroulement", List.of("Les changements sont réservés au lobby."), admin(player, () -> timers(player)));
+        menu.button(16, Material.LANTERN, "Ambiance et effets", List.of(), admin(player, () -> presentation(player)));
+        menu.button(28, Material.MOSSY_STONE_BRICKS, "Arène", List.of(arena.ready() ? "Arène disponible" : "Générez ou définissez les emplacements."), admin(player, () -> arenas(player)));
+        menu.button(30, Material.PAPER, "Votes et règles", List.of(), admin(player, () -> rules(player)));
+        menu.button(32, Material.GOLD_INGOT, "Statistiques", List.of(), admin(player, () -> statistics(player)));
+        menu.button(34, Material.COMPARATOR, "Diagnostics", List.of(), admin(player, () -> diagnostics(player)));
+        GamePhase phase = game.session().phase();
+        String label = phase == GamePhase.IDLE || phase == GamePhase.LOBBY ? "Lancer la partie" : phase == GamePhase.PAUSED ? "Reprendre" : "Mettre en pause";
+        menu.button(49, Material.EMERALD_BLOCK, label, List.of("Phase : " + phase), admin(player, () -> {
+            if (game.session().phase() == GamePhase.IDLE || game.session().phase() == GamePhase.LOBBY) game.start(player);
+            else game.pauseResume(player);
+            open(player);
+        }));
+        menu.button(47, Material.REDSTONE_BLOCK, "Terminer la partie", List.of("Une confirmation est requise."), admin(player, () -> confirm(player, "Terminer la partie ?", game::forceStop)));
+        menu.button(51, Material.RED_BED, "Réinitialiser le lobby", List.of("Une confirmation est requise."), admin(player, () -> confirm(player, "Réinitialiser le lobby ?", game::resetLobby)));
+        menu.open(player);
+    }
+
+    private org.bukkit.inventory.ItemStack participantHead(Participant participant, List<String> lore) {
+        return game.genericHead(participant.id()) ? GuiMenu.item(Material.PLAYER_HEAD, participant.name(), lore)
+                : GuiMenu.head(participant.id(), participant.name(), lore);
+    }
+
+    private void players(Player player) {
+        GuiMenu menu = back(player, "Participants — préparation");
+        int slot = 0;
+        for (Participant participant : game.session().participants().values()) {
+            if (slot >= 36) break;
+            menu.button(slot++, participantHead(participant, List.of(
+                    Bukkit.getPlayer(participant.id()) == null ? "Déconnecté" : "Connecté",
+                    participant.ready() ? "Prêt" : "Pas prêt")), null);
+        }
+        menu.open(player);
+    }
+
+    private void roles(Player player) {
+        GuiMenu menu = back(player, "Distribution des rôles");
+        int slot = 0;
+        for (RoleId role : RoleId.values()) {
+            int value = config.roleCounts().getOrDefault(role.name(), 0);
+            menu.button(slot++, RolePresentation.icon(role), messages.roleName(role) + " : " + value,
+                    List.of("Gauche +1 ; droite −1", "Majuscule : pas de 5", registry.get(role).unique() ? "Rôle unique" : "Plusieurs exemplaires possibles"), event -> {
+                        if (!editable(player)) return;
+                        int delta = event.isShiftClick() ? 5 : 1;
+                        if (event.isRightClick()) delta = -delta;
+                        else if (!event.isLeftClick()) return;
+                        int max = registry.get(role).unique() ? 1 : 24;
+                        config.setRoleCount(role.name(), Math.max(0, Math.min(max, config.roleCounts().getOrDefault(role.name(), 0) + delta)));
+                        config.saveRoles(); roles(player);
+                    });
+        }
+        int count = game.session().participants().size();
+        int total = config.roleCounts().values().stream().mapToInt(Integer::intValue).sum();
+        menu.button(22, Material.COMPARATOR, total + " rôles / " + count + " participants", List.of("Les effectifs doivent correspondre exactement."), null);
+        int presetSlot = 27;
+        for (int size : new int[]{6, 8, 12, 16, 20, 24}) {
+            menu.button(presetSlot++, Material.CHEST, "Présélection " + size, List.of("Remplace la distribution configurée."), edit(player, () -> {
+                preset(size); roles(player);
+            }));
+        }
+        menu.button(35, Material.CRAFTING_TABLE, "Ajuster aux présents", List.of("Complète le palier précédent avec des Villageois."), edit(player, () -> {
+            if (count < 6 || count > 24) { player.sendMessage(Component.text("Il faut de 6 à 24 participants.")); return; }
+            preset(count); roles(player);
+        }));
+        menu.open(player);
+    }
+    private void preset(int size) {
+        new RoleAssignmentService().preset(size).forEach((role, count) -> config.setRoleCount(role.name(), count));
+        config.saveRoles();
+    }
+
+    private void timers(Player player) {
+        GuiMenu menu = back(player, "Durées — clic gauche + / droit −");
+        String[] keys = {"ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK", "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION", "DAY_VOTE", "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END"};
+        String[] labels = {"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Fin de partie"};
+        int[] defaults = {12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 20};
+        for (int i = 0; i < keys.length; i++) {
+            String key = keys[i]; String label = labels[i]; String configKey = key.equals("HUNTER") ? "shoot" : key.toLowerCase(java.util.Locale.ROOT).replace('_', '-'); int fallback = defaults[i];
+            boolean discussion = key.equals("DAY_DISCUSSION");
+            boolean vote = key.equals("DAY_VOTE") || key.equals("MAYOR_ELECTION");
+            boolean transition = List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "DAWN", "GAME_END").contains(key);
+            int min = discussion ? 30 : vote ? 20 : transition ? 3 : 5;
+            int max = discussion ? 300 : vote ? 180 : transition ? 30 : 60;
+            int step = discussion || vote ? 5 : 1;
+            int value = config.integer("timers." + configKey, fallback);
+            int displaySlot = i;
+            menu.button(displaySlot, Material.CLOCK, labels[i] + " : " + value + " s", List.of("Bornes : " + min + " à " + max + " secondes", "Majuscule : curseur numérique"), event -> {
+                if (!editable(player) || (!event.isLeftClick() && !event.isRightClick())) return;
+                if (event.isShiftClick()) {
+                    var token = game.session().token();
+                    AdminDialogs.number(game.plugin(), player, label, config.integer("timers." + configKey, fallback), min, max,
+                        () -> editable(player) && game.session().token().equals(token), selected -> {
+                            config.set("timers." + configKey, selected); config.saveConfig(); timers(player);
+                        }); return;
+                }
+                int delta = step * (event.isRightClick() ? -1 : 1);
+                config.set("timers." + configKey, Math.max(min, Math.min(max, config.integer("timers." + configKey, fallback) + delta)));
+                config.saveConfig(); timers(player);
+            });
+        }
+        menu.open(player);
+    }
+
+    private void toggle(GuiMenu menu, Player player, int slot, String key, String label, boolean fallback, Runnable reopen) {
+        boolean value = config.bool(key, fallback);
+        menu.button(slot, value ? Material.LIME_DYE : Material.GRAY_DYE, label + " : " + (value ? "oui" : "non"), List.of(), edit(player, () -> {
+            config.set(key, !config.bool(key, fallback)); config.saveConfig(); reopen.run();
+        }));
+    }
+    private void rules(Player player) {
+        GuiMenu menu = back(player, "Votes et règles");
+        toggle(menu, player, 10, "public-vote", "Votes publics", true, () -> rules(player));
+        toggle(menu, player, 12, "reveal-dead-roles", "Révéler les morts", true, () -> rules(player));
+        number(menu, player, 14, "minimum-players", "Minimum de participants", 6, 6, 24, () -> rules(player));
+        number(menu, player, 16, "reconnect-grace-seconds", "Grâce de reconnexion (secondes)", 60, 5, 600, () -> rules(player));
+        menu.button(22, Material.WRITABLE_BOOK, "Cases à cocher", List.of("Dialogue natif de configuration."), edit(player, () -> {
+            var token = game.session().token();
+            AdminDialogs.settings(game.plugin(), player, config.bool("public-vote", true), config.bool("reveal-dead-roles", true), config.bool("sounds", true),
+                () -> editable(player) && game.session().token().equals(token), values -> {
+                    config.set("public-vote", values.get(0)); config.set("reveal-dead-roles", values.get(1)); config.set("sounds", values.get(2));
+                    config.saveConfig(); rules(player);
+                });
+        }));
+        menu.open(player);
+    }
+    private void number(GuiMenu menu, Player player, int slot, String key, String label, int fallback, int min, int max, Runnable reopen) {
+        menu.button(slot, Material.COMPARATOR, label + " : " + config.integer(key, fallback), List.of("Gauche +1 / droite −1 ; Majuscule : curseur"), event -> {
+            if (!editable(player) || (!event.isLeftClick() && !event.isRightClick())) return;
+            if (event.isShiftClick()) {
+                var token = game.session().token();
+                AdminDialogs.number(game.plugin(), player, label, config.integer(key, fallback), min, max,
+                    () -> editable(player) && game.session().token().equals(token), value -> { config.set(key, value); config.saveConfig(); reopen.run(); }); return;
+            }
+            int delta = event.isRightClick() ? -1 : 1;
+            config.set(key, Math.max(min, Math.min(max, config.integer(key, fallback) + delta)));
+            config.saveConfig(); reopen.run();
+        });
+    }
+    private void presentation(Player player) {
+        GuiMenu menu = back(player, "Ambiance et effets");
+        toggle(menu, player, 10, "sounds", "Sons", true, () -> presentation(player));
+        number(menu, player, 12, "effects-intensity", "Intensité des effets", 1, 0, 3, () -> presentation(player));
+        menu.button(14, Material.PAINTING, "Pack facultatif : " + config.bool("resource-pack.enabled", false), List.of("URL HTTPS et SHA-1 à renseigner dans config.yml.", "Le jeu fonctionne sans pack."), edit(player, () -> {
+            if (!config.bool("resource-pack.enabled", false)) {
+                String url = config.config().getString("resource-pack.url", "");
+                String sha1 = config.config().getString("resource-pack.sha1", "");
+                if (!url.startsWith("https://") || !sha1.matches("[a-fA-F0-9]{40}")) {
+                    player.sendMessage(Component.text("Renseignez d'abord une URL HTTPS et une empreinte SHA-1 valide dans config.yml.")); return;
+                }
+            }
+            config.set("resource-pack.enabled", !config.bool("resource-pack.enabled", false)); config.saveConfig(); presentation(player);
+        }));
+        toggle(menu, player, 16, "resource-pack.required", "Exclure en cas de refus du pack", false, () -> presentation(player));
+        menu.open(player);
+    }
+
+    private void arenas(Player player) {
+        GuiMenu menu = back(player, "Arène et emplacements");
+        menu.button(10, Material.MOSS_BLOCK, "Générer le village Nocturne", List.of("Monde dédié, sans modification du monde principal.", "Un monde existant ne sera pas écrasé."), edit(player, () -> confirm(player, "Générer le village ?", () -> {
+            if (!editable(player)) return;
+            arena.generate(error -> { player.sendMessage(Component.text(error == null ? "Arène terminée." : error)); if (player.isOnline()) arenas(player); });
+        })));
+        menu.button(12, Material.ENDER_PEARL, "Visiter le centre", List.of(), admin(player, () -> {
+            if (!editable(player)) return;
+            if (arena.ready()) { player.closeInventory(); player.teleport(arena.center()); }
+            else player.sendMessage(Component.text("Aucune arène utilisable n'est configurée."));
+        }));
+        menu.button(14, Material.OAK_SIGN, "Ajouter ma position comme emplacement", List.of("Carte personnalisée : regardez vers le centre.", arena.spawns().size() + " emplacements actuellement configurés."), edit(player, () -> {
+            if (arena.generating()) { player.sendMessage(Component.text("La génération est en cours.")); return; }
+            try { arena.addSpawn(player.getLocation()); arenas(player); }
+            catch (IllegalArgumentException error) { player.sendMessage(Component.text(error.getMessage())); }
+        }));
+        menu.button(16, Material.TNT, "Effacer les emplacements", List.of("Ne supprime aucun bloc."), edit(player, () -> confirm(player, "Effacer les emplacements ?", () -> {
+            if (editable(player)) { arena.clearSpawns(); arenas(player); }
+        })));
+        menu.open(player);
+    }
+    private void statistics(Player player) {
+        GuiMenu menu = back(player, "Statistiques par participant");
+        int slot = 0;
+        for (Participant participant : game.session().participants().values()) {
+            if (slot >= 36) break;
+            String key = "players." + participant.id() + ".";
+            menu.button(slot++, participantHead(participant, List.of(
+                    "Parties : " + config.stats().getLong(key + "played"),
+                    "Victoires : " + config.stats().getLong(key + "wins"),
+                    "Village : " + config.stats().getLong(key + "village-wins"),
+                    "Meute : " + config.stats().getLong(key + "wolf-wins"),
+                    "Individuelles : " + config.stats().getLong(key + "individual-wins"),
+                    "Votes : " + config.stats().getLong(key + "votes"))), null);
+        }
+        menu.open(player);
+    }
+    private void diagnostics(Player player) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Phase : " + game.session().phase());
+        lines.add("Session : " + game.session().token().sessionId());
+        lines.add("Temps restant : " + game.session().remainingSeconds() + " s");
+        lines.add("Emplacements : " + arena.spawns().size());
+        lines.add("Génération : " + arena.generating());
+        lines.add("Java : " + System.getProperty("java.version"));
+        lines.add("Serveur : " + Bukkit.getVersion());
+        Map<RoleId, Integer> counts = new java.util.EnumMap<>(RoleId.class);
+        for (RoleId id : RoleId.values()) counts.put(id, config.roleCounts().getOrDefault(id.name(), 0));
+        lines.addAll(new RoleAssignmentService().validate(counts, game.session().participants().size(), config.integer("minimum-players", 6)));
+        GuiMenu menu = back(player, "Diagnostics — aucune identité secrète");
+        menu.button(13, Material.COMPARATOR, "État du serveur", lines, null);
+        menu.open(player);
+    }
+
+    /** Confirmation is bound to the exact session and phase that opened it. */
+    private void confirm(Player player, String title, Runnable action) {
+        if (!permitted(player)) return;
+        var token = game.session().token();
+        AdminDialogs.confirm(game.plugin(), player, title,
+            () -> permitted(player) && game.session().token().equals(token), action);
+    }
+}

@@ -1,0 +1,154 @@
+package fr.marcy.nocturne.listener;
+
+import fr.marcy.nocturne.game.GameController;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.gui.GuiMenu;
+import fr.marcy.nocturne.player.Participant;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+
+public final class GameListener implements Listener {
+    private final GameController controller;
+    private final Predicate<Player> practiceJournal;
+    private final Consumer<Player> practiceQuit;
+    public GameListener(GameController controller, Predicate<Player> practiceJournal, Consumer<Player> practiceQuit) {
+        this.controller = controller;
+        this.practiceJournal = practiceJournal;
+        this.practiceQuit = practiceQuit;
+    }
+    @EventHandler public void join(PlayerJoinEvent event) { controller.join(event.getPlayer()); }
+    @EventHandler public void quit(PlayerQuitEvent event) {
+        practiceQuit.accept(event.getPlayer());
+        controller.quit(event.getPlayer());
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void click(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (event.getView().getTopInventory().getHolder() instanceof GuiMenu menu) {
+            event.setCancelled(true);
+            // Inventory replacement is forbidden inside InventoryClickEvent by Bukkit.
+            // Check that the same owned view is still open before invoking its callback.
+            if (event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
+            if (!event.isLeftClick() && !event.isRightClick()) return;
+            Runnable action = menu.deferredClick(event);
+            if (action == null) return;
+            var game = controller.session(); var token = game.token();
+            Bukkit.getScheduler().runTask(controller.plugin(), () -> {
+                if (player.isOnline() && player.getOpenInventory().getTopInventory() == menu.getInventory()
+                    && (menu.independent() || controller.current(game,token))) action.run();
+            });
+        } else if (controller.managed(player.getUniqueId()) && (!controller.lobby() || controller.isJournal(event.getCurrentItem()))) event.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void drag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof GuiMenu || controller.managed(event.getWhoClicked().getUniqueId()) && !controller.lobby()) event.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void journal(PlayerInteractEvent event) {
+        Player player = event.getPlayer(); if (!controller.managed(player.getUniqueId())) return;
+        if (controller.isJournal(event.getItem()) && event.getAction().isRightClick()) {
+            event.setCancelled(true);
+            if (!practiceJournal.test(player)) controller.menu().open(player);
+            return;
+        }
+        if (event.getAction().name().startsWith("LEFT_CLICK") && controller.seated(player.getUniqueId())) {
+            var hit = player.getWorld().rayTraceEntities(player.getEyeLocation(),player.getEyeLocation().getDirection(),35,0.5,
+                entity -> entity instanceof Player target && !target.getUniqueId().equals(player.getUniqueId()) && controller.managed(target.getUniqueId()));
+            if (hit != null && hit.getHitEntity() instanceof Player target) controller.publicVote(player,target.getUniqueId());
+        }
+        if (protectedPlayer(player)) event.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void attack(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player attacker && controller.managed(attacker.getUniqueId())) {
+            if (event.getEntity() instanceof Player target && controller.managed(target.getUniqueId())) controller.publicVote(attacker,target.getUniqueId());
+            if (protectedPlayer(attacker)) event.setCancelled(true);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void damage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && protectedPlayer(player)) event.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void interactEntity(PlayerInteractEntityEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void interactEntityAt(PlayerInteractAtEntityEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void move(PlayerMoveEvent event) {
+        if (!controller.seated(event.getPlayer().getUniqueId()) || event.getTo() == null) return;
+        Location seat = controller.seat(event.getPlayer().getUniqueId()); if (seat == null) return;
+        Location to = event.getTo();
+        if (to.getWorld() != seat.getWorld() || to.distanceSquared(seat) > 0.01) {
+            Location corrected = seat.clone(); corrected.setYaw(to.getYaw()); corrected.setPitch(to.getPitch()); event.setTo(corrected);
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void teleport(PlayerTeleportEvent event) {
+        if (!controller.seated(event.getPlayer().getUniqueId()) || event.getTo() == null) return;
+        Location seat = controller.seat(event.getPlayer().getUniqueId());
+        if (seat != null && (event.getTo().getWorld() != seat.getWorld() || event.getTo().distanceSquared(seat) > 0.01)) event.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST) public void breakBlock(BlockBreakEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void placeBlock(BlockPlaceEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void drop(PlayerDropItemEvent event) { if (controller.managed(event.getPlayer().getUniqueId())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void swap(PlayerSwapHandItemsEvent event) { if (controller.managed(event.getPlayer().getUniqueId())) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void pickup(EntityPickupItemEvent event) { if (event.getEntity() instanceof Player player && protectedPlayer(player)) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void hunger(FoodLevelChangeEvent event) { if (event.getEntity() instanceof Player player && protectedPlayer(player)) event.setCancelled(true); }
+    @EventHandler(priority=EventPriority.HIGHEST) public void chat(AsyncChatEvent event) {
+        Player sender = event.getPlayer(); if (!controller.managed(sender.getUniqueId())) return;
+        event.setCancelled(true); Component message = event.message();
+        GameController.ChatContext context = controller.chatContext();
+        // Read every mutable rules property on the server thread, never on chat's async thread.
+        Bukkit.getScheduler().runTask(controller.plugin(), () -> {
+            if (context != null && controller.current(context.game(),context.token())) routeChat(sender,message);
+        });
+    }
+    private void routeChat(Player sender, Component message) {
+        if (!sender.isOnline() || !controller.managed(sender.getUniqueId())) return;
+        var session = controller.session(); Participant source = session.participants().get(sender.getUniqueId());
+        boolean dead = !controller.lobby() && (source == null || !source.alive());
+        boolean night = session.phase() == GamePhase.NIGHT_ACTIONS;
+        boolean wolves = night && session.turn() != null && session.turn().name().equals("PACK") && source != null && wolf(source);
+        boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION || session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK || session.phase() == GamePhase.GAME_END;
+        if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
+        Component text = Component.text(dead ? "[Spectateurs] " : wolves ? "[Meute] " : "[Village] ",dead ? NamedTextColor.GRAY : wolves ? NamedTextColor.RED : NamedTextColor.GREEN)
+            .append(Component.text(sender.getName() + " : ",NamedTextColor.WHITE)).append(message);
+        for (Player recipient : Bukkit.getOnlinePlayers()) {
+            if (!controller.managed(recipient.getUniqueId())) continue;
+            Participant target = session.participants().get(recipient.getUniqueId());
+            if (dead && target != null && target.alive()) continue;
+            if (wolves && (target == null || !target.alive() || !wolf(target))) continue;
+            recipient.sendMessage(text);
+        }
+    }
+    private static boolean wolf(Participant p) { return p.role() != null && (p.role().name().equals("WEREWOLF") || p.role().name().equals("WHITE_WOLF")); }
+    private boolean protectedPlayer(Player player) {
+        return controller.managed(player.getUniqueId()) && (controller.seated(player.getUniqueId()) || controller.arena().world() != null && player.getWorld() == controller.arena().world());
+    }
+    @EventHandler public void packStatus(PlayerResourcePackStatusEvent event) {
+        if (!controller.managed(event.getPlayer().getUniqueId())) return;
+        String status = event.getStatus().name();
+        controller.packLoaded(event.getPlayer(),status.equals("SUCCESSFULLY_LOADED"));
+        if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.config().bool("resource-pack.required",false)) {
+            event.getPlayer().kick(Component.text("Ce serveur demande le pack Nocturne. Activez les packs du serveur pour revenir."));
+        }
+    }
+}

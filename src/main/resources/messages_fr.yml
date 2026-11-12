@@ -1,0 +1,132 @@
+prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> '
+lobby:
+  welcome: '<color:#E5B95B>Bienvenue au village.</color> <gray>Ouvrez votre Journal pour découvrir les règles et vous préparer.</gray>'
+  joined: '<gray><player> rejoint le village.</gray>'
+  ready: '<color:#68B887>Vous êtes prêt. Le village attend les derniers habitants.</color>'
+  unready: '<gray>Vous prenez encore un instant pour vous préparer.</gray>'
+  full: '<color:#C43B3B>Le village accueille déjà 24 participants. Vous restez spectateur.</color>'
+  journal: '<color:#E5B95B>Journal de Nocturne</color>'
+role:
+  title: '<color:#B78BE6><bold><role></bold></color>'
+  subtitle: '<gray><description></gray>'
+  assigned: '<color:#E5B95B>Votre rôle : <role>.</color> <gray><description></gray>'
+  pack: '<color:#C43B3B>Votre meute : <players>.</color>'
+  lover: '<color:#B78BE6>Votre destin est lié à celui de <player>. Si l’un de vous tombe, l’autre le suivra.</color>'
+  vision: '<color:#B78BE6>Les étoiles révèlent que <player> est <role>.</color>'
+night:
+  title: '<color:#6687C4><bold>NUIT <night></bold></color>'
+  subtitle: '<gray>Les lanternes vacillent. Le village retient son souffle…</gray>'
+  turn: '<color:#B78BE6>À vous de jouer : <role>.</color> <gray>Ouvrez votre Journal pour agir ou passer.</gray>'
+  witch: '<color:#B78BE6>La meute a désigné <player>. Votre potion de vie peut encore changer son destin.</color>'
+  no-victim: '<gray>La meute n’a désigné aucune victime cette nuit.</gray>'
+dawn:
+  title: '<color:#E5B95B><bold>L’AUBE SE LÈVE</bold></color>'
+  subtitle: '<gray>Les cloches rappellent les habitants sur la place.</gray>'
+  peaceful: '<color:#68B887>Au lever du jour, personne ne manque à l’appel.</color>'
+death:
+  announced: '<color:#C43B3B><player> quitte le cercle des vivants.</color>'
+  revealed: '<gray>Son identité était : <role>.</gray>'
+  title: '<color:#C43B3B><bold>LE SILENCE VOUS EMPORTE</bold></color>'
+  subtitle: '<gray>Vous pouvez désormais suivre le village en spectateur.</gray>'
+  hunter: '<color:#E5B95B>Votre dernier tir peut encore compter. Choisissez une cible dans votre Journal.</color>'
+vote:
+  title: '<color:#E5B95B><bold>LE VILLAGE DOIT CHOISIR</bold></color>'
+  subtitle: '<gray>À qui accorderez-vous votre confiance ?</gray>'
+  selected: '<color:#E5B95B>Votre choix se porte sur <player>.</color>'
+  canceled: '<gray>Votre vote est retiré.</gray>'
+  raven: '<color:#B78BE6>Le Corbeau accuse <player> : deux voix supplémentaires pèseront sur le prochain vote.</color>'
+  tie: '<color:#E5B95B>Le village hésite. Le Capitaine doit départager les candidats.</color>'
+  no-result: '<gray>Aucune décision n’a été prise. Le village épargne les candidats.</gray>'
+  mayor: '<color:#E5B95B><player> devient Capitaine du village.</color>'
+  successor: '<color:#E5B95B>Désignez votre successeur parmi les survivants dans votre Journal.</color>'
+game:
+  started: '<color:#E5B95B>Les portes se ferment. Que commence la nuit de Nocturne.</color>'
+  paused: '<color:#E5B95B>La partie est en pause. Le temps du village s’est arrêté.</color>'
+  resumed: '<color:#68B887>La partie reprend.</color>'
+  stopped: '<gray>La partie a été arrêtée. Le village retrouve son calme.</gray>'
+  action-accepted: '<color:#68B887>Votre décision a été enregistrée.</color>'
+  action-rejected: '<color:#C43B3B>Cette action n’est plus disponible.</color>'
+  pass: '<gray>Vous laissez passer votre tour.</gray>'
+  invalid: '<color:#C43B3B>Impossible de démarrer : <reason></color>'
+  recovery: '<color:#E5B95B>Une précédente partie a été interrompue. Un lobby propre a été restauré.</color>'
+end:
+  you-won: '<color:#E5B95B>Votre destin s’achève par une victoire.</color>'
+  you-lost: '<gray>Les masques tombent. Le Journal révèle tous les destins.</gray>'
+  forced: '<gray>LA CHRONIQUE EST INTERROMPUE</gray>'
+  village: '<color:#68B887><bold>VICTOIRE DU VILLAGE</bold></color>'
+  wolves: '<color:#C43B3B><bold>VICTOIRE DE LA MEUTE</bold></color>'
+  white-wolf: '<color:#C7CFD8><bold>LE LOUP BLANC RÈGNE SEUL</bold></color>'
+  lovers: '<color:#B78BE6><bold>LES AMOUREUX SURVIVENT</bold></color>'
+  draw: '<gray><bold>LE VILLAGE S’ÉTEINT</bold></gray>'
+  subtitle: '<gray>Les masques tombent enfin. Consultez le Journal pour découvrir les résultats.</gray>'
+  individual: '<color:#E5B95B><player> remporte sa victoire individuelle de Bouffon. La partie continue.</color>'
+connection:
+  disconnected: '<gray><player> s’absente. Sa place reste réservée pendant <seconds> secondes.</gray>'
+  reconnected: '<color:#68B887><player> retrouve sa place au village.</color>'
+  abandoned: '<color:#C43B3B><player> a abandonné le village.</color>'
+admin:
+  denied: '<color:#C43B3B>Ce panneau est réservé aux administrateurs.</color>'
+  arena-ready: '<color:#68B887>L’arène est prête. Ses 24 emplacements attendent le village.</color>'
+  arena-error: '<color:#C43B3B><reason></color>'
+  saved: '<color:#68B887>Les paramètres du prochain lobby ont été enregistrés.</color>'
+  locked: '<color:#C43B3B>Les règles d’une partie en cours ne peuvent pas être modifiées.</color>'
+chat:
+  village: '<gray><player> <dark_gray>»</dark_gray> <message></gray>'
+  wolves: '<color:#C43B3B>[Meute] <player> <dark_gray>»</dark_gray> <message></color>'
+  spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
+  muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
+events:
+  inspect: '<color:#B78BE6>Les étoiles révèlent que <target> est <role>.</color>'
+  lovers: '<color:#B78BE6>Votre destin est lié à celui de <partner>. Sa chute entraînerait la vôtre.</color>'
+  pack: '<color:#C43B3B>Les membres de votre meute : <members>.</color>'
+  death: '<color:#C43B3B><player> quitte le cercle des vivants.</color> <gray><role></gray>'
+  mayor: '<color:#E5B95B><player> devient Capitaine du village.</color>'
+  individual: '<color:#E5B95B><player> remporte sa victoire de Bouffon. L’histoire du village continue.</color>'
+  game-end: '<color:#E5B95B>Les masques tombent : <result>.</color>'
+  vote: '<gray><voter> a confirmé son choix.</gray>'
+  raven: '<color:#B78BE6>Le Corbeau accuse <player> : deux voix pèseront contre cette personne.</color>'
+  return-lobby: '<gray>Le village retrouve son calme. Une nouvelle soirée peut commencer.</gray>'
+  disconnect: '<gray><player> s’absente. Sa place reste réservée pendant le délai de grâce.</gray>'
+  reconnect: '<color:#68B887><player> retrouve sa place au village.</color>'
+  message: '<gray><reason></gray>'
+  selection: '<color:#E5B95B><voter> choisit <target>.</color>'
+  potion-life: '<color:#68B887>Votre potion de vie est consommée : <target> échappe à la meute.</color>'
+  potion-death: '<color:#B78BE6>Votre potion de mort est consommée. Le destin de <target> est scellé.</color>'
+  witch-victim: '<color:#B78BE6>La victime désignée par la meute : <target>.</color>'
+  hunter-turn: '<color:#E5B95B>Votre dernier tir : choisissez une cible ou passez dans les <seconds> secondes.</color>'
+  successor-turn: '<color:#E5B95B>Désignez le prochain Capitaine dans les <seconds> secondes.</color>'
+  deterministic-choice: '<gray>Le sort du village désigne <player>.</gray>'
+
+# Noms et descriptions modifiables affichés aux joueurs.
+roles:
+  VILLAGER:
+    name: "Villageois"
+    description: "Observez, débattez et votez. Vous gagnez lorsque la dernière menace de la meute disparaît."
+  WEREWOLF:
+    name: "Loup-Garou"
+    description: "Chaque nuit, votez avec la meute pour dévorer une personne extérieure à celle-ci. Une égalité ne fait aucune victime."
+  SEER:
+    name: "Voyante"
+    description: "Chaque nuit, observez une autre personne vivante. Son rôle exact vous sera révélé en privé, une seule fois."
+  WITCH:
+    name: "Sorcière"
+    description: "Vous avez une potion de vie et une potion de mort pour toute la partie. Vous pouvez sauver la victime de la meute et empoisonner une autre personne pendant la même nuit."
+  GUARD:
+    name: "Salvateur"
+    description: "Chaque nuit, protégez une personne, vous-même compris, contre les attaques des Loups. Jamais la même personne deux nuits de suite. Le poison et le chagrin ignorent cette protection."
+  HUNTER:
+    name: "Chasseur"
+    description: "À votre mort, vous disposez de quinze secondes pour emporter une personne vivante avec vous. Un abandon ne déclenche pas le tir."
+  CUPID:
+    name: "Cupidon"
+    description: "La première nuit, liez deux personnes amoureuses. La mort de l'une entraîne celle de l'autre. Deux amoureux de camps différents doivent être les deux derniers survivants pour gagner."
+  RAVEN:
+    name: "Corbeau"
+    description: "Chaque nuit, marquez une autre personne vivante. Elle recevra deux voix supplémentaires lors du vote du lendemain, annoncées publiquement."
+  WHITE_WOLF:
+    name: "Loup-Garou Blanc"
+    description: "Vous votez avec la meute. Les nuits paires, vous pouvez secrètement éliminer un autre Loup. Votre seul objectif est de rester l'unique survivant."
+  JESTER:
+    name: "Bouffon"
+    description: "Faites-vous éliminer par le vote public pour gagner individuellement. La partie continue ensuite. Toute autre cause de mort ne vous apporte pas cette victoire."
+  vote-results: '<color:#E5B95B>Le scrutin est clos : <totals>.</color> <gray>En tête : <result>.</gray>'

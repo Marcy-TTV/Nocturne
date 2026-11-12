@@ -1,0 +1,29 @@
+package fr.marcy.nocturne.game.vote;
+import java.util.*;
+/** One reversible ballot per eligible voter; bonus ballots are separate and explicit. */
+public final class VoteManager {
+    private final Set<UUID> voters,candidates;
+    private final Map<UUID,UUID> ballots=new LinkedHashMap<>();
+    private final Set<UUID> abstained=new HashSet<>();
+    private final Map<UUID,Integer> bonuses=new HashMap<>();
+    public VoteManager(Collection<UUID> voters,Collection<UUID> candidates){this.voters=new LinkedHashSet<>(voters);this.candidates=new LinkedHashSet<>(candidates);}
+    public boolean cast(UUID voter,UUID target){
+        if(!voters.contains(voter)||!candidates.contains(target))return false;
+        abstained.remove(voter);
+        if(target.equals(ballots.get(voter)))ballots.remove(voter);else ballots.put(voter,target);
+        return true;
+    }
+    public boolean abstain(UUID voter){if(!voters.contains(voter))return false;ballots.remove(voter);abstained.add(voter);return true;}
+    public void remove(UUID player){voters.remove(player);candidates.remove(player);ballots.remove(player);ballots.values().removeIf(player::equals);abstained.remove(player);bonuses.remove(player);}
+    public void bonus(UUID candidate,int count){if(candidates.contains(candidate)&&count>0)bonuses.put(candidate,count);}
+    public Map<UUID,Integer> totals(){
+        Map<UUID,Integer> result=new LinkedHashMap<>();candidates.forEach(id->result.put(id,bonuses.getOrDefault(id,0)));
+        ballots.values().forEach(id->result.merge(id,1,Integer::sum));return Collections.unmodifiableMap(result);
+    }
+    public List<UUID> leaders(){var counts=totals();int max=counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);return max==0?List.of():counts.entrySet().stream().filter(e->e.getValue()==max).map(Map.Entry::getKey).toList();}
+    public boolean complete(){return !voters.isEmpty()&&ballots.size()+abstained.size()==voters.size();}
+    public UUID choice(UUID voter){return ballots.get(voter);}
+    public Set<UUID> candidates(){return Collections.unmodifiableSet(candidates);}
+    public Set<UUID> voters(){return Collections.unmodifiableSet(voters);}
+    public Map<UUID,UUID> ballots(){return Collections.unmodifiableMap(ballots);}
+}

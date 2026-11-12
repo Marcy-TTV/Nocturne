@@ -1,0 +1,5 @@
+{
+  "minecraftPort": 25576,
+  "bridgeFile": "../../serveur-nocturne-local/plugins/Nocturne/connected-bots-bridge.json",
+  "accounts": ["BOT1", "BOT2", "BOT3", "BOT4", "BOT5", "BOT6", "BOT7", "BOT8", "BOT9", "BOT10", "BOT11"]
+}

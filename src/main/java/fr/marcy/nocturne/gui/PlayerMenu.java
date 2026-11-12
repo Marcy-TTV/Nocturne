@@ -1,0 +1,173 @@
+package fr.marcy.nocturne.gui;
+
+import fr.marcy.nocturne.config.ConfigService;
+import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.ActionToken;
+import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.player.Participant;
+import fr.marcy.nocturne.presentation.MessageService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+/** Player interactions never require a command. Every action reaches the rules validator. */
+public final class PlayerMenu {
+    /** Presentation port shared by a real party and a human in an isolated simulation. */
+    public interface Context {
+        GameSession session();
+        String phaseName();
+        MessageService messages();
+        ConfigService config();
+        boolean current(GameSession game, ActionToken token);
+        boolean lobby();
+        boolean packLoaded(Player player);
+        boolean submit(Player player, ActionType action, List<UUID> targets, ActionToken token);
+        void flush();
+        default boolean practice() { return false; }
+        default boolean genericHead(UUID id) { return false; }
+        default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
+        default void pass(Player player, ActionToken token) {
+            session().pass(player.getUniqueId(), token);
+            player.closeInventory();
+            flush();
+        }
+    }
+    private final Context controller;
+    public PlayerMenu(Context controller) { this.controller = controller; }
+    public void open(Player player) {
+        GameSession game = controller.session();
+        Participant participant = game.participants().get(player.getUniqueId());
+        GuiMenu menu = controller.inventory(27, "Journal de Nocturne").botView("journal");
+        boolean lobby = game.phase() == GamePhase.LOBBY || game.phase() == GamePhase.IDLE;
+        menu.button(10, Material.CLOCK, "La partie", List.of("Phase : " + controller.phaseName(), "Temps : " + game.remainingSeconds() + " s", "Nuit : " + game.night()), e -> actions(player));
+        menu.botControl("actions", 10);
+        menu.button(12, Material.PLAYER_HEAD, "Participants", List.of("Consulter le village"), e -> participants(player));
+        if (lobby && participant != null) {
+            menu.button(14, participant.ready() ? Material.LIME_DYE : Material.GRAY_DYE,
+                participant.ready() ? "Prêt — cliquer pour annuler" : "Je suis prêt", List.of("Indiquez que vous connaissez les règles."), e -> {
+                    if (!controller.lobby()) return;
+                    game.ready(player.getUniqueId(), !participant.ready()); open(player);
+                });
+            menu.botControl("ready", 14);
+        } else if (participant != null && participant.role() != null) {
+            menu.button(14, roleItem(player,participant, List.of(controller.messages().roleDescription(participant.role()), participant.alive() ? "Vous êtes vivant." : "Vous êtes spectateur.",
+                "Potion de vie : " + (participant.lifePotion() ? "disponible" : "épuisée"),
+                "Potion de mort : " + (participant.deathPotion() ? "disponible" : "épuisée"))), e -> actions(player));
+        }
+        menu.button(16, Material.BOOK, "Règles et tutoriel", List.of("Apprendre à jouer sans commande"), e -> rules(player));
+        if (!controller.practice()) menu.button(22, Material.NOTE_BLOCK, "Préférences personnelles", List.of("Activer ou couper vos sons"), e -> {
+            String path = "personal." + player.getUniqueId() + ".sounds";
+            controller.config().set(path, !controller.config().bool(path, true));
+            controller.config().saveConfig(); open(player);
+        });
+        menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
+        menu.open(player);
+    }
+    private org.bukkit.inventory.ItemStack roleItem(Player player, Participant participant, List<String> lore) {
+        var item = GuiMenu.item(RolePresentation.icon(participant.role()),controller.messages().roleName(participant.role()),lore);
+        if (controller.packLoaded(player)) {
+            var meta = item.getItemMeta(); meta.setItemModel(new org.bukkit.NamespacedKey("nocturne",participant.role().name().toLowerCase(java.util.Locale.ROOT))); item.setItemMeta(meta);
+        }
+        return item;
+    }
+    public void participants(Player player) {
+        GuiMenu menu = controller.inventory(36, "Le village"); int slot = 0;
+        for (Participant participant : controller.session().participants().values()) {
+            String status = controller.lobby() ? (participant.ready() ? "Prêt" : "En préparation") : (participant.alive() ? "Vivant" : "Spectateur");
+            menu.button(slot++, head(participant.id(), participant.name(), List.of(status, participant.connected() ? "Connecté" : "Emplacement réservé")), null);
+        }
+        menu.button(31, Material.ARROW, "Retour", List.of(), e -> open(player)); menu.open(player);
+    }
+    public void rules(Player player) {
+        GuiMenu menu = controller.inventory(27, "Les règles de Nocturne");
+        menu.button(10, Material.SUNFLOWER, "Le jour", List.of("Discutez dans le chat du village.", "Votez d'un clic gauche sur un avatar.", "Recliquez pour annuler votre choix.", "Le Journal propose aussi toutes les cibles."), null);
+        menu.button(12, Material.ENDER_EYE, "La nuit", List.of("Le jeu vous réveille à votre tour.", "Choisissez une cible dans votre GUI privé.", "Confirmez votre pouvoir ou passez.", "Le chat ordinaire est fermé la nuit."), null);
+        menu.button(14, Material.SHIELD, "Le Capitaine", List.of("Il départage les votes à égalité.", "Il n'a pas de voix supplémentaire.", "À sa mort, il désigne son successeur."), null);
+        menu.button(16, Material.SPECTRAL_ARROW, "Après la mort", List.of("Observez le village en spectateur.", "Votre chat reste réservé aux morts.", "Ne révélez aucun secret aux vivants."), null);
+        menu.button(22, Material.ARROW, "Retour", List.of(), e -> open(player)); menu.open(player);
+    }
+    public void actions(Player player) {
+        GameSession game = controller.session();
+        var available = game.availableActions(player.getUniqueId());
+        ActionToken token = game.token();
+        GuiMenu menu = controller.inventory(27, "Votre tour — " + controller.phaseName()).botView("actions");
+        int slot = 9;
+        for (ActionType action : available) {
+            menu.button(slot, icon(action), label(action), action == ActionType.HEAL
+                ? List.of("Victime de la meute : " + game.name(game.wolfVictim()), "Une seule utilisation par partie.")
+                : List.of("Choisir une cible admissible"), e -> {
+                    if (!controller.current(game, token)) return;
+                    if (action == ActionType.HEAL) confirm(player, game, token, action, List.of());
+                    else targets(player, game, token, action, List.of());
+                });
+            menu.botControl(action.name(), slot++);
+        }
+        if (available.isEmpty()) menu.button(13, Material.CLOCK, "Aucune action pour le moment", List.of("Le jeu vous préviendra à votre tour."), null);
+        else menu.button(22, Material.GRAY_DYE, "Passer mon tour", List.of("Valider sans utiliser de pouvoir"), e -> {
+            if (controller.current(game, token)) controller.pass(player, token);
+        }).botControl("pass", 22);
+        menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player)); menu.open(player);
+    }
+    private void targets(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected) {
+        if (!controller.current(game, token)) return;
+        GuiMenu menu = controller.inventory(36, label(action)).botView("targets:" + action + ":" + selected);
+        int slot = 0;
+        for (UUID target : game.eligibleTargets(player.getUniqueId(), action)) {
+            if (selected.contains(target)) continue;
+            List<String> lore = new ArrayList<>();
+            if ((action == ActionType.VOTE && controller.config().bool("public-vote", true)) || action == ActionType.PACK_VOTE) lore.add(game.voteCounts().getOrDefault(target, 0) + " voix");
+            if (selected.isEmpty()) lore.add(target.equals(game.selectedVote(player.getUniqueId())) ? "✓ Votre sélection actuelle" : action == ActionType.CUPID ? "Choisir le premier Amoureux" : "Cliquer pour sélectionner");
+            else lore.add("Choisir le second Amoureux");
+            menu.button(slot, head(target, game.name(target), lore), e -> {
+                if (!controller.current(game, token)) return;
+                if (action == ActionType.VOTE || action == ActionType.PACK_VOTE) {
+                    controller.submit(player, action, List.of(target), token);
+                    if (controller.current(game, token)) targets(player, game, token, action, List.of());
+                } else if (action == ActionType.CUPID && selected.isEmpty()) {
+                    targets(player, game, token, action, List.of(target));
+                } else {
+                    List<UUID> targets = new ArrayList<>(selected); targets.add(target);
+                    confirm(player, game, token, action, targets);
+                }
+            });
+            menu.botControl(target.toString(), slot++);
+        }
+        menu.button(31, Material.ARROW, "Retour", List.of(), e -> actions(player)).botControl("back", 31); menu.open(player);
+    }
+    private void confirm(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> targets) {
+        GuiMenu menu = controller.inventory(27, "Confirmer votre choix").botView("confirm:" + action + ":" + targets);
+        String names = targets.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
+        menu.button(11, Material.LIME_DYE, "Confirmer : " + label(action), List.of(names.isEmpty() ? "Sauver la victime de la meute" : names), e -> {
+            if (!controller.current(game, token)) return;
+            player.closeInventory();
+            if (controller.submit(player, action, targets, token) && !game.availableActions(player.getUniqueId()).isEmpty()) actions(player);
+        });
+        menu.botControl("confirm", 11);
+        menu.button(15, Material.RED_DYE, "Annuler", List.of(), e -> actions(player)).botControl("back", 15); menu.open(player);
+    }
+    public void results(Player player) {
+        GameSession game = controller.session(); GuiMenu menu = controller.inventory(36, "La chronique de cette partie"); int slot = 0;
+        for (Participant participant : game.participants().values()) {
+            menu.button(slot++, head(participant.id(), participant.name(), List.of(participant.role() == null ? "Spectateur" : controller.messages().roleName(participant.role()),
+                participant.alive() ? "Survivant" : "Disparu", "Victoire du camp : " + (game.result() != null && game.result().winners().contains(participant.id()) ? "oui" : "non"),
+                "Victoire individuelle : " + (game.result() != null && game.result().individualWinners().contains(participant.id()) ? "oui" : "non"))), null);
+        }
+        menu.button(31, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory()); menu.open(player);
+    }
+    private org.bukkit.inventory.ItemStack head(UUID id, String name, List<String> lore) {
+        return controller.genericHead(id) ? GuiMenu.item(Material.PLAYER_HEAD, name, lore) : GuiMenu.head(id, name, lore);
+    }
+    static String label(ActionType action) { return switch (action) {
+        case VOTE -> "Voter"; case CUPID -> "Lier deux Amoureux"; case PROTECT -> "Protéger"; case INSPECT -> "Observer les étoiles";
+        case PACK_VOTE -> "Vote de la meute"; case WHITE_KILL -> "Trahir un Loup"; case HEAL -> "Potion de vie";
+        case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
+    }; }
+    static Material icon(ActionType action) { return switch (action) {
+        case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
+        case INSPECT -> Material.ENDER_EYE; case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
+        case POISON -> Material.SPIDER_EYE; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
+    }; }
+}

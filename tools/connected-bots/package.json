@@ -1,0 +1,17 @@
+{
+  "name": "nocturne-connected-bots",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node nocturne-bots.cjs",
+    "autoriser": "node nocturne-bots.cjs --autoriser",
+    "test": "node --test client.test.cjs"
+  },
+  "dependencies": {
+    "minecraft-protocol": "https://codeload.github.com/suisarbre/node-minecraft-protocol/tar.gz/3473413d32ee09af55aa77579000391be3bb9753",
+    "minecraft-data": "https://codeload.github.com/suisarbre/minecraft-data/tar.gz/312f3cada17a7d9e2e1a1834fe26f17296163096"
+  }
+}

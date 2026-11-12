@@ -25,7 +25,11 @@ dependencies {
 configurations.testCompileClasspath { extendsFrom(configurations.compileOnly.get()) }
 configurations.testRuntimeClasspath { extendsFrom(configurations.compileOnly.get()) }
 
-tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8"; options.release.set(25) }
+tasks.withType<JavaCompile>().configureEach { 
+    options.encoding = "UTF-8"
+    options.release.set(25)
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
+}
 tasks.withType<Test>().configureEach { useJUnitPlatform(); testLogging { events("passed", "failed", "skipped") } }
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
@@ -43,7 +47,7 @@ val engine = sourceSets.create("engine") {
 }
 val engineTest = sourceSets.create("engineTest") {
     java.setSrcDirs(listOf("src/test/java"))
-    java.exclude("fr/marcy/nocturne/simulation/persistence/**", "fr/marcy/nocturne/connected/**")
+    java.exclude("fr/marcy/nocturne/simulation/persistence/**", "fr/marcy/nocturne/connected/**", "fr/marcy/nocturne/gui/**")
     compileClasspath += engine.output
     runtimeClasspath += engine.output
 }

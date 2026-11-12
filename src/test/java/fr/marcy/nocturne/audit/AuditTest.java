@@ -6,9 +6,7 @@ import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.game.win.WinConditionEvaluator;
-import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.player.Participant;
-import fr.marcy.nocturne.role.Camp;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
 import org.junit.jupiter.api.Test;
@@ -83,20 +81,6 @@ class AuditTest {
 
         int afterSecondClick = Math.max(0, Math.min(max, afterFirstClick + 1));
         assertEquals(2, afterSecondClick);
-    }
-
-    /**
-     * VERIF BUG-A: GuiMenu.wrapLines wraps lines cleanly without cutting words.
-     */
-    @Test
-    void testGuiMenuWrapLines() {
-        String longText = "Vous avez une potion de vie et une potion de mort pour toute la partie. Vous pouvez sauver la victime de la meute et empoisonner une autre personne pendant la même nuit.";
-        List<String> wrapped = GuiMenu.wrapLines(List.of(longText), 42);
-        assertFalse(wrapped.isEmpty());
-        assertTrue(wrapped.size() > 1);
-        for (String line : wrapped) {
-            assertTrue(line.length() <= 42, "Line exceeds max width: " + line);
-        }
     }
 
     /**

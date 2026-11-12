@@ -1,5 +1,6 @@
 package fr.marcy.nocturne.bootstrap;
 
+import fr.marcy.nocturne.command.NocturneCommand;
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.connected.ConnectedBots;
 import fr.marcy.nocturne.connected.preset.ConnectedPresetStore;
@@ -15,10 +16,7 @@ import fr.marcy.nocturne.simulation.preset.PresetStore;
 import fr.marcy.nocturne.simulation.report.ReportStore;
 import fr.marcy.nocturne.world.ArenaManager;
 import java.io.IOException;
-import java.util.List;
-import java.util.Locale;
 import java.util.logging.Level;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -60,20 +58,9 @@ public final class NocturnePlugin extends JavaPlugin {
             }), this);
             var command = getCommand("nocturne");
             if (command == null) throw new IllegalStateException("La commande nocturne est absente de plugin.yml");
-            command.setExecutor((sender, cmd, label, args) -> {
-                if (!(sender instanceof Player player)) { sender.sendMessage("Ouvrez /nocturne admin ou /nocturne test depuis Minecraft."); return true; }
-                if (!player.hasPermission(SimulationLab.PERMISSION)) { messages.send(player, "admin.denied"); return true; }
-                if (args.length == 1 && args[0].equalsIgnoreCase("admin")) admin.open(player);
-                else if (args.length == 1 && args[0].equalsIgnoreCase("test")) {
-                    if (connectedMenu != null) connectedMenu.open(player);
-                    else player.sendMessage(Component.text("Le lanceur de clients Nocturne est indisponible. Consultez le journal du serveur."));
-                }
-                else player.sendMessage(Component.text("Utilisation : /nocturne <admin|test>"));
-                return true;
-            });
-            command.setTabCompleter((sender,cmd,label,args) -> sender.hasPermission(SimulationLab.PERMISSION) && args.length == 1
-                    ? List.of("admin", "test").stream().filter(name -> name.startsWith(args[0].toLowerCase(Locale.ROOT))).toList()
-                    : List.of());
+            var nocturneCmd = new fr.marcy.nocturne.command.NocturneCommand(messages, admin, () -> connectedMenu);
+            command.setExecutor(nocturneCmd);
+            command.setTabCompleter(nocturneCmd);
             boolean interrupted = configuration.config().getBoolean("runtime-session-active",false);
             if (interrupted) getLogger().warning("La précédente session s'est interrompue. Un lobby propre a été recréé ; les statistiques validées sont conservées.");
             configuration.set("runtime-session-active",false); configuration.saveConfig();

@@ -248,7 +248,16 @@ public final class GameSession {
     private boolean successor(UUID actor,List<UUID> targets){mayor=targets.getFirst();pendingSuccessor=null;emit("mayor",null,"player",name(mayor));nextDeathPrompt();return true;}
     private void individualDone(UUID actor){acted.add(actor);if(allNightActorsDone())nextNightTurn();}
     private boolean allNightActorsDone(){return nightActors().stream().allMatch(acted::contains);}
-    private void shortenCollective(){if(votes!=null&&votes.complete())remainingSeconds=Math.min(remainingSeconds,8);}
+    private void shortenCollective() {
+        if (votes != null && votes.complete()) {
+            if (rules.accelerated()) {
+                remainingSeconds = 0;
+                timeout();
+            } else {
+                remainingSeconds = Math.min(remainingSeconds, 8);
+            }
+        }
+    }
     private List<UUID> livingIds(){return alive().stream().map(Participant::id).toList();}
     private List<UUID> nightActors(){return alive().stream().filter(p->switch(turn){
         case CUPID -> p.role()==RoleId.CUPID;case GUARD -> p.role()==RoleId.GUARD;case SEER -> p.role()==RoleId.SEER;

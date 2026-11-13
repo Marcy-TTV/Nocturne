@@ -8,6 +8,17 @@ Pour jouer sans autoriser de comptes de bots, lancer [Lancer-serveur-test.bat](.
 
 Cette instance utilise `serveur-nocturne-local/` pour son monde et ses données. Elle écoute exclusivement sur `127.0.0.1`. Le serveur authentifié conserve ses données dans `serveur-test/` et son lanceur `Lancer-serveur.bat`. Après une partie locale, les bots se déconnectent proprement. Lancer un autre preset les reconnecte selon la composition choisie.
 
+### Mode de test accéléré (Développement & Intégration)
+Pour exécuter des campagnes de tests automatisés rapides de bout en bout sur le serveur Paper avec des bots connectés sans attendre les durées normales des phases (12s, 120s, 75s...) :
+- **Activation explicite par JVM** : ajouter `-Dnocturne.acceleratedTest=true` aux arguments Java du serveur Paper.
+- **Activation explicite par configuration** : définir `accelerated-test: true` dans le `config.yml`.
+- **Comportement garanti** :
+  - Désactivé par défaut (ne modifie jamais les parties normales).
+  - Réduit les temporisations de transition et d'attente à ~1 à 2 secondes.
+  - Progression immédiate dès que tous les joueurs ou votes requis sont complétés (`shortenCollective()`).
+  - Toutes les règles, validations d'inventaires, événements réels du protocole, rôles et conditions de victoire sont strictement préservés sans contournement.
+  - Permet d'enchaîner des parties complètes en 15 à 60 secondes au lieu de plusieurs minutes.
+
 ## Démarrer avec des comptes authentifiés
 
 1. Indique les onze pseudonymes Java exacts dans `accounts` dans [config.json](../tools/connected-bots/config.json). Pour une nouvelle installation, utilise [config.example.json](../tools/connected-bots/config.example.json).

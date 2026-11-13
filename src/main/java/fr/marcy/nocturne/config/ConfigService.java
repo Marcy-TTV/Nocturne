@@ -122,10 +122,20 @@ public final class ConfigService implements AutoCloseable {
     public int integer(String key, int fallback) { return config().getInt(key, fallback); }
     public void set(String key, Object value) { config().set(key, value); }
     public GameRules rules() {
+        boolean fast = Boolean.getBoolean(GameRules.ACCELERATED_TEST_PROPERTY) || bool("accelerated-test", false);
+        if (fast) {
+            var section = config().getConfigurationSection("timers");
+            if (section == null || section.getInt("day-discussion", 120) >= 30) {
+                return GameRules.acceleratedDefaults();
+            }
+            Map<String, Integer> timers = new LinkedHashMap<>();
+            for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
+            return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60), true);
+        }
         Map<String, Integer> timers = new LinkedHashMap<>();
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
-        return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60));
+        return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60), false);
     }
 
     public Map<String, Integer> roleCounts() {

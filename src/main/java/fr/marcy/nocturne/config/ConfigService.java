@@ -1,6 +1,8 @@
 package fr.marcy.nocturne.config;
 
 import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.role.RoleAssignmentService;
+import fr.marcy.nocturne.role.RoleId;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -11,8 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +35,19 @@ public final class ConfigService implements AutoCloseable {
     private boolean closed;
 
     public ConfigService(JavaPlugin plugin) { this.plugin = plugin; }
+
+    ConfigService(YamlConfiguration configYaml, YamlConfiguration rolesYaml) {
+        this(configYaml, rolesYaml, new YamlConfiguration());
+    }
+
+    ConfigService(YamlConfiguration configYaml, YamlConfiguration rolesYaml, YamlConfiguration statsYaml) {
+        this.plugin = null;
+        files.put("config.yml", configYaml == null ? new YamlConfiguration() : configYaml);
+        files.put("roles.yml", rolesYaml == null ? new YamlConfiguration() : rolesYaml);
+        files.put("stats.yml", statsYaml == null ? new YamlConfiguration() : statsYaml);
+        files.put("arenas.yml", new YamlConfiguration());
+        files.put("player_state.yml", new YamlConfiguration());
+    }
 
     public void load() {
         plugin.getDataFolder().mkdirs();
@@ -85,6 +103,10 @@ public final class ConfigService implements AutoCloseable {
             plugin.getLogger().warning("Durées absentes ou invalides : valeurs par défaut chargées.");
             return;
         }
+        if (acceleratedRequested() && !config().contains("accelerated-timers")) {
+            Map<String, Integer> legacy = legacyAcceleratedTimers(config());
+            if (!legacy.isEmpty()) config().createSection("accelerated-timers", legacy);
+        }
         for (String key : java.util.Set.copyOf(section.getKeys(false))) {
             if (!defaults.containsKey(key)) {
                 plugin.getLogger().warning("Durée inconnue ignorée : timers." + key);
@@ -118,24 +140,121 @@ public final class ConfigService implements AutoCloseable {
     public YamlConfiguration arenas() { return files.get("arenas.yml"); }
     public YamlConfiguration stats() { return files.get("stats.yml"); }
     public YamlConfiguration playerState() { return files.get("player_state.yml"); }
-    public boolean bool(String key, boolean fallback) { return config().getBoolean(key, fallback); }
-    public int integer(String key, int fallback) { return config().getInt(key, fallback); }
+    public boolean bool(String key, boolean fallback) {
+        YamlConfiguration cfg = config();
+        return cfg == null ? fallback : cfg.getBoolean(key, fallback);
+    }
+    public int integer(String key, int fallback) {
+        YamlConfiguration cfg = config();
+        return cfg == null ? fallback : cfg.getInt(key, fallback);
+    }
     public void set(String key, Object value) { config().set(key, value); }
+
+    public boolean autoJoinServer() { return bool("dedicated-auto-join", true); }
+
+    public boolean connectedBotsEnabled() {
+        return Boolean.getBoolean("nocturne.localOfflineBots")
+                || bool("connected-bots.enabled", false)
+                || bool("allowOfflineBotsOnMainServer", false);
+    }
+
     public GameRules rules() {
-        boolean fast = Boolean.getBoolean(GameRules.ACCELERATED_TEST_PROPERTY) || bool("accelerated-test", false);
-        if (fast) {
-            var section = config().getConfigurationSection("timers");
-            if (section == null || section.getInt("day-discussion", 120) >= 30) {
-                return GameRules.acceleratedDefaults();
-            }
-            Map<String, Integer> timers = new LinkedHashMap<>();
-            for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
-            return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60), true);
-        }
         Map<String, Integer> timers = new LinkedHashMap<>();
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
         return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60), false);
+    }
+
+    /** Called only by the connected-test launcher, after validating its roster. */
+    public GameRules connectedTestRules() {
+        GameRules normal = rules();
+        if (!acceleratedRequested()) return normal;
+        var section = config().getConfigurationSection("accelerated-timers");
+        Set<String> explicitKeys = section == null ? Set.of() : Set.copyOf(section.getKeys(false));
+        return acceleratedRules(config(), normal).withConnectedBotMinimums(explicitKeys);
+    }
+
+    private boolean acceleratedRequested() {
+        return Boolean.getBoolean(GameRules.ACCELERATED_TEST_PROPERTY) || bool("accelerated-test", false);
+    }
+
+    /** Preserve an older short timer section before enforcing normal bounds on it. */
+    static Map<String, Integer> legacyAcceleratedTimers(YamlConfiguration yaml) {
+        var section = yaml.getConfigurationSection("timers");
+        if (section == null) return Map.of();
+        Map<String, Integer> timers = new LinkedHashMap<>();
+        for (String key : GameRules.defaults().timers().keySet()) {
+            Object value = section.get(key);
+            if (value instanceof Number number && number.doubleValue() == Math.rint(number.doubleValue())
+                    && number.doubleValue() >= 1 && number.doubleValue() <= 600) timers.put(key, number.intValue());
+        }
+        try {
+            new GameRules(timers, 6, 60);
+            return Map.of();
+        } catch (IllegalArgumentException outsideNormalBounds) {
+            return timers;
+        }
+    }
+
+    static GameRules acceleratedRules(YamlConfiguration yaml, GameRules normal) {
+        var section = yaml.getConfigurationSection("accelerated-timers");
+        Map<String, Integer> overrides = new LinkedHashMap<>();
+        if (section != null) for (String key : section.getKeys(false)) {
+            Object raw = section.get(key);
+            if (!(raw instanceof Number number) || !Double.isFinite(number.doubleValue())
+                    || number.doubleValue() != Math.rint(number.doubleValue())
+                    || number.doubleValue() < 1 || number.doubleValue() > 600) {
+                throw new IllegalArgumentException("Durée de test invalide : accelerated-timers." + key + " (1 à 600 s).");
+            }
+            overrides.put(key, number.intValue());
+        }
+        return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(), true);
+    }
+
+    public Map<RoleId, Integer> presetRoles(int size) {
+        var assignment = new RoleAssignmentService();
+        YamlConfiguration rolesYaml = roles();
+        if (rolesYaml == null) return assignment.preset(size);
+        var presetsSection = rolesYaml.getConfigurationSection("presets");
+        if (presetsSection == null) return assignment.preset(size);
+        Map<Integer, Map<RoleId, Integer>> tiers = new LinkedHashMap<>();
+        for (String tierKey : presetsSection.getKeys(false)) {
+            int tierSize;
+            try {
+                tierSize = Integer.parseInt(tierKey.trim());
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            var tierSection = presetsSection.getConfigurationSection(tierKey);
+            if (tierSection == null) continue;
+            Map<RoleId, Integer> counts = new EnumMap<>(RoleId.class);
+            boolean valid = true;
+            for (String roleKey : tierSection.getKeys(false)) {
+                Object raw = tierSection.get(roleKey);
+                if (!(raw instanceof Number number) || !Double.isFinite(number.doubleValue())
+                        || number.doubleValue() != Math.rint(number.doubleValue())
+                        || number.intValue() < 0) {
+                    valid = false;
+                    break;
+                }
+                try {
+                    RoleId role = RoleId.valueOf(roleKey.trim().toUpperCase(Locale.ROOT).replace('-', '_'));
+                    counts.put(role, number.intValue());
+                } catch (IllegalArgumentException unknownRole) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid && !counts.isEmpty()) {
+                tiers.put(tierSize, Collections.unmodifiableMap(counts));
+            }
+        }
+        if (tiers.isEmpty()) return assignment.preset(size);
+        try {
+            return assignment.preset(size, tiers);
+        } catch (RuntimeException fallback) {
+            return assignment.preset(size);
+        }
     }
 
     public Map<String, Integer> roleCounts() {
@@ -159,6 +278,7 @@ public final class ConfigService implements AutoCloseable {
     /** A join/leave durability barrier: inventory mutations must follow successful completion. */
     public void savePlayerStateNow() {
         if (closed) throw new IllegalStateException("Le stockage des états des joueurs est fermé.");
+        if (plugin == null) return;
         String snapshot = playerState().saveToString();
         Path destination = plugin.getDataFolder().toPath().resolve("player_state.yml");
         try {
@@ -172,7 +292,7 @@ public final class ConfigService implements AutoCloseable {
     }
 
     private void save(String name) {
-        if (closed) return;
+        if (closed || plugin == null) return;
         String snapshot = files.get(name).saveToString();
         Path destination = plugin.getDataFolder().toPath().resolve(name);
         writer.submit(() -> {
@@ -196,7 +316,9 @@ public final class ConfigService implements AutoCloseable {
         closed = true;
         writer.shutdown();
         try {
-            if (!writer.awaitTermination(10, TimeUnit.SECONDS)) plugin.getLogger().warning("Des enregistrements sont encore en cours à l'arrêt.");
+            if (!writer.awaitTermination(10, TimeUnit.SECONDS) && plugin != null) {
+                plugin.getLogger().warning("Des enregistrements sont encore en cours à l'arrêt.");
+            }
         } catch (InterruptedException error) { Thread.currentThread().interrupt(); }
     }
 }

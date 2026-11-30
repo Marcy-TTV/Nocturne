@@ -140,3 +140,129 @@ test('the worker reports configured names and acknowledges a local bridge comman
     await rmdir(folder)
   }
 })
+const { parseArguments, validateMode } = require('./nocturne-bots.cjs')
+
+test('offline VPS, local and Microsoft modes cannot select each other’s Paper instance', () => {
+  const main = { mainOffline: true, onlineMode: false, minecraftPort: 25565 }
+  const local = { localOffline: true, onlineMode: false, minecraftPort: 25576 }
+  const online = { onlineMode: true, minecraftPort: 25565 }
+  assert.equal(parseArguments(['--offline']).mode, '--offline')
+  assert.throws(() => parseArguments(['--local', '--offline']))
+  assert.doesNotThrow(() => validateMode('--offline', main, 25565))
+  assert.doesNotThrow(() => validateMode('--local', local, 25576))
+  assert.doesNotThrow(() => validateMode('--online', online, 25565))
+  assert.throws(() => validateMode('--offline', { ...main, mainOffline: false }, 25565))
+  assert.throws(() => validateMode('--offline', main, 25576))
+  assert.throws(() => validateMode('--offline', online, 25565))
+  assert.throws(() => validateMode('--local', main, 25565))
+  assert.throws(() => validateMode('--online', main, 25565))
+})
+
+test('local worker with 24 accounts does not auto-connect on startup and connects only requested bots', { timeout: 10000 }, async () => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'nocturne-local-24-test-'))
+  const token = 'y'.repeat(40)
+  const configPath = path.join(folder, 'config.local.json')
+  const bridgePath = path.join(folder, 'bridge.json')
+  const accounts = Array.from({ length: 24 }, (_, index) => 'BOT' + (index + 1))
+  let polls = 0
+  let verify
+  let fail
+  const done = new Promise((resolve, reject) => { verify = resolve; fail = reject })
+  const server = http.createServer(async (request, response) => {
+    try {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      const { bots } = JSON.parse(Buffer.concat(chunks))
+      assert.equal(bots.length, 24)
+      assert.ok(bots.every(bot => bot.connected === false && bot.error === null))
+      polls++
+      response.setHeader('content-type', 'application/json')
+      if (polls < 4) {
+        response.end('{"commands":[]}')
+      } else if (polls === 4) {
+        response.end(JSON.stringify({ commands: [{ id: 'disconnect-bot1', name: 'BOT1', kind: 'disconnect' }] }))
+      } else {
+        assert.equal(bots.find(bot => bot.name === 'BOT1')?.ack, 'disconnect-bot1')
+        assert.ok(bots.every(bot => bot.connected === false))
+        response.end('{"commands":[]}')
+        verify()
+      }
+    } catch (error) {
+      response.end()
+      fail(error)
+    }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  let worker
+  let timeout
+  try {
+    await writeFile(configPath, JSON.stringify({ minecraftPort: 25576, bridgeFile: 'bridge.json', accounts }))
+    await writeFile(bridgePath, JSON.stringify({ port: server.address().port, token, localOffline: true, minecraftPort: 25576 }))
+    worker = spawn(process.execPath, [path.join(__dirname, 'nocturne-bots.cjs'), '--local', configPath], { windowsHide: true })
+    const stopped = once(worker, 'exit').then(([code]) => { throw new Error('Worker exited prematurely: ' + code) })
+    const deadline = new Promise((resolve, reject) => {
+      timeout = setTimeout(() => reject(new Error('Local worker poll timed out.')), 6000)
+    })
+    await Promise.race([done, stopped, deadline])
+  } finally {
+    clearTimeout(timeout)
+    if (worker && worker.exitCode == null) worker.kill()
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+    await unlink(configPath).catch(() => {})
+    await unlink(bridgePath).catch(() => {})
+    await rmdir(folder)
+  }
+})
+
+test('BotClient supports repeated connect/disconnect cycles, early cancellation and stale event isolation', async () => {
+  const created = []
+  const bot = new BotClient('BOT1', 25576, 'unused', {
+    localOffline: true,
+    logger: { log () {}, error () {} },
+    createClient (configuration) {
+      const client = new EventEmitter()
+      client.state = 'play'
+      client.socket = { open: true }
+      client.write = () => {}
+      client.end = () => {
+        client.socket = null
+        client.emit('end', 'closed')
+      }
+      client.configuration = configuration
+      created.push(client)
+      return client
+    }
+  })
+
+  // Cycle 1: cancel before receiving position, then reconnect immediately without throwing.
+  bot.execute({ id: 'c1', kind: 'connect' })
+  assert.equal(created.length, 1)
+  const cancelledClient = created[0]
+  bot.execute({ id: 'd1', kind: 'disconnect' })
+  assert.equal(bot.status().connected, false)
+  assert.equal(bot.status().error, null)
+
+  // Cycle 2: immediate reconnect succeeds even if stale events fire on the old detached client.
+  bot.execute({ id: 'c2', kind: 'connect' })
+  assert.equal(created.length, 2)
+  assert.equal(bot.status().error, null)
+  const secondClient = created[1]
+  cancelledClient.emit('open_window', { windowId: 99, windowTitle: { text: 'Ancien menu' } })
+  cancelledClient.emit('kick_disconnect', { reason: { text: 'Ancienne erreur' } })
+  assert.equal(bot.status().windowId, null)
+  assert.equal(bot.status().error, null)
+
+  secondClient.emit('position', { teleportId: 1, x: 0, y: 65, z: 0, yaw: 0, pitch: 0 })
+  assert.equal(bot.status().connected, true)
+
+  // Cycle 3: normal disconnect followed by reconnect.
+  bot.execute({ id: 'd2', kind: 'disconnect' })
+  assert.equal(bot.status().connected, false)
+  bot.execute({ id: 'c3', kind: 'connect' })
+  assert.equal(created.length, 3)
+  created[2].emit('position', { teleportId: 2, x: 0, y: 65, z: 0, yaw: 0, pitch: 0 })
+  assert.equal(bot.status().connected, true)
+  bot.disconnect()
+})

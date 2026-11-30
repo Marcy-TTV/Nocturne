@@ -2,6 +2,9 @@ prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> 
 lobby:
   welcome: '<color:#E5B95B>Bienvenue au village.</color> <gray>Ouvrez votre Journal pour découvrir les règles et vous préparer.</gray>'
   joined: '<gray><player> rejoint le village.</gray>'
+  left: '<gray>Vous avez quitté le village de Nocturne.</gray>'
+  already-joined: '<color:#E5B95B>Vous êtes déjà dans le village de Nocturne.</color>'
+  not-in-game: '<gray>Vous ne participez actuellement à aucune session Nocturne.</gray>'
   ready: '<color:#68B887>Vous êtes prêt. Le village attend les derniers habitants.</color>'
   unready: '<gray>Vous prenez encore un instant pour vous préparer.</gray>'
   full: '<color:#C43B3B>Le village accueille déjà 24 participants. Vous restez spectateur.</color>'
@@ -9,6 +12,8 @@ lobby:
 role:
   title: '<color:#B78BE6><bold><role></bold></color>'
   subtitle: '<gray><description></gray>'
+  label: '<color:#B78BE6><bold>Votre rôle</bold></color>'
+  hint: '<gray>Consultez le Journal.</gray>'
   assigned: '<color:#E5B95B>Votre rôle : <role>.</color> <gray><description></gray>'
   pack: '<color:#C43B3B>Votre meute : <players>.</color>'
   lover: '<color:#B78BE6>Votre destin est lié à celui de <player>. Si l’un de vous tombe, l’autre le suivra.</color>'
@@ -90,6 +95,10 @@ events:
   reconnect: '<color:#68B887><player> retrouve sa place au village.</color>'
   message: '<gray><reason></gray>'
   selection: '<color:#E5B95B><voter> choisit <target>.</color>'
+  pack-changed: '<color:#E5B95B><voter> change son vote pour <target>.</color>'
+  pack-cancelled: '<gray><voter> retire son vote.</gray>'
+  pack-abstained: '<gray><voter> s’abstient.</gray>'
+  vote-results: '<color:#E5B95B>Le scrutin est clos : <totals>.</color> <gray>En tête : <result>.</gray>'
   potion-life: '<color:#68B887>Votre potion de vie est consommée : <target> échappe à la meute.</color>'
   potion-death: '<color:#B78BE6>Votre potion de mort est consommée. Le destin de <target> est scellé.</color>'
   witch-victim: '<color:#B78BE6>La victime désignée par la meute : <target>.</color>'
@@ -129,4 +138,3 @@ roles:
   JESTER:
     name: "Bouffon"
     description: "Faites-vous éliminer par le vote public pour gagner individuellement. La partie continue ensuite. Toute autre cause de mort ne vous apporte pas cette victoire."
-  vote-results: '<color:#E5B95B>Le scrutin est clos : <totals>.</color> <gray>En tête : <result>.</gray>'

@@ -8,8 +8,9 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -43,7 +44,7 @@ public final class GameListener implements Listener {
         this.practiceJournal = practiceJournal;
         this.practiceQuit = practiceQuit;
     }
-    @EventHandler public void join(PlayerJoinEvent event) { controller.join(event.getPlayer()); }
+    @EventHandler public void join(PlayerJoinEvent event) { controller.onPlayerJoin(event.getPlayer()); }
     @EventHandler public void quit(PlayerQuitEvent event) {
         practiceQuit.accept(event.getPlayer());
         controller.quit(event.getPlayer());
@@ -63,10 +64,18 @@ public final class GameListener implements Listener {
                 if (player.isOnline() && player.getOpenInventory().getTopInventory() == menu.getInventory()
                     && (menu.independent() || controller.current(game,token))) action.run();
             });
-        } else if (controller.managed(player.getUniqueId()) && (!controller.lobby() || controller.isJournal(event.getCurrentItem()))) event.setCancelled(true);
+        } else if (controller.managed(player.getUniqueId()) && (!controller.lobby()
+                || controller.isJournal(event.getCurrentItem())
+                || controller.isJournal(event.getCursor())
+                || (event.getHotbarButton() >= 0 && controller.isJournal(player.getInventory().getItem(event.getHotbarButton()))))) {
+            event.setCancelled(true);
+        }
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void drag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof GuiMenu || controller.managed(event.getWhoClicked().getUniqueId()) && !controller.lobby()) event.setCancelled(true);
+        if (event.getView().getTopInventory().getHolder() instanceof GuiMenu
+                || controller.managed(event.getWhoClicked().getUniqueId()) && (!controller.lobby() || controller.isJournal(event.getOldCursor()))) {
+            event.setCancelled(true);
+        }
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void journal(PlayerInteractEvent event) {
         Player player = event.getPlayer(); if (!controller.managed(player.getUniqueId())) return;
@@ -77,14 +86,25 @@ public final class GameListener implements Listener {
         }
         if (event.getAction().name().startsWith("LEFT_CLICK") && controller.seated(player.getUniqueId())) {
             var hit = player.getWorld().rayTraceEntities(player.getEyeLocation(),player.getEyeLocation().getDirection(),35,0.5,
-                entity -> entity instanceof Player target && !target.getUniqueId().equals(player.getUniqueId()) && controller.managed(target.getUniqueId()));
+                entity -> entity instanceof Player target
+                    && !target.getUniqueId().equals(player.getUniqueId())
+                    && controller.managed(target.getUniqueId())
+                    && controller.seated(target.getUniqueId())
+                    && target.getGameMode() != GameMode.SPECTATOR
+                    && player.canSee(target));
             if (hit != null && hit.getHitEntity() instanceof Player target) controller.publicVote(player,target.getUniqueId());
         }
         if (protectedPlayer(player)) event.setCancelled(true);
     }
     @EventHandler(priority=EventPriority.HIGHEST) public void attack(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player attacker && controller.managed(attacker.getUniqueId())) {
-            if (event.getEntity() instanceof Player target && controller.managed(target.getUniqueId())) controller.publicVote(attacker,target.getUniqueId());
+            if (event.getEntity() instanceof Player target
+                    && controller.managed(target.getUniqueId())
+                    && controller.seated(target.getUniqueId())
+                    && target.getGameMode() != GameMode.SPECTATOR
+                    && attacker.canSee(target)) {
+                controller.publicVote(attacker,target.getUniqueId());
+            }
             if (protectedPlayer(attacker)) event.setCancelled(true);
         }
     }
@@ -94,7 +114,17 @@ public final class GameListener implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST) public void interactEntity(PlayerInteractEntityEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST) public void interactEntityAt(PlayerInteractAtEntityEvent event) { if (protectedPlayer(event.getPlayer())) event.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST) public void move(PlayerMoveEvent event) {
-        if (!controller.seated(event.getPlayer().getUniqueId()) || event.getTo() == null) return;
+        if (event.getTo() == null) return;
+        if (!controller.seated(event.getPlayer().getUniqueId())) {
+            if (controller.managed(event.getPlayer().getUniqueId())) {
+                var recovery = controller.arena().fallRecovery(event.getTo(), event.getPlayer().getGameMode());
+                if (recovery != null) {
+                    event.getPlayer().setFallDistance(0);
+                    event.setTo(recovery);
+                }
+            }
+            return;
+        }
         Location seat = controller.seat(event.getPlayer().getUniqueId()); if (seat == null) return;
         Location to = event.getTo();
         if (to.getWorld() != seat.getWorld() || to.distanceSquared(seat) > 0.01) {
@@ -129,14 +159,15 @@ public final class GameListener implements Listener {
         boolean wolves = night && session.turn() != null && session.turn().name().equals("PACK") && source != null && wolf(source);
         boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION || session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK || session.phase() == GamePhase.GAME_END;
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
-        Component text = Component.text(dead ? "[Spectateurs] " : wolves ? "[Meute] " : "[Village] ",dead ? NamedTextColor.GRAY : wolves ? NamedTextColor.RED : NamedTextColor.GREEN)
-            .append(Component.text(sender.getName() + " : ",NamedTextColor.WHITE)).append(message);
+        Component text = controller.messages().text(
+                dead ? "chat.spectator" : wolves ? "chat.wolves" : "chat.village",
+                java.util.Map.of("player", sender.getName(), "message", PlainTextComponentSerializer.plainText().serialize(message)));
         for (Player recipient : Bukkit.getOnlinePlayers()) {
             if (!controller.managed(recipient.getUniqueId())) continue;
             Participant target = session.participants().get(recipient.getUniqueId());
             if (dead && target != null && target.alive()) continue;
             if (wolves && (target == null || !target.alive() || !wolf(target))) continue;
-            recipient.sendMessage(text);
+            controller.messages().send(recipient, text);
         }
     }
     private static boolean wolf(Participant p) { return p.role() != null && (p.role().name().equals("WEREWOLF") || p.role().name().equals("WHITE_WOLF")); }

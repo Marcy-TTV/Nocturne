@@ -36,6 +36,7 @@ public final class GameSession {
     private NightTurn turn;
     private long revision;
     private int remainingSeconds,phaseDuration,night;
+    private int reviewSeconds=-1;
     private int nightTurnIndex=-1;
     private UUID mayor,packVictim,whiteVictim,ravenTarget,pendingHunter,pendingSuccessor;
     private boolean electionRunoff;
@@ -43,7 +44,7 @@ public final class GameSession {
     private Snapshot paused,suspended;
     private Continuation continuation;
     private enum Continuation { RESUME, DAWN, NEXT_NIGHT }
-    private record Snapshot(GamePhase phase,NightTurn turn,int remaining,int duration) {}
+    private record Snapshot(GamePhase phase,NightTurn turn,int remaining,int duration,int review) {}
 
     public GameSession(GameRules rules,long seed){
         this.rules=Objects.requireNonNull(rules);this.seed=seed;this.random=new Random(seed);
@@ -68,7 +69,7 @@ public final class GameSession {
     public GamePhase phase(){return controller.phase();}
     public NightTurn turn(){return turn;}
     public int night(){return night;}
-    public int remainingSeconds(){return remainingSeconds;}
+    public int remainingSeconds(){return reviewSeconds < 0 ? remainingSeconds : Math.min(remainingSeconds, reviewSeconds);}
     public int phaseDuration(){return phaseDuration;}
     public ActionToken token(){return new ActionToken(sessionId,revision);}
     public UUID mayor(){return mayor;}
@@ -80,9 +81,16 @@ public final class GameSession {
     public String name(UUID id){return id==null?"—":participants.containsKey(id)?participants.get(id).name():id.toString();}
     public List<GameEvent> drainEvents(){List<GameEvent> drained=List.copyOf(events);events.clear();return drained;}
     public Map<UUID,Integer> voteCounts(){return votes==null?Map.of():votes.totals();}
+    public Map<UUID,UUID> voteBallots(){return votes==null?Map.of():votes.ballots();}
     public UUID selectedVote(UUID actor){return votes==null?null:votes.choice(actor);}
     public Set<UUID> individualWinners(){return Collections.unmodifiableSet(individualWinners);}
     public boolean active(){return phase()!=GamePhase.IDLE&&phase()!=GamePhase.LOBBY&&phase()!=GamePhase.GAME_END;}
+    public boolean nightHidden(){
+        GamePhase visiblePhase = phase();
+        if (visiblePhase == GamePhase.PAUSED && paused != null) visiblePhase = paused.phase();
+        if (visiblePhase == GamePhase.DEATH_RESOLUTION && suspended != null) visiblePhase = suspended.phase();
+        return visiblePhase == GamePhase.NIGHT_TRANSITION || visiblePhase == GamePhase.NIGHT_ACTIONS;
+    }
 
     /** New joins during a game are spectators and are deliberately not added here. */
     public boolean join(UUID id,String name){
@@ -113,10 +121,18 @@ public final class GameSession {
     }
     public void start(Map<RoleId,Integer> counts, Map<UUID,RoleId> fixedRoles){
         if(phase()!=GamePhase.LOBBY)throw new IllegalArgumentException("La partie doit être dans le lobby.");
-        var errors=new RoleAssignmentService().validate(counts,participants.size(),rules.minimumPlayers());
+        RoleAssignmentService roleService = new RoleAssignmentService();
+        List<String> errors = new ArrayList<>(rules.devMode()
+                ? roleService.validateDev(counts, participants.size())
+                : roleService.validate(counts, participants.size(), rules.minimumPlayers()));
+        if (rules.devMode() && participants.size() < rules.minimumPlayers()) {
+            errors.add("Impossible de démarrer : il faut entre " + rules.minimumPlayers() + " et 24 participants, " + participants.size() + " sont présents.");
+        }
         if(!errors.isEmpty())throw new IllegalArgumentException(String.join("\n",errors));
         if(participants.values().stream().anyMatch(p->!p.ready()||!p.connected()))throw new IllegalArgumentException("Tous les participants doivent être connectés et prêts.");
-        var assignment=new RoleAssignmentService().assign(new ArrayList<>(participants.keySet()),counts,seed,fixedRoles);
+        var assignment = rules.devMode()
+                ? roleService.assignDev(new ArrayList<>(participants.keySet()), counts, seed, fixedRoles)
+                : roleService.assign(new ArrayList<>(participants.keySet()), counts, seed, fixedRoles);
         assignment.forEach((id,role)->participants.get(id).assign(role));
         for(Participant p:participants.values())emit("role",p.id(),"role",p.role().name());
         String members=participants.values().stream().filter(p->p.role().isWolf()).map(Participant::name).collect(Collectors.joining(", "));
@@ -137,6 +153,7 @@ public final class GameSession {
     }
     public void tick(){
         if(phase()==GamePhase.PAUSED||phase()==GamePhase.IDLE||phase()==GamePhase.LOBBY)return;
+        int prevReview=reviewSeconds;
         if(active()){
             List<NightActionResolver.Death> abandoned=new ArrayList<>();
             for(UUID id:new ArrayList<>(disconnected.keySet())){
@@ -145,12 +162,23 @@ public final class GameSession {
                 else disconnected.put(id,left);
             }
             if(!abandoned.isEmpty()){
+                GamePhase prevPhase=phase();
+                NightTurn prevTurn=turn;
+                UUID prevHunter=pendingHunter;
+                UUID prevSuccessor=pendingSuccessor;
                 beginResolution(abandoned,Continuation.RESUME);
-                if(phase()==GamePhase.GAME_END)return;
+                if(phase()==GamePhase.GAME_END
+                        ||phase()!=prevPhase
+                        ||turn!=prevTurn
+                        ||!Objects.equals(pendingHunter,prevHunter)
+                        ||!Objects.equals(pendingSuccessor,prevSuccessor)){
+                    return;
+                }
             }
         }
         if(remainingSeconds>0)remainingSeconds--;
-        if(remainingSeconds==0)timeout();
+        if(prevReview>0&&reviewSeconds>0)reviewSeconds--;
+        if(remainingSeconds()==0)timeout();
     }
     public boolean submit(UUID actor,ActionType action,List<UUID> targets,ActionToken token){
         if(actor==null||action==null||targets==null||!valid(token)||!availableActions(actor).contains(action))return false;
@@ -164,8 +192,11 @@ public final class GameSession {
     }
     public boolean pass(UUID actor,ActionToken token){
         if(!valid(token)||availableActions(actor).isEmpty())return false;
-        if(phase()==GamePhase.NIGHT_ACTIONS&&turn==NightTurn.PACK){boolean ok=votes.abstain(actor);shortenCollective();return ok;}
-        if(phase()==GamePhase.MAYOR_ELECTION||phase()==GamePhase.DAY_VOTE||phase()==GamePhase.TIE_BREAK&&electionRunoff){boolean ok=votes.abstain(actor);shortenCollective();return ok;}
+        if(phase()==GamePhase.NIGHT_ACTIONS&&turn==NightTurn.PACK){
+            if(!votes.abstain(actor))return false;
+            emitPackVote("pack-abstained",actor,null); updateCollectiveDeadline(); return true;
+        }
+        if(phase()==GamePhase.MAYOR_ELECTION||phase()==GamePhase.DAY_VOTE||phase()==GamePhase.TIE_BREAK&&electionRunoff){boolean ok=votes.abstain(actor);updateCollectiveDeadline();return ok;}
         if(phase()==GamePhase.NIGHT_ACTIONS){acted.add(actor);if(allNightActorsDone())nextNightTurn();return true;}
         if(phase()==GamePhase.DEATH_RESOLUTION){if(actor.equals(pendingHunter))pendingHunter=null;else if(actor.equals(pendingSuccessor)){chooseAutomaticSuccessor();pendingSuccessor=null;}else return false;nextDeathPrompt();return true;}
         if(phase()==GamePhase.TIE_BREAK&&!electionRunoff&&actor.equals(mayor)){beginNight();return true;}
@@ -207,7 +238,7 @@ public final class GameSession {
             case HEAL -> target.equals(packVictim);
         }).toList();
     }
-    private boolean valid(ActionToken token){return token!=null&&token.equals(token())&&phase()!=GamePhase.PAUSED&&remainingSeconds>0;}
+    private boolean valid(ActionToken token){return token!=null&&token.equals(token())&&phase()!=GamePhase.PAUSED&&remainingSeconds()>0;}
     private boolean alive(UUID id){return id!=null&&participants.containsKey(id)&&participants.get(id).alive();}
     private boolean vote(UUID actor,List<UUID> targets){
         UUID target=targets.getFirst();
@@ -217,14 +248,19 @@ public final class GameSession {
         }
         if(!votes.cast(actor,target))return false;
         if(votes.choice(actor)!=null)participants.get(actor).recordVote();
-        emit("vote",null,"voter",name(actor),"target",name(votes.choice(actor)));shortenCollective();return true;
+        emit("vote",null,"voter",name(actor),"target",name(votes.choice(actor)));updateCollectiveDeadline();return true;
     }
     private boolean packVote(UUID actor,List<UUID> targets){
+        UUID previous = votes.choice(actor);
         if(!votes.cast(actor,targets.getFirst()))return false;
+        UUID choice = votes.choice(actor);
+        emitPackVote(choice == null ? "pack-cancelled" : previous == null ? "selection" : "pack-changed", actor, choice);
+        updateCollectiveDeadline(); return true;
+    }
+    private void emitPackVote(String key, UUID actor, UUID choice) {
         for(Participant wolf:alive().stream().filter(p->p.role().isWolf()).toList()){
-            emit("selection",wolf.id(),"voter",name(actor),"target",name(votes.choice(actor)));
+            emit(key,wolf.id(),"voter",name(actor),"target",name(choice));
         }
-        shortenCollective();return true;
     }
     private boolean cupid(UUID actor,List<UUID> targets){
         UUID a=targets.get(0),b=targets.get(1);
@@ -248,15 +284,13 @@ public final class GameSession {
     private boolean successor(UUID actor,List<UUID> targets){mayor=targets.getFirst();pendingSuccessor=null;emit("mayor",null,"player",name(mayor));nextDeathPrompt();return true;}
     private void individualDone(UUID actor){acted.add(actor);if(allNightActorsDone())nextNightTurn();}
     private boolean allNightActorsDone(){return nightActors().stream().allMatch(acted::contains);}
-    private void shortenCollective() {
+    private void updateCollectiveDeadline() {
         if (votes != null && votes.complete()) {
             if (rules.accelerated()) {
                 remainingSeconds = 0;
                 timeout();
-            } else {
-                remainingSeconds = Math.min(remainingSeconds, 8);
-            }
-        }
+            } else if (reviewSeconds < 0) reviewSeconds = 8;
+        } else reviewSeconds = -1;
     }
     private List<UUID> livingIds(){return alive().stream().map(Participant::id).toList();}
     private List<UUID> nightActors(){return alive().stream().filter(p->switch(turn){
@@ -264,6 +298,14 @@ public final class GameSession {
         case PACK -> p.role().isWolf();case WHITE_WOLF -> p.role()==RoleId.WHITE_WOLF;
         case WITCH -> p.role()==RoleId.WITCH;case RAVEN -> p.role()==RoleId.RAVEN;
     }).map(Participant::id).toList();}
+    private boolean hasGuardTarget(UUID guardId){
+        return alive().stream().anyMatch(target->
+                lastProtectionNight.getOrDefault(guardId,0)!=night-1||!target.id().equals(lastProtection.get(guardId)));
+    }
+    private boolean hasWitchAction(UUID witchId){
+        Participant witch=participants.get(witchId);
+        return witch!=null&&((witch.deathPotion()&&alive().size()>=2)||(witch.lifePotion()&&packVictim!=null));
+    }
     private void beginNight(){
         night++;turn=null;nightTurnIndex=-1;acted.clear();protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();
         packVictim=null;whiteVictim=null;ravenTarget=null;votes=null;electionRunoff=false;
@@ -275,12 +317,20 @@ public final class GameSession {
         while(++nightTurnIndex<NightTurn.values().length){
             turn=NightTurn.values()[nightTurnIndex];
             if(turn==NightTurn.CUPID&&night!=1||turn==NightTurn.WHITE_WOLF&&night%2!=0)continue;
-            if(nightActors().isEmpty())continue;
-            if(turn==NightTurn.WITCH&&nightActors().stream().noneMatch(id->participants.get(id).deathPotion()||participants.get(id).lifePotion()&&packVictim!=null))continue;
-            if(turn==NightTurn.PACK)votes=new VoteManager(nightActors(),alive().stream().filter(p->!p.role().isWolf()).map(Participant::id).toList());
+            List<UUID> actors=nightActors();
+            if(actors.isEmpty())continue;
+            if((turn==NightTurn.CUPID||turn==NightTurn.SEER||turn==NightTurn.RAVEN)&&alive().size()<2)continue;
+            if(turn==NightTurn.GUARD&&actors.stream().noneMatch(this::hasGuardTarget))continue;
+            if(turn==NightTurn.WHITE_WOLF&&alive().stream().filter(p->p.role().isWolf()).count()<2)continue;
+            if(turn==NightTurn.WITCH&&actors.stream().noneMatch(this::hasWitchAction))continue;
+            if(turn==NightTurn.PACK){
+                List<UUID> packTargets=alive().stream().filter(p->!p.role().isWolf()).map(Participant::id).toList();
+                if(packTargets.isEmpty())continue;
+                votes=new VoteManager(actors,packTargets);
+            }
             String key=turn.name().toLowerCase(Locale.ROOT).replace('_','-');
             enter(GamePhase.NIGHT_ACTIONS,rules.duration(key));
-            if(turn==NightTurn.WITCH)for(UUID witch:nightActors())emit("witch-victim",witch,"target",name(packVictim));
+            if(turn==NightTurn.WITCH)for(UUID witch:actors)emit("witch-victim",witch,"target",name(packVictim));
             return;
         }
         turn=null;
@@ -345,9 +395,11 @@ public final class GameSession {
         }
     }
     private void beginResolution(List<NightActionResolver.Death> deaths,Continuation requested){
-        if(phase()!=GamePhase.DEATH_RESOLUTION){suspended=snapshot();continuation=requested;controller.transition(GamePhase.DEATH_RESOLUTION);revision++;remainingSeconds=0;phaseEvent();}
+        boolean alreadyResolving=phase()==GamePhase.DEATH_RESOLUTION;
+        if(!alreadyResolving){suspended=snapshot();continuation=requested;controller.transition(GamePhase.DEATH_RESOLUTION);revision++;remainingSeconds=0;reviewSeconds=-1;phaseEvent();}
         for(var death:deaths)enqueueDeath(death.player(),death.cause());
         drainDeaths();
+        if(alreadyResolving&&alive().isEmpty()){pendingHunter=null;pendingSuccessor=null;}
         if(pendingHunter==null&&pendingSuccessor==null)nextDeathPrompt();
     }
     private void enqueueDeath(UUID player,DeathCause cause){if(alive(player))deathQueue.addLast(new NightActionResolver.Death(player,cause));}
@@ -359,7 +411,7 @@ public final class GameSession {
             p.die();disconnected.remove(p.id());if(votes!=null)votes.remove(p.id());
             if(p.id().equals(packVictim))packVictim=null;
             emit("death",null,"player",p.name(),"uuid",p.id().toString(),"role",p.role().name(),"cause",death.cause().name());
-            if(p.role()==RoleId.JESTER&&death.cause()==DeathCause.PUBLIC_VOTE&&individualWinners.add(p.id()))emit("individual",null,"player",p.name());
+            if(p.role()==RoleId.JESTER&&death.cause()==DeathCause.PUBLIC_VOTE&&individualWinners.add(p.id()))emit("individual",null,"player",p.name(),"uuid",p.id().toString());
             if(p.role()==RoleId.HUNTER&&death.cause()!=DeathCause.ABANDON&&hunterTriggered.add(p.id()))hunters.addLast(p.id());
             if(p.id().equals(mayor)){successions.addLast(p.id());mayor=null;}
             if(alive(p.lover()))enqueueDeath(p.lover(),DeathCause.HEARTBREAK);
@@ -384,7 +436,38 @@ public final class GameSession {
         Continuation next=continuation;Snapshot original=suspended;suspended=null;continuation=null;
         if(next==Continuation.NEXT_NIGHT){controller.restore(GamePhase.DAY_VOTE);beginNight();}
         else if(next==Continuation.DAWN){controller.restore(GamePhase.DAWN);turn=null;remainingSeconds=rules.duration("dawn");phaseDuration=remainingSeconds;revision++;phaseEvent();}
-        else restore(original);
+        else{restore(original);resumeInterruptedPhase();}
+    }
+    private void resumeInterruptedPhase(){
+        switch(phase()){
+            case NIGHT_ACTIONS -> {
+                if(turn==NightTurn.PACK){
+                    if(votes==null||votes.voters().isEmpty()||votes.candidates().isEmpty())nextNightTurn();
+                    else updateCollectiveDeadline();
+                }else if(turn==null
+                        ||nightActors().isEmpty()
+                        ||allNightActorsDone()
+                        ||((turn==NightTurn.CUPID||turn==NightTurn.SEER||turn==NightTurn.RAVEN)&&alive().size()<2)
+                        ||turn==NightTurn.GUARD&&nightActors().stream().noneMatch(this::hasGuardTarget)
+                        ||turn==NightTurn.WHITE_WOLF&&alive().stream().filter(p->p.role().isWolf()).count()<2
+                        ||turn==NightTurn.WITCH&&nightActors().stream().noneMatch(this::hasWitchAction)){
+                    nextNightTurn();
+                }
+            }
+            case MAYOR_ELECTION,DAY_VOTE -> {
+                if(votes==null||votes.voters().isEmpty()||votes.candidates().isEmpty())timeout();
+                else updateCollectiveDeadline();
+            }
+            case TIE_BREAK -> {
+                if(electionRunoff){
+                    if(votes==null||votes.voters().isEmpty()||votes.candidates().isEmpty())finishElection();
+                    else updateCollectiveDeadline();
+                }else if(!alive(mayor)||votes==null||votes.candidates().isEmpty()){
+                    beginNight();
+                }
+            }
+            default -> { }
+        }
     }
     private void chooseAutomaticSuccessor(){
         List<UUID> choices=livingIds();if(choices.isEmpty())return;mayor=deterministicChoice(choices);emit("mayor",null,"player",name(mayor));
@@ -400,9 +483,9 @@ public final class GameSession {
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
-    private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration);}
-    private void restore(Snapshot snapshot){controller.restore(snapshot.phase());turn=snapshot.turn();remainingSeconds=snapshot.remaining();phaseDuration=snapshot.duration();revision++;phaseEvent();}
-    private void enter(GamePhase phase,int seconds){controller.transition(phase);remainingSeconds=seconds;phaseDuration=seconds;revision++;phaseEvent();}
-    private void phaseEvent(){emit("phase",null,"phase",phase().name(),"turn",turn==null?"":turn.name(),"seconds",Integer.toString(remainingSeconds));}
+    private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}
+    private void restore(Snapshot snapshot){controller.restore(snapshot.phase());turn=snapshot.turn();remainingSeconds=snapshot.remaining();phaseDuration=snapshot.duration();reviewSeconds=votes!=null&&votes.complete()?snapshot.review():-1;revision++;phaseEvent();}
+    private void enter(GamePhase phase,int seconds){controller.transition(phase);remainingSeconds=seconds;phaseDuration=seconds;reviewSeconds=-1;revision++;phaseEvent();}
+    private void phaseEvent(){emit("phase",null,"phase",phase().name(),"turn",turn==null?"":turn.name(),"seconds",Integer.toString(remainingSeconds()));}
     private void emit(String key,UUID recipient,String...pairs){Map<String,String> values=new LinkedHashMap<>();for(int i=0;i<pairs.length;i+=2)values.put(pairs[i],pairs[i+1]);events.add(new GameEvent(key,recipient,values));}
 }

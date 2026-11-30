@@ -12,6 +12,7 @@ import fr.marcy.nocturne.world.ArenaManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -45,8 +46,11 @@ public final class AdminMenu {
     private Consumer<org.bukkit.event.inventory.InventoryClickEvent> edit(Player player, Runnable action) {
         return event -> { if (editable(player)) action.run(); };
     }
+    GuiMenu createMenu(Player player, String title) {
+        return new GuiMenu(54, title, () -> permitted(player));
+    }
     private GuiMenu back(Player player, String title) {
-        return new GuiMenu(54, title).button(45, Material.ARROW, "Retour", List.of(), admin(player, () -> open(player)))
+        return createMenu(player, title).button(45, Material.ARROW, "Retour", List.of(), admin(player, () -> open(player)))
                 .button(53, Material.BARRIER, "Fermer", List.of(), event -> player.closeInventory());
     }
 
@@ -69,7 +73,7 @@ public final class AdminMenu {
             open(player);
         }));
         menu.button(47, Material.REDSTONE_BLOCK, "Terminer la partie", List.of("Une confirmation est requise."), admin(player, () -> confirm(player, "Terminer la partie ?", game::forceStop)));
-        menu.button(51, Material.RED_BED, "Réinitialiser le lobby", List.of("Une confirmation est requise."), admin(player, () -> confirm(player, "Réinitialiser le lobby ?", game::resetLobby)));
+        menu.button(51, Material.RED_BED, "Réinitialiser le lobby", List.of("Une confirmation est requise."), admin(player, () -> confirm(player, "Réinitialiser le lobby ?", true, game::resetLobby)));
         menu.open(player);
     }
 
@@ -116,13 +120,13 @@ public final class AdminMenu {
             }));
         }
         menu.button(35, Material.CRAFTING_TABLE, "Ajuster aux présents", List.of("Complète le palier précédent avec des Villageois."), edit(player, () -> {
-            if (count < 6 || count > 24) { player.sendMessage(Component.text("Il faut de 6 à 24 participants.")); return; }
+            if (count < 6 || count > 24) { messages.send(player, Component.text("Il faut de 6 à 24 participants.")); return; }
             preset(count); roles(player);
         }));
         menu.open(player);
     }
     private void preset(int size) {
-        new RoleAssignmentService().preset(size).forEach((role, count) -> config.setRoleCount(role.name(), count));
+        config.presetRoles(size).forEach((role, count) -> config.setRoleCount(role.name(), count));
         config.saveRoles();
     }
 
@@ -144,9 +148,9 @@ public final class AdminMenu {
             menu.button(displaySlot, Material.CLOCK, labels[i] + " : " + value + " s", List.of("Bornes : " + min + " à " + max + " secondes", "Majuscule : curseur numérique"), event -> {
                 if (!editable(player) || (!event.isLeftClick() && !event.isRightClick())) return;
                 if (event.isShiftClick()) {
-                    var token = game.session().token();
+                    UUID sessionId = game.session().sessionId();
                     AdminDialogs.number(game.plugin(), player, label, config.integer("timers." + configKey, fallback), min, max,
-                        () -> editable(player) && game.session().token().equals(token), selected -> {
+                        () -> editable(player) && game.session().sessionId().equals(sessionId), selected -> {
                             config.set("timers." + configKey, selected); config.saveConfig(); timers(player);
                         }); return;
                 }
@@ -171,9 +175,9 @@ public final class AdminMenu {
         number(menu, player, 14, "minimum-players", "Minimum de participants", 6, 6, 24, () -> rules(player));
         number(menu, player, 16, "reconnect-grace-seconds", "Grâce de reconnexion (secondes)", 60, 5, 600, () -> rules(player));
         menu.button(22, Material.WRITABLE_BOOK, "Cases à cocher", List.of("Dialogue natif de configuration."), edit(player, () -> {
-            var token = game.session().token();
+            UUID sessionId = game.session().sessionId();
             AdminDialogs.settings(game.plugin(), player, config.bool("public-vote", true), config.bool("reveal-dead-roles", true), config.bool("sounds", true),
-                () -> editable(player) && game.session().token().equals(token), values -> {
+                () -> editable(player) && game.session().sessionId().equals(sessionId), values -> {
                     config.set("public-vote", values.get(0)); config.set("reveal-dead-roles", values.get(1)); config.set("sounds", values.get(2));
                     config.saveConfig(); rules(player);
                 });
@@ -184,9 +188,9 @@ public final class AdminMenu {
         menu.button(slot, Material.COMPARATOR, label + " : " + config.integer(key, fallback), List.of("Gauche +1 / droite −1 ; Majuscule : curseur"), event -> {
             if (!editable(player) || (!event.isLeftClick() && !event.isRightClick())) return;
             if (event.isShiftClick()) {
-                var token = game.session().token();
+                UUID sessionId = game.session().sessionId();
                 AdminDialogs.number(game.plugin(), player, label, config.integer(key, fallback), min, max,
-                    () -> editable(player) && game.session().token().equals(token), value -> { config.set(key, value); config.saveConfig(); reopen.run(); }); return;
+                    () -> editable(player) && game.session().sessionId().equals(sessionId), value -> { config.set(key, value); config.saveConfig(); reopen.run(); }); return;
             }
             int delta = event.isRightClick() ? -1 : 1;
             config.set(key, Math.max(min, Math.min(max, config.integer(key, fallback) + delta)));
@@ -202,7 +206,7 @@ public final class AdminMenu {
                 String url = config.config().getString("resource-pack.url", "");
                 String sha1 = config.config().getString("resource-pack.sha1", "");
                 if (!url.startsWith("https://") || !sha1.matches("[a-fA-F0-9]{40}")) {
-                    player.sendMessage(Component.text("Renseignez d'abord une URL HTTPS et une empreinte SHA-1 valide dans config.yml.")); return;
+                    messages.send(player, Component.text("Renseignez d'abord une URL HTTPS et une empreinte SHA-1 valide dans config.yml.")); return;
                 }
             }
             config.set("resource-pack.enabled", !config.bool("resource-pack.enabled", false)); config.saveConfig(); presentation(player);
@@ -213,19 +217,27 @@ public final class AdminMenu {
 
     private void arenas(Player player) {
         GuiMenu menu = back(player, "Arène et emplacements");
+        menu.button(22, Material.BARRIER, "Sécuriser le village existant",
+                List.of("Pose des barrières dans les espaces libres.", "Conserve les constructions et les emplacements."),
+                edit(player, () -> confirm(player, "Sécuriser le village ?", () -> {
+                    if (editable(player)) arena.repairProtection(error -> {
+                        messages.send(player, Component.text(error == null ? "Protection du village enregistrée." : error));
+                        if (player.isOnline()) arenas(player);
+                    });
+                })));
         menu.button(10, Material.MOSS_BLOCK, "Générer le village Nocturne", List.of("Monde dédié, sans modification du monde principal.", "Un monde existant ne sera pas écrasé."), edit(player, () -> confirm(player, "Générer le village ?", () -> {
             if (!editable(player)) return;
-            arena.generate(error -> { player.sendMessage(Component.text(error == null ? "Arène terminée." : error)); if (player.isOnline()) arenas(player); });
+            arena.generate(error -> { messages.send(player, Component.text(error == null ? "Arène terminée." : error)); if (player.isOnline()) arenas(player); });
         })));
         menu.button(12, Material.ENDER_PEARL, "Visiter le centre", List.of(), admin(player, () -> {
             if (!editable(player)) return;
             if (arena.ready()) { player.closeInventory(); player.teleport(arena.center()); }
-            else player.sendMessage(Component.text("Aucune arène utilisable n'est configurée."));
+            else messages.send(player, Component.text("Aucune arène utilisable n'est configurée."));
         }));
         menu.button(14, Material.OAK_SIGN, "Ajouter ma position comme emplacement", List.of("Carte personnalisée : regardez vers le centre.", arena.spawns().size() + " emplacements actuellement configurés."), edit(player, () -> {
-            if (arena.generating()) { player.sendMessage(Component.text("La génération est en cours.")); return; }
+            if (arena.generating()) { messages.send(player, Component.text("La génération est en cours.")); return; }
             try { arena.addSpawn(player.getLocation()); arenas(player); }
-            catch (IllegalArgumentException error) { player.sendMessage(Component.text(error.getMessage())); }
+            catch (IllegalArgumentException error) { messages.send(player, Component.text(error.getMessage())); }
         }));
         menu.button(16, Material.TNT, "Effacer les emplacements", List.of("Ne supprime aucun bloc."), edit(player, () -> confirm(player, "Effacer les emplacements ?", () -> {
             if (editable(player)) { arena.clearSpawns(); arenas(player); }
@@ -235,16 +247,20 @@ public final class AdminMenu {
     private void statistics(Player player) {
         GuiMenu menu = back(player, "Statistiques par participant");
         int slot = 0;
-        for (Participant participant : game.session().participants().values()) {
+        for (var entry : game.stats().listAll(game.session().participants().values())) {
             if (slot >= 36) break;
-            String key = "players." + participant.id() + ".";
-            menu.button(slot++, participantHead(participant, List.of(
-                    "Parties : " + config.stats().getLong(key + "played"),
-                    "Victoires : " + config.stats().getLong(key + "wins"),
-                    "Village : " + config.stats().getLong(key + "village-wins"),
-                    "Meute : " + config.stats().getLong(key + "wolf-wins"),
-                    "Individuelles : " + config.stats().getLong(key + "individual-wins"),
-                    "Votes : " + config.stats().getLong(key + "votes"))), null);
+            List<String> lore = List.of(
+                    entry.onlineInLobby() ? "Dans le lobby" : "Hors ligne",
+                    "Parties : " + entry.played(),
+                    "Victoires : " + entry.wins(),
+                    "Village : " + entry.villageWins(),
+                    "Meute : " + entry.wolfWins(),
+                    "Individuelles : " + entry.individualWins(),
+                    "Votes : " + entry.votes());
+            var icon = game.genericHead(entry.id()) || !entry.onlineInLobby() || Bukkit.getPlayer(entry.id()) == null
+                    ? GuiMenu.item(Material.PLAYER_HEAD, entry.name(), lore)
+                    : GuiMenu.head(entry.id(), entry.name(), lore);
+            menu.button(slot++, icon, null);
         }
         menu.open(player);
     }
@@ -265,11 +281,15 @@ public final class AdminMenu {
         menu.open(player);
     }
 
-    /** Confirmation is bound to the exact session and phase that opened it. */
+    /** Confirmation is bound to the session that opened it (or any session for lobby reset). */
     private void confirm(Player player, String title, Runnable action) {
+        confirm(player, title, false, action);
+    }
+
+    private void confirm(Player player, String title, boolean allowAnySession, Runnable action) {
         if (!permitted(player)) return;
-        var token = game.session().token();
+        UUID sessionId = game.session().sessionId();
         AdminDialogs.confirm(game.plugin(), player, title,
-            () -> permitted(player) && game.session().token().equals(token), action);
+            () -> permitted(player) && (allowAnySession || game.session().sessionId().equals(sessionId)), action);
     }
 }

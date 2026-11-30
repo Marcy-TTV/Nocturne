@@ -122,10 +122,7 @@ class BotClient {
   }
 
   connect () {
-    if (this.client) {
-      if (!this.wanted) throw new Error('Une authentification annulée doit d’abord se terminer.')
-      return
-    }
+    if (this.client) return
     this.wanted = true
     this.loaded = false
     this.sequence = 0
@@ -184,6 +181,7 @@ class BotClient {
       this.logger.log('[' + this.name + '] Déconnecté.')
     })
     const rejected = packet => {
+      if (client !== this.client) return
       let reason = packet.reason
       if (typeof reason === 'string') {
         try { reason = JSON.parse(reason) } catch { /* A literal text reason is also valid. */ }
@@ -211,29 +209,38 @@ class BotClient {
       if (!this.connected) this.logger.log('[' + this.name + '] Connecté à Minecraft.')
       this.connected = true
     })
-    client.on('respawn', () => { this.loaded = false })
+    client.on('respawn', () => {
+      if (client !== this.client || !this.wanted) return
+      this.loaded = false
+    })
     client.on('open_window', packet => {
+      if (client !== this.client || !this.wanted) return
       this.window = { id: packet.windowId, title: plainText(packet.windowTitle), ready: false, items: [], stateId: 0 }
     })
     client.on('window_items', packet => {
+      if (client !== this.client || !this.wanted) return
       if (this.window?.id !== packet.windowId) return
       this.window.items = packet.items
       this.window.stateId = packet.stateId
       this.window.ready = true
     })
     client.on('set_slot', packet => {
+      if (client !== this.client || !this.wanted) return
       if (this.window?.id !== packet.windowId) return
       this.window.items[packet.slot] = packet.item
       this.window.stateId = packet.stateId
     })
     client.on('close_window', packet => {
+      if (client !== this.client) return
       if (this.window?.id === packet.windowId) this.window = null
     })
     client.on('add_resource_pack', packet => {
+      if (client !== this.client || !this.wanted) return
       // This client has no renderer. Send the same response as a player's refusal.
       client.write('resource_pack_receive', { uuid: packet.uuid, result: 1 })
     })
     client.on('code_of_conduct', packet => {
+      if (client !== this.client || !this.wanted) return
       if (this.acceptCodeOfConduct) {
         client.write('accept_code_of_conduct', {})
       } else {
@@ -245,11 +252,14 @@ class BotClient {
   }
 
   disconnect () {
+    const current = this.client
+    this.client = null
     this.wanted = false
     this.connected = false
     this.window = null
-    // If a device code is pending, the authentication callback will discard its result before opening a socket.
-    if (this.client?.socket) this.client.end('Fin de la partie de test Nocturne')
+    this.loaded = false
+    // If a device code is pending, connectSocket checks (authenticated !== this.client) and discards it.
+    if (current?.socket) current.end('Fin de la partie de test Nocturne')
   }
 
   bridgeRestarted () {

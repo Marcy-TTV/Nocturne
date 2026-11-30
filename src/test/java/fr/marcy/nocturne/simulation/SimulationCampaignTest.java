@@ -1,25 +1,33 @@
 package fr.marcy.nocturne.simulation;
 
-import fr.marcy.nocturne.game.*;
-import fr.marcy.nocturne.game.action.DeathCause;
-import fr.marcy.nocturne.game.action.NightActionResolver;
-import fr.marcy.nocturne.game.vote.VoteManager;
+import fr.marcy.nocturne.game.ActionToken;
+import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.game.GameEvent;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.game.win.GameResult;
-import fr.marcy.nocturne.game.win.WinConditionEvaluator;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.Camp;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
-import fr.marcy.nocturne.simulation.engine.BotPolicy;
 import fr.marcy.nocturne.simulation.engine.SimulationRun;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset.BotBehavior;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Queue;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -28,12 +36,18 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Campagne approfondie de tests automatisés (jusqu'à 1 000 parties simulées)
+ * Campagnes approfondies de tests automatisés (1 000 parties et stress test de 10 000 parties)
  * exploitant le simulateur de jeu et les politiques de bots de Nocturne.
  */
 public class SimulationCampaignTest {
 
     private static final RoleAssignmentService ASSIGNMENT = new RoleAssignmentService();
+    private static final Set<String> SECRET_EVENTS = Set.of(
+            "role", "inspect", "lovers", "witch-victim", "potion-life", "potion-death", "hunter-turn", "successor-turn"
+    );
+    private static final Set<String> PACK_VOTE_EVENTS = Set.of(
+            "selection", "pack-changed", "pack-cancelled", "pack-abstained"
+    );
 
     public record Anomaly(
             int gameIndex,
@@ -56,140 +70,290 @@ public class SimulationCampaignTest {
         int totalGames = 1000;
         int[] playerSizes = {6, 8, 10, 12, 14, 16, 18, 20, 22, 24};
         BotBehavior[] behaviors = {BotBehavior.RANDOM, BotBehavior.STANDARD, BotBehavior.STRATEGIC, BotBehavior.SCRIPTED};
+        GameRules rules = SimulationPreset.minimalRules();
 
         Queue<Anomaly> anomalies = new ConcurrentLinkedQueue<>();
         AtomicInteger completedCount = new AtomicInteger(0);
 
-        // Exécution en parallèle pour une couverture ultra-rapide
         IntStream.range(0, totalGames).parallel().forEach(i -> {
             long seed = 100000L + i * 31L;
             int size = playerSizes[i % playerSizes.length];
             BotBehavior behavior = behaviors[(i / playerSizes.length) % behaviors.length];
-
             Map<RoleId, Integer> counts = ASSIGNMENT.preset(size);
-            GameRules rules = SimulationPreset.minimalRules();
 
-            try {
-                SimulationRun run = new SimulationRun(rules, seed, counts, null, null, behavior);
-
-                int maxSteps = 400;
-                int step = 0;
-                while (step < maxSteps && !run.finished()) {
-                    boolean advanced = run.step();
-                    if (!advanced && !run.finished()) {
-                        // Tenter un advance temporel si step n'avance pas
-                        run.advance(1);
-                    }
-                    step++;
-                }
-
-                if (!run.finished()) {
-                    anomalies.add(new Anomaly(i, seed, size, behavior, counts,
-                            run.session().phase().name(),
-                            "Partie non terminée après " + maxSteps + " étapes (blocage de phase)",
-                            "PhaseController / GameSession"));
-                    return;
-                }
-
-                GameSession session = run.session();
-                GameResult result = session.result();
-                assertNotNull(result, "Le résultat de fin de partie ne doit pas être nul.");
-
-                // 1. Vérification de la cohérence de la condition de victoire
-                List<Participant> alive = session.alive();
-                long livingWolves = alive.stream().filter(p -> p.role().isWolf()).count();
-                long livingWhite = alive.stream().filter(p -> p.role() == RoleId.WHITE_WOLF).count();
-                long livingVillagers = alive.stream().filter(p -> p.role().camp() == Camp.VILLAGE).count();
-
-                switch (result.outcome()) {
-                    case WHITE_WOLF -> {
-                        if (alive.size() != 1 || alive.getFirst().role() != RoleId.WHITE_WOLF) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire WHITE_WOLF alors que le Loup Blanc n'est pas l'unique survivant. Vivants : " + alive.size(),
-                                    "WinConditionEvaluator"));
-                        }
-                    }
-                    case VILLAGE -> {
-                        if (livingWolves > 0) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire VILLAGE alors qu'il reste " + livingWolves + " loups vivants.",
-                                    "WinConditionEvaluator"));
-                        }
-                        if (livingVillagers == 0) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire VILLAGE alors qu'il y a 0 villageois vivants.",
-                                    "WinConditionEvaluator"));
-                        }
-                    }
-                    case WOLVES -> {
-                        if (livingWhite > 0) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire WOLVES alors qu'un Loup Blanc est encore vivant.",
-                                    "WinConditionEvaluator"));
-                        }
-                        if (livingWolves < livingVillagers) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire WOLVES sans la parité (" + livingWolves + " loups vs " + livingVillagers + " villageois).",
-                                    "WinConditionEvaluator"));
-                        }
-                    }
-                    case LOVERS -> {
-                        if (alive.size() != 2 || !Objects.equals(alive.get(0).lover(), alive.get(1).id())) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Victoire LOVERS alors que les survivants ne sont pas exactement le couple lié.",
-                                    "WinConditionEvaluator"));
-                        }
-                    }
-                    case DRAW -> {
-                        // Match nul valide : aucune contradiction requise
-                    }
-                    case FORCED -> {
-                        anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                "Partie normale terminée par FORCED sans demande d'arrêt forcé.",
-                                "GameSession"));
-                    }
-                }
-
-                // 2. Vérification des victoires individuelles du Bouffon
-                for (UUID jesterId : session.individualWinners()) {
-                    Participant j = session.participants().get(jesterId);
-                    if (j.role() != RoleId.JESTER) {
-                        anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                "Victoire individuelle attribuée à un non-Bouffon : " + j.role(),
-                                "GameSession.drainDeaths"));
-                    }
-                }
-
-                // 3. Vérification de la confidentialité des événements
-                for (GameEvent ev : run.drainEvents()) {
-                    if (List.of("role", "inspect", "lovers", "witch-victim", "potion-life", "potion-death", "hunter-turn", "successor-turn").contains(ev.key())) {
-                        if (ev.recipient() == null) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Fuite d'événement secret diffusé publiquement : " + ev.key(),
-                                    "GameSession.emit"));
-                        }
-                    }
-                    if (ev.key().equals("selection")) {
-                        Participant recipient = session.participants().get(ev.recipient());
-                        if (recipient == null || !recipient.role().isWolf()) {
-                            anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
-                                    "Fuite du vote de meute envoyé à un non-loup : " + (recipient == null ? "null" : recipient.role()),
-                                    "GameSession.packVote"));
-                        }
-                    }
-                }
-
+            if (simulateAndVerify(i, seed, size, behavior, counts, rules, anomalies)) {
                 completedCount.incrementAndGet();
-
-            } catch (Exception e) {
-                anomalies.add(new Anomaly(i, seed, size, behavior, counts, "CRASH",
-                        "Exception non gérée : " + e.getClass().getSimpleName() + " - " + e.getMessage(),
-                        "Engine"));
             }
         });
 
-        assertEquals(1000, completedCount.get(), "Les 1 000 parties doivent toutes être simulées.");
         assertTrue(anomalies.isEmpty(), () -> "Des anomalies ont été détectées (" + anomalies.size() + ") : " + anomalies);
+        assertEquals(totalGames, completedCount.get(), "Les 1 000 parties doivent toutes être simulées.");
+    }
+
+    /**
+     * Test 1b : Stress test reproductible de 10 000 parties simulées en parallèle
+     * couvrant tous les formats (6 à 24 joueurs), compositions équilibrées et aléatoires
+     * (incluant Cupidon, Loup Blanc, Bouffon, Sorcière, Chasseur, Salvateur, Corbeau)
+     * et les 4 politiques BotBehavior.
+     */
+    @Test
+    @DisplayName("Stress test : 10 000 parties simulées (6 à 24 joueurs, équilibrées et aléatoires, 4 politiques)")
+    void testStressTenThousandGames() {
+        int totalGames = 10_000;
+        BotBehavior[] behaviors = BotBehavior.values();
+        GameRules rules = SimulationPreset.minimalRules();
+
+        Queue<Anomaly> anomalies = new ConcurrentLinkedQueue<>();
+        AtomicInteger completedCount = new AtomicInteger(0);
+        Set<RoleId> coveredRoles = ConcurrentHashMap.newKeySet();
+
+        IntStream.range(0, totalGames).parallel().forEach(i -> {
+            long seed = 500_000L + i * 97L;
+            int size = 6 + (i % 19); // Tous les formats de 6 à 24 joueurs inclus
+            BotBehavior behavior = behaviors[(i / 19) % behaviors.length];
+            SimulationPreset.Composition composition = ((i / (19 * behaviors.length)) % 2 == 0)
+                    ? SimulationPreset.Composition.RANDOM
+                    : SimulationPreset.Composition.BALANCED;
+
+            Map<RoleId, Integer> counts = composition == SimulationPreset.Composition.BALANCED
+                    ? ASSIGNMENT.preset(size)
+                    : SimulationPreset.builder()
+                            .name("Stress")
+                            .participants(size)
+                            .rules(rules)
+                            .behavior(behavior)
+                            .composition(SimulationPreset.Composition.RANDOM)
+                            .build()
+                            .roleCounts(seed);
+
+            counts.forEach((role, qty) -> {
+                if (qty != null && qty > 0) coveredRoles.add(role);
+            });
+
+            if (simulateAndVerify(i, seed, size, behavior, counts, rules, anomalies)) {
+                completedCount.incrementAndGet();
+            }
+        });
+
+        assertTrue(anomalies.isEmpty(), () -> "Des anomalies ont été détectées sur 10 000 parties (" + anomalies.size() + ") : "
+                + anomalies.stream().limit(10).toList());
+        assertEquals(totalGames, completedCount.get(), "Les 10 000 parties doivent toutes se terminer sans blocage ni exception.");
+        assertEquals(EnumSet.allOf(RoleId.class), coveredRoles,
+                "Tous les rôles (Cupidon, Loup Blanc, Bouffon, Sorcière, Chasseur, Salvateur, Corbeau, Voyante, Loup, Villageois) doivent être exercés.");
+    }
+
+    private static boolean simulateAndVerify(
+            int gameIndex,
+            long seed,
+            int size,
+            BotBehavior behavior,
+            Map<RoleId, Integer> counts,
+            GameRules rules,
+            Queue<Anomaly> anomalies
+    ) {
+        try {
+            SimulationRun run = new SimulationRun(rules, seed, counts, null, null, behavior);
+
+            int maxSteps = 600;
+            int step = 0;
+            while (step < maxSteps && !run.finished()) {
+                boolean advanced = run.step();
+                if (!advanced && !run.finished()) {
+                    run.advance(1);
+                }
+                step++;
+            }
+
+            if (!run.finished()) {
+                anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts,
+                        run.session().phase().name(),
+                        "Partie non terminée après " + maxSteps + " étapes (blocage de phase)",
+                        "PhaseController / GameSession"));
+                return false;
+            }
+
+            GameSession session = run.session();
+            GameResult result = session.result();
+            if (result == null) {
+                anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts,
+                        session.phase().name(),
+                        "Le résultat de fin de partie est nul.",
+                        "GameSession"));
+                return false;
+            }
+
+            Map<UUID, Participant> all = session.participants();
+            List<Participant> alive = session.alive();
+
+            // 0. Cohérence de la mort en cascade des Amoureux (chagrin d'amour)
+            for (Participant p : all.values()) {
+                if (p.lover() != null) {
+                    Participant partner = all.get(p.lover());
+                    if (partner == null || !Objects.equals(partner.lover(), p.id()) || p.alive() != partner.alive()) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Incohérence d'état entre partenaires amoureux : " + p.name(),
+                                "GameSession.drainDeaths"));
+                    }
+                }
+            }
+
+            // 1. Vérification stricte de la condition de victoire et des invariants B2
+            long livingWolves = alive.stream().filter(p -> p.role().isWolf()).count();
+            long livingWhite = alive.stream().filter(p -> p.role() == RoleId.WHITE_WOLF).count();
+            long livingLoyalWolves = alive.stream().filter(p -> isLoyalWolf(p, all)).count();
+            long livingLoyalVillagers = alive.stream().filter(p -> isLoyalVillager(p, all)).count();
+            boolean hasLivingCrossCampLovers = alive.stream().anyMatch(a -> isLivingCrossCampLover(a, all));
+
+            switch (result.outcome()) {
+                case WHITE_WOLF -> {
+                    if (alive.size() != 1 || alive.getFirst().role() != RoleId.WHITE_WOLF) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire WHITE_WOLF alors que le Loup Blanc n'est pas l'unique survivant. Vivants : " + alive.size(),
+                                "WinConditionEvaluator"));
+                    } else if (!result.winners().equals(Set.of(alive.getFirst().id()))) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Ensemble winners invalide pour WHITE_WOLF : " + result.winners(),
+                                "WinConditionEvaluator"));
+                    }
+                }
+                case VILLAGE -> {
+                    Set<UUID> expectedVillage = all.values().stream()
+                            .filter(p -> isLoyalVillager(p, all))
+                            .map(Participant::id)
+                            .collect(Collectors.toSet());
+                    if (livingWolves > 0) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire VILLAGE alors qu'il reste " + livingWolves + " loups vivants.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (hasLivingCrossCampLovers) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire VILLAGE prononcée alors qu'un couple d'Amoureux de camps opposés est encore vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (livingLoyalVillagers == 0) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire VILLAGE alors qu'il y a 0 villageois loyal vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (!result.winners().equals(expectedVillage)) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Ensemble winners invalide pour VILLAGE : obtenu=" + result.winners() + ", attendu=" + expectedVillage,
+                                "WinConditionEvaluator"));
+                    }
+                }
+                case WOLVES -> {
+                    Set<UUID> expectedWolves = all.values().stream()
+                            .filter(p -> isLoyalWolf(p, all))
+                            .map(Participant::id)
+                            .collect(Collectors.toSet());
+                    if (livingWhite > 0) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire WOLVES alors qu'un Loup Blanc est encore vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (hasLivingCrossCampLovers) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire WOLVES prononcée alors qu'un couple d'Amoureux de camps opposés est encore vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (livingLoyalWolves == 0) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire WOLVES prononcée sans aucun WEREWOLF loyal vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                    if (livingLoyalWolves < livingLoyalVillagers) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire WOLVES sans la parité loyale (" + livingLoyalWolves + " loups loyaux vs " + livingLoyalVillagers + " villageois loyaux).",
+                                "WinConditionEvaluator"));
+                    }
+                    if (!result.winners().equals(expectedWolves)) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Ensemble winners invalide pour WOLVES : obtenu=" + result.winners() + ", attendu=" + expectedWolves,
+                                "WinConditionEvaluator"));
+                    }
+                }
+                case LOVERS -> {
+                    if (alive.size() != 2
+                            || !Objects.equals(alive.get(0).lover(), alive.get(1).id())
+                            || alive.get(0).role().camp() == alive.get(1).role().camp()
+                            || !result.winners().equals(Set.of(alive.get(0).id(), alive.get(1).id()))) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Victoire LOVERS alors que les survivants ou winners ne correspondent pas exactement au couple mixte.",
+                                "WinConditionEvaluator"));
+                    }
+                }
+                case DRAW -> {
+                    if (!result.winners().isEmpty()) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Match nul prononcé avec des winners non vides : " + result.winners(),
+                                "WinConditionEvaluator"));
+                    }
+                    if (hasLivingCrossCampLovers) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Match nul prononcé alors qu'un couple d'Amoureux de camps opposés est encore vivant.",
+                                "WinConditionEvaluator"));
+                    }
+                }
+                case FORCED -> anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                        "Partie normale terminée par FORCED sans demande d'arrêt forcé.",
+                        "GameSession"));
+            }
+
+            // 2. Vérification des victoires individuelles du Bouffon
+            for (UUID jesterId : session.individualWinners()) {
+                Participant j = all.get(jesterId);
+                if (j == null || j.role() != RoleId.JESTER) {
+                    anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                            "Victoire individuelle attribuée à un non-Bouffon : " + (j == null ? "null" : j.role()),
+                            "GameSession.drainDeaths"));
+                }
+            }
+
+            // 3. Vérification de la confidentialité des événements
+            for (GameEvent ev : run.drainEvents()) {
+                if (SECRET_EVENTS.contains(ev.key()) && ev.recipient() == null) {
+                    anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                            "Fuite d'événement secret diffusé publiquement : " + ev.key(),
+                            "GameSession.emit"));
+                }
+                if (PACK_VOTE_EVENTS.contains(ev.key())) {
+                    Participant recipient = all.get(ev.recipient());
+                    if (recipient == null || !recipient.role().isWolf()) {
+                        anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, session.phase().name(),
+                                "Fuite du vote de meute envoyé à un non-loup : " + (recipient == null ? "null" : recipient.role()),
+                                "GameSession.packVote"));
+                    }
+                }
+            }
+
+            return true;
+        } catch (Exception e) {
+            anomalies.add(new Anomaly(gameIndex, seed, size, behavior, counts, "CRASH",
+                    "Exception non gérée : " + e.getClass().getSimpleName() + " - " + e.getMessage(),
+                    "Engine"));
+            return false;
+        }
+    }
+
+    private static boolean isLivingCrossCampLover(Participant participant, Map<UUID, Participant> all) {
+        if (!participant.alive() || participant.lover() == null) return false;
+        Participant partner = all.get(participant.lover());
+        return partner != null && partner.alive() && participant.role().camp() != partner.role().camp();
+    }
+
+    private static boolean isLoyalWolf(Participant participant, Map<UUID, Participant> all) {
+        if (participant.role() != RoleId.WEREWOLF) return false;
+        if (participant.lover() == null) return true;
+        Participant partner = all.get(participant.lover());
+        return partner == null || partner.role() == RoleId.WEREWOLF;
+    }
+
+    private static boolean isLoyalVillager(Participant participant, Map<UUID, Participant> all) {
+        if (participant.role().camp() != Camp.VILLAGE) return false;
+        if (participant.lover() == null) return true;
+        Participant partner = all.get(participant.lover());
+        return partner == null || partner.role().camp() == Camp.VILLAGE;
     }
 
     /**
@@ -314,13 +478,13 @@ public class SimulationCampaignTest {
             session.ready(id, true);
         }
 
-        // Partie 1 : Victoire rapide
+        // Partie 1 : Lancement puis interruption propre
         session.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
         UUID wolf = session.participants().values().stream()
                 .filter(p -> p.role() == RoleId.WEREWOLF).findFirst().orElseThrow().id();
+        assertNotNull(wolf);
 
-        // Éliminer le loup directement
-        session.stop(); // Interruption propre
+        session.stop();
         assertEquals(GamePhase.GAME_END, session.phase());
 
         // Attendre la fin du timer GAME_END pour retourner au lobby
@@ -619,5 +783,67 @@ public class SimulationCampaignTest {
 
         assertFalse(session.participants().get(loverA).alive(), "LoverA doit être mort par abandon.");
         assertFalse(session.participants().get(loverB).alive(), "LoverB doit mourir en cascade par chagrin d'amour.");
+    }
+
+    /**
+     * Test 9 : Campagne chaos avec déconnexions, reconnexions et abandons aléatoires en cours de partie
+     */
+    @Test
+    @DisplayName("Chaos : 200 parties multi-rôles avec déconnexions, reconnexions et abandons en cours de partie")
+    void testChaosCampaignWithDisconnectionsAndAbandons() {
+        int totalGames = 200;
+        GameRules rules = GameRules.acceleratedDefaults();
+        Queue<Anomaly> anomalies = new ConcurrentLinkedQueue<>();
+
+        IntStream.range(0, totalGames).parallel().forEach(i -> {
+            long seed = 900_000L + i * 131L;
+            int size = 8 + (i % 13); // 8 à 20 joueurs (inclut Cupidon, Chasseur, Sorcière, Loup Blanc, Bouffon)
+            BotBehavior behavior = BotBehavior.values()[i % BotBehavior.values().length];
+            Map<RoleId, Integer> counts = ASSIGNMENT.preset(size);
+
+            try {
+                SimulationRun run = new SimulationRun(rules, seed, counts, null, null, behavior);
+                GameSession session = run.session();
+                Random chaos = new Random(seed ^ 0x5DEECE66DL);
+                List<UUID> roster = new ArrayList<>(session.participants().keySet());
+
+                int ticks = 0;
+                while (ticks < 1500 && !run.finished()) {
+                    if (session.active() && chaos.nextInt(7) == 0) {
+                        UUID pick = roster.get(chaos.nextInt(roster.size()));
+                        Participant p = session.participants().get(pick);
+                        if (p.alive()) {
+                            if (p.connected()) {
+                                session.disconnect(pick);
+                            } else if (chaos.nextBoolean()) {
+                                session.join(pick, p.name());
+                            }
+                        }
+                    }
+                    run.advance(1);
+                    ticks++;
+                }
+
+                if (!run.finished()) {
+                    anomalies.add(new Anomaly(i, seed, size, behavior, counts, session.phase().name(),
+                            "Partie chaos bloquée après " + ticks + " secondes simulées", "GameSession"));
+                    return;
+                }
+                GameResult result = session.result();
+                assertNotNull(result);
+                assertNotEquals(GameResult.Outcome.FORCED, result.outcome());
+                for (Participant p : session.participants().values()) {
+                    if (p.lover() != null) {
+                        Participant partner = session.participants().get(p.lover());
+                        assertEquals(p.alive(), partner.alive(), "Chagrin d'amour incohérent sous chaos");
+                    }
+                }
+            } catch (Exception error) {
+                anomalies.add(new Anomaly(i, seed, size, behavior, counts, "CRASH",
+                        error.getClass().getSimpleName() + ": " + error.getMessage(), "GameSession"));
+            }
+        });
+
+        assertTrue(anomalies.isEmpty(), () -> "Anomalies détectées en campagne chaos : " + anomalies);
     }
 }

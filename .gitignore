@@ -18,10 +18,10 @@ run/
 logs/
 *.log
 plugins/
-world/
-world_nether/
-world_the_end/
-nocturne_arena/
+/world/
+/world_nether/
+/world_the_end/
+/nocturne_arena/
 
 # Local Dev & Test Environments
 .tools/

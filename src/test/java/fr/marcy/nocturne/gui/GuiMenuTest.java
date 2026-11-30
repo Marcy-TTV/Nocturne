@@ -1,11 +1,33 @@
 package fr.marcy.nocturne.gui;
 
-import org.junit.jupiter.api.Test;
+import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.game.GameController;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.presentation.TextLayout;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Logger;
+import org.bukkit.Bukkit;
+import org.bukkit.Server;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests for GUI menu presentation and line wrapping utilities.
+ * Tests for GUI menu presentation, independence flags, and button controls.
  */
 class GuiMenuTest {
 
@@ -13,11 +35,181 @@ class GuiMenuTest {
     void testGuiMenuWrapLines() {
         String longText = "Vous avez une potion de vie et une potion de mort pour toute la partie. " +
                 "Vous pouvez sauver la victime de la meute et empoisonner une autre personne pendant la même nuit.";
-        List<String> wrapped = GuiMenu.wrapLines(List.of(longText), 42);
+        var wrapped = GuiMenu.loreComponents(List.of(longText));
         assertFalse(wrapped.isEmpty());
         assertTrue(wrapped.size() > 1);
-        for (String line : wrapped) {
-            assertTrue(line.length() <= 42, "Line exceeds max width: " + line);
+        for (var line : wrapped) {
+            assertTrue(TextLayout.width(line) <= TextLayout.LORE, "Line exceeds max width: " + line);
         }
+    }
+
+    @Test
+    void testAdminMenuAndValiditySupplierAreIndependent() throws Exception {
+        withMockServer(() -> {
+            AtomicBoolean permitted = new AtomicBoolean(true);
+            Player adminPlayer = playerProxy(permitted);
+            AdminMenu admin = new AdminMenu(null, null, null, null);
+
+            GuiMenu playerMenu = new GuiMenu(27, "Journal de Nocturne");
+            assertFalse(playerMenu.independent());
+
+            GuiMenu adminMenu = admin.createMenu(adminPlayer, "NOCTURNE | Administration");
+            assertTrue(adminMenu.independent());
+
+            AtomicInteger clicks = new AtomicInteger();
+            adminMenu.button(10, (ItemStack) null, event -> clicks.incrementAndGet());
+            InventoryClickEvent click = clickEvent(adminMenu, adminPlayer, 10);
+
+            Runnable deferred = adminMenu.deferredClick(click);
+            assertNotNull(deferred);
+            deferred.run();
+            assertEquals(1, clicks.get());
+
+            GuiMenu guarded = new GuiMenu(54, "Confirmation", permitted::get);
+            assertTrue(guarded.independent());
+            guarded.button(12, (ItemStack) null, event -> clicks.incrementAndGet());
+            permitted.set(false);
+            Runnable blocked = guarded.deferredClick(clickEvent(guarded, adminPlayer, 12));
+            assertNotNull(blocked);
+            blocked.run();
+            assertEquals(1, clicks.get());
+        });
+    }
+
+    @Test
+    void testBotControlsAndDeferredClicks() throws Exception {
+        withMockServer(() -> {
+            Player player = playerProxy(new AtomicBoolean(false));
+            GuiMenu menu = new GuiMenu(27, "Votre tour").botView("actions");
+            assertEquals("actions", menu.botView());
+            assertThrows(IllegalArgumentException.class, () -> menu.botControl("ready", 14));
+
+            AtomicInteger count = new AtomicInteger();
+            menu.button(14, (ItemStack) null, event -> count.incrementAndGet()).botControl("ready", 14);
+            assertEquals(14, menu.botSlot("ready"));
+            assertNull(menu.botSlot("unknown"));
+
+            assertNull(menu.deferredClick(clickEvent(menu, player, -1)));
+            assertNull(menu.deferredClick(clickEvent(menu, player, 27)));
+            assertNull(menu.deferredClick(clickEvent(menu, player, 10)));
+
+            Runnable action = menu.deferredClick(clickEvent(menu, player, 14));
+            assertNotNull(action);
+            action.run();
+            assertEquals(1, count.get());
+
+            menu.clear(14);
+            assertNull(menu.deferredClick(clickEvent(menu, player, 14)));
+        });
+    }
+
+    @Test
+    void testPhaseNamesAndActionLabelsCoverAllValues() {
+        for (GamePhase phase : GamePhase.values()) {
+            assertFalse(GameController.phaseName(phase).isBlank());
+        }
+        for (ActionType action : ActionType.values()) {
+            assertFalse(PlayerMenu.label(action).isBlank());
+            assertNotNull(PlayerMenu.icon(action));
+        }
+        assertEquals("Victoire du Village", GameController.outcomeName("VILLAGE"));
+        assertEquals("Victoire de la meute", GameController.outcomeName("WOLVES"));
+        assertEquals("Égalité", GameController.outcomeName("DRAW"));
+    }
+
+    private static void withMockServer(Runnable test) throws Exception {
+        Field serverField = Bukkit.class.getDeclaredField("server");
+        serverField.setAccessible(true);
+        Object previous = serverField.get(null);
+        try {
+            serverField.set(null, serverProxy());
+            test.run();
+        } finally {
+            serverField.set(null, previous);
+        }
+    }
+
+    private static Server serverProxy() {
+        InvocationHandler handler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method.getName(), args);
+            return switch (method.getName()) {
+                case "createInventory" -> inventoryProxy((InventoryHolder) args[0], (int) args[1]);
+                case "getLogger" -> Logger.getAnonymousLogger();
+                default -> defaultReturn(method.getReturnType());
+            };
+        };
+        return (Server) Proxy.newProxyInstance(Server.class.getClassLoader(), new Class<?>[]{Server.class}, handler);
+    }
+
+    private static Inventory inventoryProxy(InventoryHolder holder, int size) {
+        ItemStack[] items = new ItemStack[size];
+        InvocationHandler handler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method.getName(), args);
+            return switch (method.getName()) {
+                case "getSize" -> size;
+                case "getHolder" -> holder;
+                case "setItem" -> { items[(int) args[0]] = (ItemStack) args[1]; yield null; }
+                case "getItem" -> items[(int) args[0]];
+                case "clear" -> {
+                    if (args != null && args.length == 1) items[(int) args[0]] = null;
+                    else java.util.Arrays.fill(items, null);
+                    yield null;
+                }
+                default -> defaultReturn(method.getReturnType());
+            };
+        };
+        return (Inventory) Proxy.newProxyInstance(Inventory.class.getClassLoader(), new Class<?>[]{Inventory.class}, handler);
+    }
+
+    private static Player playerProxy(AtomicBoolean adminPermission) {
+        UUID id = UUID.randomUUID();
+        InvocationHandler handler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method.getName(), args);
+            return switch (method.getName()) {
+                case "hasPermission" -> "nocturne.admin".equals(args[0]) && adminPermission.get();
+                case "getUniqueId" -> id;
+                case "getName" -> "AdminTester";
+                default -> defaultReturn(method.getReturnType());
+            };
+        };
+        return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class}, handler);
+    }
+
+    private static InventoryClickEvent clickEvent(GuiMenu menu, Player player, int rawSlot) {
+        InvocationHandler viewHandler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method.getName(), args);
+            return switch (method.getName()) {
+                case "getTopInventory" -> menu.getInventory();
+                case "getPlayer" -> player;
+                case "convertSlot" -> args[0];
+                case "getType" -> InventoryType.CHEST;
+                default -> defaultReturn(method.getReturnType());
+            };
+        };
+        InventoryView view = (InventoryView) Proxy.newProxyInstance(
+                InventoryView.class.getClassLoader(), new Class<?>[]{InventoryView.class}, viewHandler);
+        return new InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, rawSlot, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+    }
+
+    private static Object objectMethod(Object proxy, String name, Object[] args) {
+        return switch (name) {
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> proxy.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(proxy));
+            default -> null;
+        };
+    }
+
+    private static Object defaultReturn(Class<?> type) {
+        if (!type.isPrimitive()) return null;
+        if (type == boolean.class) return false;
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        if (type == char.class) return '\0';
+        return null;
     }
 }

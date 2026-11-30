@@ -129,19 +129,123 @@ class WinConditionEvaluatorTest {
         assertEquals(GameResult.Outcome.DRAW, result.outcome());
         assertTrue(result.winners().isEmpty());
     }
-    @Test void whiteAndOrdinaryWolfLoversCannotReachEitherFinalObjective(){
-        var white=player(1,RoleId.WHITE_WOLF);var wolf=player(2,RoleId.WEREWOLF);
-        white.link(wolf.id());wolf.link(white.id());
-        var result=evaluator.evaluate(List.of(white,wolf),Set.of()).orElseThrow();
-        assertEquals(GameResult.Outcome.DRAW,result.outcome());assertTrue(result.winners().isEmpty());
-    }
-    @Test void mixedWolfLoversAtParityCanStillWinByEliminatingANeutral(){
-        var wolf=player(1,RoleId.WEREWOLF);var village=player(2,RoleId.VILLAGER);var jester=player(3,RoleId.JESTER);
-        wolf.link(village.id());village.link(wolf.id());
-        assertTrue(evaluator.evaluate(List.of(wolf,village,jester),Set.of()).isEmpty());
-        jester.die();var result=evaluator.evaluate(List.of(wolf,village,jester),Set.of(jester.id())).orElseThrow();
-        assertEquals(GameResult.Outcome.LOVERS,result.outcome());assertEquals(Set.of(wolf.id(),village.id()),result.winners());
-        assertEquals(Set.of(jester.id()),result.individualWinners());
+
+    @Test void whiteAndOrdinaryWolfLoversCannotReachEitherFinalObjective() {
+        var white = player(1, RoleId.WHITE_WOLF);
+        var wolf = player(2, RoleId.WEREWOLF);
+        white.link(wolf.id()); wolf.link(white.id());
+        var result = evaluator.evaluate(List.of(white, wolf), Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.DRAW, result.outcome());
+        assertTrue(result.winners().isEmpty());
     }
 
+    @Test void mixedWolfLoversAtParityCanStillWinByEliminatingANeutral() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var village = player(2, RoleId.VILLAGER);
+        var jester = player(3, RoleId.JESTER);
+        wolf.link(village.id()); village.link(wolf.id());
+        assertTrue(evaluator.evaluate(List.of(wolf, village, jester), Set.of()).isEmpty());
+        jester.die();
+        var result = evaluator.evaluate(List.of(wolf, village, jester), Set.of(jester.id())).orElseThrow();
+        assertEquals(GameResult.Outcome.LOVERS, result.outcome());
+        assertEquals(Set.of(wolf.id(), village.id()), result.winners());
+        assertEquals(Set.of(jester.id()), result.individualWinners());
+    }
+
+    @Test void villagerAndJesterLoversBlockPrematureVillageVictoryAfterWolvesDie() {
+        var villager = player(1, RoleId.VILLAGER);
+        var jester = player(2, RoleId.JESTER);
+        var seer = player(3, RoleId.SEER);
+        var wolf = player(4, RoleId.WEREWOLF);
+        villager.link(jester.id());
+        jester.link(villager.id());
+        wolf.die();
+
+        var all = List.of(villager, jester, seer, wolf);
+        assertEquals(WinConditionEvaluator.Objective.LOVERS, evaluator.objectiveOf(villager, all));
+        assertEquals(WinConditionEvaluator.Objective.LOVERS, evaluator.objectiveOf(jester, all));
+        assertEquals(WinConditionEvaluator.Objective.VILLAGE, evaluator.objectiveOf(seer, all));
+        assertEquals(WinConditionEvaluator.Objective.WOLVES, evaluator.objectiveOf(wolf, all));
+
+        assertTrue(evaluator.evaluate(all, Set.of()).isEmpty(),
+                "Le Village ne doit pas gagner tant que le couple prioritaire Villageois + Bouffon est vivant.");
+
+        seer.die();
+        var result = evaluator.evaluate(all, Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.LOVERS, result.outcome());
+        assertEquals(Set.of(villager.id(), jester.id()), result.winners());
+    }
+
+    @Test void villagerAndJesterLoversDyingLetsRemainingLoyalVillageWinAlone() {
+        var villager = player(1, RoleId.VILLAGER);
+        var jester = player(2, RoleId.JESTER);
+        var seer = player(3, RoleId.SEER);
+        var wolf = player(4, RoleId.WEREWOLF);
+        villager.link(jester.id());
+        jester.link(villager.id());
+        wolf.die();
+        villager.die();
+        jester.die();
+
+        var result = evaluator.evaluate(List.of(villager, jester, seer, wolf), Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.VILLAGE, result.outcome());
+        assertEquals(Set.of(seer.id()), result.winners());
+    }
+
+    @Test void deadLoyalWolfNeverWinsWithoutALivingLoyalWolf() {
+        var deadWolf = player(1, RoleId.WEREWOLF);
+        var loverWolf = player(2, RoleId.WEREWOLF);
+        var jester = player(3, RoleId.JESTER);
+        var villager = player(4, RoleId.VILLAGER);
+        loverWolf.link(jester.id());
+        jester.link(loverWolf.id());
+        deadWolf.die();
+
+        var all = List.of(deadWolf, loverWolf, jester, villager);
+        assertTrue(evaluator.evaluate(all, Set.of()).isEmpty(),
+                "Un loup mort ne doit jamais gagner quand aucun loup loyal n'est en vie.");
+
+        villager.die();
+        var result = evaluator.evaluate(all, Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.LOVERS, result.outcome());
+        assertEquals(Set.of(loverWolf.id(), jester.id()), result.winners());
+    }
+
+    @Test void twoOrdinaryWolvesLinkedKeepPackObjectiveAndShareWolfVictory() {
+        var wolfA = player(1, RoleId.WEREWOLF);
+        var wolfB = player(2, RoleId.WEREWOLF);
+        var deadWolf = player(3, RoleId.WEREWOLF);
+        var villagerA = player(4, RoleId.VILLAGER);
+        var villagerB = player(5, RoleId.VILLAGER);
+        wolfA.link(wolfB.id());
+        wolfB.link(wolfA.id());
+        deadWolf.die();
+
+        var all = List.of(wolfA, wolfB, deadWolf, villagerA, villagerB);
+        assertFalse(WinConditionEvaluator.isWhiteAndOrdinaryWolfCouple(wolfA, wolfB));
+        assertEquals(WinConditionEvaluator.Objective.WOLVES, evaluator.objectiveOf(wolfA, all));
+        assertEquals(WinConditionEvaluator.Objective.WOLVES, evaluator.objectiveOf(wolfB, all));
+
+        var result = evaluator.evaluate(all, Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.WOLVES, result.outcome());
+        assertEquals(Set.of(wolfA.id(), wolfB.id(), deadWolf.id()), result.winners());
+    }
+
+    @Test void whiteWolfAndJesterLoversWinTogetherAsMixedCouple() {
+        var white = player(1, RoleId.WHITE_WOLF);
+        var jester = player(2, RoleId.JESTER);
+        var villager = player(3, RoleId.VILLAGER);
+        white.link(jester.id());
+        jester.link(white.id());
+
+        var all = List.of(white, jester, villager);
+        assertEquals(WinConditionEvaluator.Objective.LOVERS, evaluator.objectiveOf(white, all));
+        assertEquals(WinConditionEvaluator.Objective.LOVERS, evaluator.objectiveOf(jester, all));
+        assertTrue(evaluator.evaluate(all, Set.of()).isEmpty());
+
+        villager.die();
+        var result = evaluator.evaluate(all, Set.of()).orElseThrow();
+        assertEquals(GameResult.Outcome.LOVERS, result.outcome());
+        assertEquals(Set.of(white.id(), jester.id()), result.winners());
+    }
 }

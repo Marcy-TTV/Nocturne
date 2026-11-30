@@ -30,6 +30,11 @@ try {
             throw "Le serveur local exige $key=$($required[$key]). Corrigez uniquement serveur-nocturne-local/server.properties."
         }
     }
+    $maxPlayers = @($settings | Where-Object { $_ -match '^\s*max-players\s*[:=]\s*(\d+)\s*$' })
+    if ($maxPlayers.Count -ne 1 -or [int]($maxPlayers[0] -replace '^\s*max-players\s*[:=]\s*', '').Trim() -lt 30) {
+        $updated = @($settings | Where-Object { $_ -notmatch '^\s*max-players\s*[:=]' }) + 'max-players=30'
+        [IO.File]::WriteAllLines($properties, $updated, [Text.UTF8Encoding]::new($false))
+    }
     $eula = Join-Path $directory 'eula.txt'
     if (!(Test-Path $eula)) {
         Write-Host 'Conditions Minecraft : https://aka.ms/MinecraftEULA'

@@ -2,11 +2,18 @@ package fr.marcy.nocturne.game;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Immutable session rules: later admin edits cannot change an active game.
  */
-public record GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated) {
+public record GameRules(
+        Map<String, Integer> timers,
+        int minimumPlayers,
+        int reconnectGraceSeconds,
+        boolean accelerated,
+        boolean devMode) {
     public static final String ACCELERATED_TEST_PROPERTY = "nocturne.acceleratedTest";
 
     private static final Map<String, Integer> DEFAULTS = Map.ofEntries(
@@ -17,21 +24,41 @@ public record GameRules(Map<String, Integer> timers, int minimumPlayers, int rec
             Map.entry("day-vote", 75), Map.entry("tie-break", 20), Map.entry("shoot", 15),
             Map.entry("successor", 15), Map.entry("game-end", 20));
 
+    private static final Map<String, Integer> CONNECTED_BOT_MINIMUMS = Map.ofEntries(
+            Map.entry("role-reveal", 2),
+            Map.entry("night-transition", 2),
+            Map.entry("dawn", 2),
+            Map.entry("game-end", 2),
+            Map.entry("day-discussion", 3),
+            Map.entry("guard", 4),
+            Map.entry("seer", 4),
+            Map.entry("white-wolf", 4),
+            Map.entry("raven", 4),
+            Map.entry("tie-break", 4),
+            Map.entry("shoot", 4),
+            Map.entry("successor", 4),
+            Map.entry("cupid", 5),
+            Map.entry("pack", 5),
+            Map.entry("witch", 6),
+            Map.entry("mayor-election", 6),
+            Map.entry("day-vote", 6));
+
     public GameRules {
-        if (minimumPlayers < 6 || minimumPlayers > 24) {
-            throw new IllegalArgumentException("Le minimum doit être compris entre 6 et 24.");
+        Objects.requireNonNull(timers, "timers");
+        int minAllowed = devMode ? 3 : 6;
+        if (minimumPlayers < minAllowed || minimumPlayers > 24) {
+            throw new IllegalArgumentException("Le minimum doit être compris entre " + minAllowed + " et 24.");
         }
         if (reconnectGraceSeconds < 5 || reconnectGraceSeconds > 600) {
             throw new IllegalArgumentException("Le délai de reconnexion doit être compris entre 5 et 600 secondes.");
         }
-        boolean isFast = accelerated || Boolean.getBoolean(ACCELERATED_TEST_PROPERTY);
-        Map<String, Integer> merged = new LinkedHashMap<>(DEFAULTS);
+        Map<String, Integer> merged = new LinkedHashMap<>(accelerated ? fastTimers() : DEFAULTS);
         for (var entry : timers.entrySet()) {
             if (!DEFAULTS.containsKey(entry.getKey())) {
                 throw new IllegalArgumentException("Durée inconnue : " + entry.getKey());
             }
             int n = entry.getValue();
-            if (!isFast) {
+            if (!accelerated) {
                 int min = 5, max = 60;
                 switch (entry.getKey()) {
                     case "day-discussion" -> { min = 30; max = 300; }
@@ -50,18 +77,47 @@ public record GameRules(Map<String, Integer> timers, int minimumPlayers, int rec
             merged.put(entry.getKey(), n);
         }
         timers = Map.copyOf(merged);
-        accelerated = isFast;
+    }
+
+    public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated) {
+        this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, false);
     }
 
     public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds) {
-        this(timers, minimumPlayers, reconnectGraceSeconds, false);
+        this(timers, minimumPlayers, reconnectGraceSeconds, false, false);
     }
 
     public static GameRules defaults() {
-        return new GameRules(Map.of(), 6, 60, false);
+        return new GameRules(Map.of(), 6, 60, false, false);
     }
 
     public static GameRules acceleratedDefaults() {
+        return new GameRules(Map.of(), 6, 5, true, false);
+    }
+
+    public static GameRules devRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated) {
+        return new GameRules(timers, minimumPlayers, reconnectGraceSeconds, accelerated, true);
+    }
+
+    public GameRules withConnectedBotMinimums(Set<String> explicitOverrides) {
+        if (!accelerated) {
+            return this;
+        }
+        Set<String> preserved = explicitOverrides == null ? Set.of() : explicitOverrides;
+        Map<String, Integer> adjusted = new LinkedHashMap<>(timers);
+        for (var entry : CONNECTED_BOT_MINIMUMS.entrySet()) {
+            String key = entry.getKey();
+            if (!preserved.contains(key)) {
+                int floor = entry.getValue();
+                if (adjusted.getOrDefault(key, 0) < floor) {
+                    adjusted.put(key, floor);
+                }
+            }
+        }
+        return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode);
+    }
+
+    private static Map<String, Integer> fastTimers() {
         Map<String, Integer> fast = new LinkedHashMap<>();
         for (String key : DEFAULTS.keySet()) {
             int duration = switch (key) {
@@ -72,7 +128,7 @@ public record GameRules(Map<String, Integer> timers, int minimumPlayers, int rec
             };
             fast.put(key, duration);
         }
-        return new GameRules(fast, 6, 5, true);
+        return fast;
     }
 
     public int duration(String key) {

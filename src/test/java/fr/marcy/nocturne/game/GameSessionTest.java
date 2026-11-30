@@ -75,6 +75,84 @@ class GameSessionTest {
     @Test void collectiveVotesGetEightSecondReviewWindow(){
         GameSession s=game(8);phase(s,GamePhase.DAY_VOTE);UUID wolf=role(s,RoleId.WEREWOLF);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));assertEquals(8,s.remainingSeconds());assertEquals(GamePhase.DAY_VOTE,s.phase());
     }
+    @Test void packChangesCancellationAndAbstentionStayPrivateAndRestoreTheOriginalDeadline() {
+        var s = lobby(8);
+        s.start(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 6));
+        UUID wolf = role(s, RoleId.WEREWOLF), white = role(s, RoleId.WHITE_WOLF);
+        turn(s, NightTurn.PACK);
+        var targets = s.eligibleTargets(wolf, ActionType.PACK_VOTE);
+        UUID first = targets.getFirst(), second = targets.getLast();
+        s.drainEvents();
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, first));
+        assertTrue(s.pass(white, s.token()));
+        assertEquals(8, s.remainingSeconds());
+        s.tick();
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, second));
+        assertEquals(7, s.remainingSeconds());
+        assertTrue(s.pause()); s.tick();
+        assertTrue(s.resume());
+        assertEquals(7, s.remainingSeconds());
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, second));
+        assertEquals(29, s.remainingSeconds());
+        assertTrue(s.pass(wolf, s.token()));
+        assertEquals(8, s.remainingSeconds());
+        var events = s.drainEvents();
+        for (String key : List.of("selection", "pack-abstained", "pack-changed", "pack-cancelled")) {
+            assertEquals(Set.of(wolf, white), events.stream().filter(e -> e.key().equals(key))
+                    .map(GameEvent::recipient).collect(java.util.stream.Collectors.toSet()), key);
+        }
+        phase(s, GamePhase.DAWN);
+        assertNull(s.wolfVictim());
+    }
+    @Test void successionInterruptingThePackKeepsTheNightMaskThroughPause() {
+        var s = lobby(8, new GameRules(Map.of(), 6, 5));
+        s.start(Map.of(RoleId.WEREWOLF, 2, RoleId.VILLAGER, 6));
+        UUID captain = role(s, RoleId.VILLAGER);
+        phase(s, GamePhase.MAYOR_ELECTION);
+        for (var p : s.alive()) assertTrue(action(s, p.id(), ActionType.VOTE, captain));
+        until(s, g -> g.night() == 2 && g.turn() == NightTurn.PACK);
+        s.disconnect(captain);
+        phase(s, GamePhase.DEATH_RESOLUTION);
+        assertTrue(s.nightHidden());
+        assertTrue(s.pause());
+        assertTrue(s.nightHidden());
+        assertTrue(s.resume());
+        assertTrue(s.nightHidden());
+        turn(s, NightTurn.PACK);
+        assertTrue(s.nightHidden());
+        phase(s, GamePhase.DAWN);
+        assertFalse(s.nightHidden());
+    }
+    @Test void electedHunterAndTheirLoverResolveBeforeVictoryAndKeepTheJesterAward() {
+        var s = lobby(8);
+        s.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 4, RoleId.CUPID, 1, RoleId.HUNTER, 1, RoleId.JESTER, 1));
+        UUID hunter = role(s, RoleId.HUNTER), wolf = role(s, RoleId.WEREWOLF);
+        UUID jester = role(s, RoleId.JESTER), cupid = role(s, RoleId.CUPID);
+        UUID lover = role(s, RoleId.VILLAGER);
+        turn(s, NightTurn.CUPID);
+        assertTrue(action(s, cupid, ActionType.CUPID, hunter, lover));
+        phase(s, GamePhase.MAYOR_ELECTION);
+        for (var player : s.alive()) assertTrue(action(s, player.id(), ActionType.VOTE, hunter));
+        phase(s, GamePhase.DAY_VOTE);
+        assertEquals(hunter, s.mayor());
+        for (var player : s.alive()) assertTrue(action(s, player.id(), ActionType.VOTE, jester));
+        until(s, game -> game.night() == 2 && game.turn() == NightTurn.PACK);
+        assertEquals(Set.of(jester), s.individualWinners());
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, lover));
+        phase(s, GamePhase.DEATH_RESOLUTION);
+        assertFalse(s.participants().get(hunter).alive());
+        assertEquals(Set.of(ActionType.SHOOT), s.availableActions(hunter));
+        assertTrue(action(s, hunter, ActionType.SHOOT, wolf));
+        assertNull(s.result());
+        assertEquals(Set.of(ActionType.SUCCESSOR), s.availableActions(hunter));
+        assertTrue(action(s, hunter, ActionType.SUCCESSOR, cupid));
+        assertEquals(cupid, s.mayor());
+        assertEquals(GameResult.Outcome.VILLAGE, s.result().outcome());
+        assertEquals(Set.of(jester), s.result().individualWinners());
+        var events = s.drainEvents();
+        assertEquals(1, events.stream().filter(e -> e.key().equals("game-end")).count());
+        assertEquals(1, events.stream().filter(e -> e.key().equals("individual")).count());
+    }
     @Test void potionsUsableOnceAndBothSameNight(){
         GameSession s=game(8);UUID witch=role(s,RoleId.WITCH),victim=role(s,RoleId.VILLAGER),wolf=role(s,RoleId.WEREWOLF);pack(s,victim);turn(s,NightTurn.WITCH);
         assertEquals(victim,s.wolfVictim());assertTrue(action(s,witch,ActionType.HEAL));assertFalse(action(s,witch,ActionType.HEAL));assertTrue(action(s,witch,ActionType.POISON,wolf));assertFalse(action(s,witch,ActionType.POISON,wolf));phase(s,GamePhase.DAWN);
@@ -195,4 +273,169 @@ class GameSessionTest {
         s.disconnect(victim);for(int i=0;i<5;i++)s.tick();assertFalse(s.participants().get(victim).alive());assertNull(s.wolfVictim());assertFalse(s.availableActions(witch).contains(ActionType.HEAL));assertFalse(action(s,witch,ActionType.HEAL));assertTrue(s.participants().get(witch).lifePotion());
     }
 
+    @Test void promptsOpenedByAbandonRetainFullDurationAtFifteenSecondsAndAtOneSecond() {
+        // 15 s standard successor prompt
+        GameSession standard = lobby(6, new GameRules(Map.of(), 6, 5));
+        standard.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
+        UUID captain = role(standard, RoleId.VILLAGER);
+        phase(standard, GamePhase.MAYOR_ELECTION);
+        for (Participant p : standard.alive()) assertTrue(action(standard, p.id(), ActionType.VOTE, captain));
+        phase(standard, GamePhase.DAY_DISCUSSION);
+        standard.disconnect(captain);
+        for (int i = 0; i < 5; i++) standard.tick();
+        assertEquals(GamePhase.DEATH_RESOLUTION, standard.phase());
+        assertEquals(15, standard.remainingSeconds(), "Le prompt de succession ne doit pas perdre 1 s dans le tick d'abandon.");
+
+        // 1 s accelerated shoot prompt via lover heartbreak on abandon
+        GameRules oneSec = new GameRules(Map.of("shoot", 1, "successor", 1, "day-discussion", 10), 6, 5, true);
+        GameSession fast = lobby(6, oneSec);
+        fast.start(Map.of(RoleId.WEREWOLF, 1, RoleId.CUPID, 1, RoleId.HUNTER, 1, RoleId.VILLAGER, 3));
+        UUID cupid = role(fast, RoleId.CUPID), hunter = role(fast, RoleId.HUNTER), wolf = role(fast, RoleId.WEREWOLF);
+        UUID lover = role(fast, RoleId.VILLAGER);
+        turn(fast, NightTurn.CUPID);
+        assertTrue(action(fast, cupid, ActionType.CUPID, hunter, lover));
+        turn(fast, NightTurn.PACK);
+        assertTrue(fast.pass(wolf, fast.token()));
+        phase(fast, GamePhase.MAYOR_ELECTION);
+        for (Participant p : fast.alive()) assertTrue(action(fast, p.id(), ActionType.VOTE, cupid));
+        phase(fast, GamePhase.DAY_DISCUSSION);
+        fast.disconnect(lover);
+        for (int i = 0; i < 5; i++) fast.tick();
+        assertEquals(GamePhase.DEATH_RESOLUTION, fast.phase(), "Un prompt de 1 s ne doit pas expirer sur le tick qui le crée.");
+        assertEquals(1, fast.remainingSeconds());
+        assertEquals(Set.of(ActionType.SHOOT), fast.availableActions(hunter));
+        assertTrue(action(fast, hunter, ActionType.SHOOT, wolf));
+        assertEquals(GameResult.Outcome.VILLAGE, fast.result().outcome());
+    }
+
+    @Test void whiteWolfDuelSkipsTargetlessPackTurnAndSoloWhiteWolfSkipsWhiteKill() {
+        GameSession duel = lobby(6);
+        duel.start(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 4));
+        UUID white = role(duel, RoleId.WHITE_WOLF), wolf = role(duel, RoleId.WEREWOLF);
+        List<UUID> villagers = duel.alive().stream().filter(p -> p.role() == RoleId.VILLAGER).map(Participant::id).toList();
+
+        pack(duel, villagers.get(0));
+        phase(duel, GamePhase.MAYOR_ELECTION);
+        for (Participant p : duel.alive()) assertTrue(action(duel, p.id(), ActionType.VOTE, white));
+        phase(duel, GamePhase.DAY_VOTE);
+        for (Participant p : duel.alive()) assertTrue(action(duel, p.id(), ActionType.VOTE, villagers.get(1)));
+        until(duel, g -> g.night() == 2 && g.turn() == NightTurn.PACK);
+        for (Participant p : duel.alive()) if (p.role().isWolf()) assertTrue(action(duel, p.id(), ActionType.PACK_VOTE, villagers.get(2)));
+        turn(duel, NightTurn.WHITE_WOLF);
+        assertTrue(duel.pass(white, duel.token()));
+        phase(duel, GamePhase.DAY_VOTE);
+        for (Participant p : duel.alive()) assertTrue(action(duel, p.id(), ActionType.VOTE, villagers.get(3)));
+
+        // Night 3 (odd): only white + wolf alive -> PACK must be skipped directly to DAWN
+        until(duel, g -> g.night() == 3 && g.phase() == GamePhase.NIGHT_TRANSITION);
+        while (duel.phase() == GamePhase.NIGHT_TRANSITION) duel.tick();
+        assertEquals(GamePhase.DAWN, duel.phase(), "Le tour PACK sans cible non-loup doit être sauté.");
+
+        // Day 3 tie -> mayor passes -> Night 4 (even): PACK skipped directly to WHITE_WOLF
+        phase(duel, GamePhase.DAY_VOTE);
+        assertTrue(action(duel, white, ActionType.VOTE, wolf));
+        assertTrue(action(duel, wolf, ActionType.VOTE, white));
+        phase(duel, GamePhase.TIE_BREAK);
+        assertTrue(duel.pass(white, duel.token()));
+        while (duel.phase() == GamePhase.NIGHT_TRANSITION) duel.tick();
+        assertEquals(GamePhase.NIGHT_ACTIONS, duel.phase());
+        assertEquals(NightTurn.WHITE_WOLF, duel.turn());
+        assertTrue(action(duel, white, ActionType.WHITE_KILL, wolf));
+        assertEquals(GameResult.Outcome.WHITE_WOLF, duel.result().outcome());
+
+        // Solo White Wolf on Night 2 skips WHITE_WOLF when no other wolf is alive
+        GameSession solo = lobby(6);
+        solo.start(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 4));
+        UUID soloWhite = role(solo, RoleId.WHITE_WOLF), deadWolf = role(solo, RoleId.WEREWOLF);
+        turn(solo, NightTurn.PACK);
+        assertTrue(solo.pass(soloWhite, solo.token()));
+        assertTrue(solo.pass(deadWolf, solo.token()));
+        phase(solo, GamePhase.MAYOR_ELECTION);
+        for (Participant p : solo.alive()) assertTrue(action(solo, p.id(), ActionType.VOTE, soloWhite));
+        phase(solo, GamePhase.DAY_VOTE);
+        for (Participant p : solo.alive()) assertTrue(action(solo, p.id(), ActionType.VOTE, deadWolf));
+        until(solo, g -> g.night() == 2 && g.turn() == NightTurn.PACK);
+        UUID targetVillager = role(solo, RoleId.VILLAGER);
+        assertTrue(action(solo, soloWhite, ActionType.PACK_VOTE, targetVillager));
+        while (solo.phase() == GamePhase.NIGHT_ACTIONS && solo.turn() == NightTurn.PACK) solo.tick();
+        assertEquals(GamePhase.DAWN, solo.phase(), "Le tour WHITE_WOLF sans autre loup vivant doit être sauté.");
+    }
+
+    @Test void abandonOfLastPendingVoterStartsFullEightSecondReviewAndAbandonOfSoleActorAdvancesTurn() {
+        GameSession voteGame = lobby(6, new GameRules(Map.of(), 6, 5));
+        voteGame.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
+        UUID wolf = role(voteGame, RoleId.WEREWOLF);
+        List<UUID> villagers = voteGame.alive().stream().filter(p -> p.role() == RoleId.VILLAGER).map(Participant::id).toList();
+        UUID afk = villagers.getLast();
+        turn(voteGame, NightTurn.PACK);
+        assertTrue(voteGame.pass(wolf, voteGame.token()));
+        phase(voteGame, GamePhase.MAYOR_ELECTION);
+        for (Participant p : voteGame.alive()) assertTrue(action(voteGame, p.id(), ActionType.VOTE, villagers.getFirst()));
+        phase(voteGame, GamePhase.DAY_VOTE);
+        for (Participant p : voteGame.alive()) {
+            if (!p.id().equals(afk)) assertTrue(action(voteGame, p.id(), ActionType.VOTE, wolf));
+        }
+        assertTrue(voteGame.remainingSeconds() > 8);
+        voteGame.disconnect(afk);
+        for (int i = 0; i < 5; i++) voteGame.tick();
+        assertEquals(GamePhase.DAY_VOTE, voteGame.phase());
+        assertEquals(8, voteGame.remainingSeconds(), "La fenêtre de révision créée par un abandon doit conserver ses 8 s complètes.");
+
+        // Sole night actor abandoning immediately advances the night turn
+        GameSession nightGame = lobby(8, new GameRules(Map.of(), 6, 5));
+        nightGame.start(new RoleAssignmentService().preset(8));
+        turn(nightGame, NightTurn.SEER);
+        UUID seer = role(nightGame, RoleId.SEER);
+        nightGame.disconnect(seer);
+        for (int i = 0; i < 5; i++) nightGame.tick();
+        assertEquals(GamePhase.NIGHT_ACTIONS, nightGame.phase());
+        assertEquals(NightTurn.PACK, nightGame.turn());
+        assertEquals(30, nightGame.remainingSeconds());
+    }
+
+    @Test void voteBallotsAndJesterIndividualUuidContractAreExposed() {
+        GameSession s = lobby(6);
+        s.start(Map.of(RoleId.WEREWOLF, 1, RoleId.JESTER, 1, RoleId.VILLAGER, 4));
+        assertTrue(s.voteBallots().isEmpty());
+        UUID wolf = role(s, RoleId.WEREWOLF), jester = role(s, RoleId.JESTER), villager = role(s, RoleId.VILLAGER);
+        turn(s, NightTurn.PACK);
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, villager));
+        assertEquals(Map.of(wolf, villager), s.voteBallots());
+        assertThrows(UnsupportedOperationException.class, () -> s.voteBallots().clear());
+        assertTrue(s.pass(wolf, s.token()));
+        assertTrue(s.voteBallots().isEmpty());
+
+        phase(s, GamePhase.MAYOR_ELECTION);
+        for (Participant p : s.alive()) assertTrue(action(s, p.id(), ActionType.VOTE, villager));
+        phase(s, GamePhase.DAY_VOTE);
+        s.drainEvents();
+        for (Participant p : s.alive()) assertTrue(action(s, p.id(), ActionType.VOTE, jester));
+        until(s, g -> !g.participants().get(jester).alive());
+        var individualEvents = s.drainEvents().stream().filter(e -> e.key().equals("individual")).toList();
+        assertEquals(1, individualEvents.size());
+        assertEquals(s.name(jester), individualEvents.getFirst().values().get("player"));
+        assertEquals(jester.toString(), individualEvents.getFirst().values().get("uuid"));
+    }
+
+    @Test void devModeSupportsThreePlayerFullGameCycle() {
+        GameRules dev = GameRules.devRules(Map.of(), 3, 5, true);
+        GameSession s = lobby(3, dev);
+        s.start(Map.of(RoleId.WEREWOLF, 1, RoleId.SEER, 1, RoleId.GUARD, 1));
+        UUID guard = role(s, RoleId.GUARD), seer = role(s, RoleId.SEER), wolf = role(s, RoleId.WEREWOLF);
+        turn(s, NightTurn.GUARD);
+        assertTrue(action(s, guard, ActionType.PROTECT, seer));
+        turn(s, NightTurn.SEER);
+        assertTrue(action(s, seer, ActionType.INSPECT, wolf));
+        turn(s, NightTurn.PACK);
+        assertTrue(action(s, wolf, ActionType.PACK_VOTE, seer));
+        phase(s, GamePhase.MAYOR_ELECTION);
+        for (Participant p : s.alive()) assertTrue(action(s, p.id(), ActionType.VOTE, seer));
+        phase(s, GamePhase.DAY_VOTE);
+        assertTrue(action(s, guard, ActionType.VOTE, wolf));
+        assertTrue(action(s, seer, ActionType.VOTE, wolf));
+        assertTrue(action(s, wolf, ActionType.VOTE, guard));
+        assertEquals(GamePhase.GAME_END, s.phase());
+        assertEquals(GameResult.Outcome.VILLAGE, s.result().outcome());
+        assertEquals(Set.of(guard, seer), s.result().winners());
+    }
 }

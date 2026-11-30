@@ -47,7 +47,19 @@ val engine = sourceSets.create("engine") {
 }
 val engineTest = sourceSets.create("engineTest") {
     java.setSrcDirs(listOf("src/test/java"))
-    java.exclude("fr/marcy/nocturne/simulation/persistence/**", "fr/marcy/nocturne/connected/**", "fr/marcy/nocturne/gui/**")
+    java.exclude(
+        "fr/marcy/nocturne/simulation/persistence/**",
+        "fr/marcy/nocturne/connected/**",
+        "fr/marcy/nocturne/gui/**",
+        "fr/marcy/nocturne/presentation/**",
+        "fr/marcy/nocturne/config/**",
+        "fr/marcy/nocturne/persistence/**",
+        "fr/marcy/nocturne/world/**",
+        "fr/marcy/nocturne/player/**",
+        "fr/marcy/nocturne/listener/**",
+        "fr/marcy/nocturne/bootstrap/**",
+        "fr/marcy/nocturne/command/**"
+    )
     compileClasspath += engine.output
     runtimeClasspath += engine.output
 }

@@ -25,6 +25,21 @@ public final class RoleAssignmentService {
             errors.add("Impossible de démarrer : il faut entre " + minimum + " et 24 participants, " + count + " sont présents.");
         }
         if (counts == null) return List.of("Aucune distribution des rôles n'est configurée.");
+        validateCommonCounts(counts, count, 1, errors);
+        return List.copyOf(errors);
+    }
+
+    public List<String> validateDev(Map<RoleId, Integer> counts, int count) {
+        List<String> errors = new ArrayList<>();
+        if (count < 3 || count > 24) {
+            errors.add("Impossible de démarrer en mode développement : il faut entre 3 et 24 participants, " + count + " sont présents.");
+        }
+        if (counts == null) return List.of("Aucune distribution des rôles n'est configurée.");
+        validateCommonCounts(counts, count, 2, errors);
+        return List.copyOf(errors);
+    }
+
+    private void validateCommonCounts(Map<RoleId, Integer> counts, int count, int minVillagers, List<String> errors) {
         long total = 0;
         for (var entry : counts.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null) {
@@ -45,9 +60,12 @@ public final class RoleAssignmentService {
         if (white > 0 && wolves < 1) errors.add("Le Loup-Garou Blanc nécessite au moins un Loup-Garou normal.");
         long villagers = counts.entrySet().stream().filter(e -> e.getKey() != null && e.getValue() != null)
                 .filter(e -> e.getKey().camp() == Camp.VILLAGE).mapToLong(Map.Entry::getValue).sum();
-        if (villagers < 1) errors.add("Au moins une personne du Village est nécessaire.");
+        if (villagers < minVillagers) {
+            errors.add(minVillagers == 1
+                    ? "Au moins une personne du Village est nécessaire."
+                    : "Au moins deux personnes du Village sont nécessaires en mode développement.");
+        }
         if ((long) wolves + white >= villagers) errors.add("La meute serait déjà majoritaire au lancement.");
-        return List.copyOf(errors);
     }
 
     private static int quantityOrZero(Map<RoleId, Integer> counts, RoleId role) {
@@ -62,10 +80,24 @@ public final class RoleAssignmentService {
     /** Reserves requested roles before shuffling the rest of the validated distribution. */
     public Map<UUID, RoleId> assign(List<UUID> players, Map<RoleId, Integer> counts, long seed,
                                     Map<UUID, RoleId> fixedRoles) {
+        return assignInternal(players, counts, seed, fixedRoles, false);
+    }
+
+    public Map<UUID, RoleId> assignDev(List<UUID> players, Map<RoleId, Integer> counts, long seed) {
+        return assignDev(players, counts, seed, Map.of());
+    }
+
+    public Map<UUID, RoleId> assignDev(List<UUID> players, Map<RoleId, Integer> counts, long seed,
+                                       Map<UUID, RoleId> fixedRoles) {
+        return assignInternal(players, counts, seed, fixedRoles, true);
+    }
+
+    private Map<UUID, RoleId> assignInternal(List<UUID> players, Map<RoleId, Integer> counts, long seed,
+                                             Map<UUID, RoleId> fixedRoles, boolean devMode) {
         if (players == null || new HashSet<>(players).size() != players.size() || players.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Les participants doivent avoir des UUID distincts.");
         }
-        var errors = validate(counts, players.size(), 6);
+        var errors = devMode ? validateDev(counts, players.size()) : validate(counts, players.size(), 6);
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
         if (fixedRoles == null) throw new IllegalArgumentException("Attribution manuelle invalide.");
         var remaining = new EnumMap<RoleId, Integer>(RoleId.class);
@@ -115,6 +147,38 @@ public final class RoleAssignmentService {
         roles.put(RoleId.VILLAGER, count - specials);
         var errors = validate(roles, count, 6);
         if (!errors.isEmpty()) throw new IllegalStateException("Présélection invalide : " + String.join("; ", errors));
+        return Collections.unmodifiableMap(roles);
+    }
+
+    public Map<RoleId, Integer> preset(int count, Map<Integer, Map<RoleId, Integer>> configuredTiers) {
+        if (count < 6 || count > 24) throw new IllegalArgumentException("Le nombre de participants doit être compris entre 6 et 24.");
+        if (configuredTiers == null || configuredTiers.isEmpty()) return preset(count);
+        Integer selectedTier = configuredTiers.keySet().stream()
+                .filter(Objects::nonNull)
+                .filter(tier -> tier > 0 && tier <= count)
+                .max(Integer::compareTo)
+                .orElse(null);
+        if (selectedTier == null) return preset(count);
+        Map<RoleId, Integer> raw = configuredTiers.get(selectedTier);
+        if (raw == null || raw.isEmpty()) return preset(count);
+
+        Map<RoleId, Integer> roles = new EnumMap<>(RoleId.class);
+        for (RoleId id : RoleId.values()) roles.put(id, 0);
+        long total = 0;
+        for (var entry : raw.entrySet()) {
+            RoleId role = entry.getKey();
+            Integer amount = entry.getValue();
+            if (role == null || amount == null || amount < 0 || amount > 24) {
+                return preset(count);
+            }
+            roles.put(role, amount);
+            total += amount;
+        }
+        if (total <= 0 || total > count) return preset(count);
+        if (total < count) {
+            roles.put(RoleId.VILLAGER, roles.get(RoleId.VILLAGER) + (int) (count - total));
+        }
+        if (!validate(roles, count, 6).isEmpty()) return preset(count);
         return Collections.unmodifiableMap(roles);
     }
 }

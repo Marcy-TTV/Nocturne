@@ -20,6 +20,7 @@ import java.util.Arrays;
 /** Original player state retained independently of the journal and role menus. */
 public final class PlayerSnapshot {
     private final Location location;
+    private final String worldName;
     private final GameMode gameMode;
     private final ItemStack[] contents;
     private final ItemStack[] armor;
@@ -33,6 +34,7 @@ public final class PlayerSnapshot {
 
     private PlayerSnapshot(Player player) {
         location = player.getLocation().clone();
+        worldName = player.getWorld().getName();
         gameMode = player.getGameMode();
         contents = cloneItems(player.getInventory().getStorageContents());
         armor = cloneItems(player.getInventory().getArmorContents());
@@ -51,7 +53,8 @@ public final class PlayerSnapshot {
         ConfigurationSection pos = yaml.getConfigurationSection("location");
         if (pos == null) throw new IllegalArgumentException("Position d’origine absente.");
         double x = number(pos, "x", -29_000_000, 29_000_000), y = number(pos, "y", -4096, 4096), z = number(pos, "z", -29_000_000, 29_000_000);
-        location = new Location(Bukkit.getWorld(pos.getString("world", "")), x, y, z,
+        worldName = pos.getString("world", "");
+        location = new Location(null, x, y, z,
                 (float) number(pos, "yaw", -36000, 36000), (float) number(pos, "pitch", -90, 90));
         try { gameMode = GameMode.valueOf(yaml.getString("game-mode", "SURVIVAL")); }
         catch (IllegalArgumentException error) { throw new IllegalArgumentException("Mode de jeu sauvegardé invalide."); }
@@ -90,7 +93,7 @@ public final class PlayerSnapshot {
     public Map<String, Object> serialize() {
         Map<String, Object> yaml = new LinkedHashMap<>();
         Map<String, Object> position = new LinkedHashMap<>();
-        position.put("world", location.getWorld() == null ? "" : location.getWorld().getName());
+        position.put("world", worldName);
         position.put("x", location.getX()); position.put("y", location.getY()); position.put("z", location.getZ());
         position.put("yaw", location.getYaw()); position.put("pitch", location.getPitch()); yaml.put("location", position);
         yaml.put("game-mode", gameMode.name());
@@ -132,6 +135,10 @@ public final class PlayerSnapshot {
     public static PlayerSnapshot capture(Player player) { return new PlayerSnapshot(player); }
 
     public void restore(Player player) {
+        var world = Bukkit.getWorld(worldName);
+        Location destination = location.clone();
+        destination.setWorld(world);
+        requireReturn(world != null, () -> player.teleport(destination), worldName);
         player.closeInventory();
         player.getInventory().clear();
         player.getInventory().setStorageContents(cloneItems(contents));
@@ -149,7 +156,11 @@ public final class PlayerSnapshot {
         player.setHealth(Math.max(0.01, Math.min(health, maximum == null ? 20 : maximum.getValue())));
         for (PotionEffect effect : player.getActivePotionEffects()) player.removePotionEffect(effect.getType());
         for (PotionEffect effect : effects) player.addPotionEffect(effect);
-        if (location.getWorld() != null) player.teleport(location);
+    }
+
+    static void requireReturn(boolean worldLoaded, java.util.function.BooleanSupplier teleport, String name) {
+        if (!worldLoaded) throw new IllegalStateException("Monde d’origine indisponible : " + name + ".");
+        if (!teleport.getAsBoolean()) throw new IllegalStateException("Téléportation vers le monde d’origine refusée : " + name + ".");
     }
 
     private static ItemStack[] cloneItems(ItemStack[] items) {

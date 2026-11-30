@@ -374,14 +374,14 @@ public final class SimulationLab implements AutoCloseable {
         if (batch == batchNumber) reportErrors++;
         Player operator = Bukkit.getPlayer(recipient);
         if (operator != null && operator.hasPermission(PERMISSION)) {
-            operator.sendMessage(Component.text("Le rapport " + report.id() + " n’a pas pu être sauvegardé.", NamedTextColor.RED));
+            messages.send(operator, Component.text("Le rapport " + report.id() + " n’a pas pu être sauvegardé.", NamedTextColor.RED));
         }
     }
 
     private void end() {
         Player operator = Bukkit.getPlayer(owner);
         if (operator != null && operator.hasPermission(PERMISSION)) {
-            operator.sendMessage(Component.text("Laboratoire Nocturne · Exécution terminée. Consultez l’historique de /nocturne test.", NamedTextColor.GOLD));
+            messages.send(operator, Component.text("Laboratoire Nocturne · Exécution terminée. Consultez l’historique de /nocturne test.", NamedTextColor.GOLD));
         }
         owner = null;
         batchPaused = false;
@@ -395,17 +395,14 @@ public final class SimulationLab implements AutoCloseable {
         if (practice == null || !practice.valid(practice.player)) return;
         Player player = practice.player;
         GameSession game = run.session();
-        player.sendActionBar(Component.text("Simulation · " + GameController.phaseName(game.phase()) + " · "
-                + game.remainingSeconds() + " s", NamedTextColor.GOLD));
+        player.sendActionBar(messages.status("Simulation · " + GameController.phaseName(game.phase()),
+                game.remainingSeconds()).color(NamedTextColor.GOLD));
         for (GameEvent event : events) {
             if (event.recipient() != null && !event.recipient().equals(owner)) continue;
             if (event.key().equals("role")) {
                 var participant = game.participants().get(owner);
                 if (participant == null || participant.role() == null) continue;
-                Map<String, String> values = Map.of("role", messages.roleName(participant.role()),
-                        "description", messages.roleDescription(participant.role()));
-                messages.title(player, "role.title", "role.subtitle", values);
-                messages.send(player, "role.assigned", values);
+                messages.revealRole(player, participant.role());
                 practice.sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 0.8f);
             } else if (!event.key().equals("phase") && !event.key().equals("return-lobby")) {
                 if (event.key().equals("vote") && event.recipient() == null && !configuration.bool("public-vote", true)) continue;
@@ -424,7 +421,10 @@ public final class SimulationLab implements AutoCloseable {
                     boolean won = game.result().winners().contains(owner) || game.result().individualWinners().contains(owner);
                     messages.title(player, "end." + outcome, won ? "end.you-won" : "end.you-lost", Map.of());
                     practice.sound(won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_BELL_USE, 0.7f, 1f);
-                } else messages.send(player, "events." + event.key(), values);
+                } else {
+                    messages.send(player, "events." + event.key(), values);
+                    if (event.key().equals("selection") || event.key().startsWith("pack-")) practice.menu.refreshPackVote(player);
+                }
             }
         }
         ActionToken token = game.token();
@@ -473,7 +473,10 @@ public final class SimulationLab implements AutoCloseable {
         private boolean isViewing() { return view != null && player.getOpenInventory().getTopInventory() == view.getInventory(); }
         private void closeView() {
             if (isViewing()) player.closeInventory();
-            if (player.isOnline()) player.sendActionBar(Component.empty());
+            if (player.isOnline()) {
+                player.sendActionBar(Component.empty());
+                messages.finishTitles(player);
+            }
         }
         private void sound(Sound sound, float volume, float pitch) {
             real.sound(player, sound, volume, pitch);

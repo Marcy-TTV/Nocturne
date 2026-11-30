@@ -1,73 +1,71 @@
 # État de validation
 
-## Compilation locale Windows du 4 novembre 2026
+## Synthèse de la validation locale (Paper 26.3 + Java 25)
 
-La compilation complète a réussi avec Temurin Java 25.0.5+8 et Gradle 9.8.2 : `gradlew.bat build engineTest --write-locks`. Paper API `26.3.build.242-stable` est résolu et verrouillé. Le filtre du dépôt Paper inclut désormais `net.md-5`, requis par sa dépendance BungeeCord Chat. Le JAR est disponible sous `build/libs/Nocturne-1.0.0-dev.jar`. Les suites `test` et `engineTest` passent chacune leurs 72 tests. Aucun chargement sur serveur ni test multijoueur n'a été effectué. Les blocages de compilation décrits ci-dessous concernent l'environnement cloud précédent.
+Le projet compile intégralement et produit `build/libs/Nocturne-1.0.0-dev.jar` avec **Java 25** (Temurin `25.0.5+8` dans `.tools/`) et **Gradle 9.8.2** contre **Paper API `26.3.build.242-stable`** verrouillée par Gradle dependency locking.
 
-Pour recompiler sur ce poste : `compiler.bat` utilise le JDK local dans `.tools/`.
+Ce document distingue le code livré, les suites automatisées exécutées (Java, Node.js, serveur Paper 26.3 réel isolé avec clients protocolaires) et ce qui relève encore d'une vérification visuelle dans le client graphique officiel Minecraft.
 
-Ce document distingue le code livré, les vérifications exécutées et les vérifications encore nécessaires. Un état « non exécuté » n'est pas un succès.
-
-## Cible et compilation
-
-- Cible demandée : Minecraft Java / Paper **26.3**, Java **25**.
-- La branche officielle `PaperMC/Paper` indique `mcVersion=26.3`, `apiVersion=26.3` et le canal `STABLE`. La documentation officielle consultée via ses sources GitHub confirme les coordonnées demandées.
-- La version initiale `26.3.build.+` n’a toutefois pas été résolue : aucun artefact exact n’a été obtenu ni validé. Elle ne constitue pas un verrou de dépendance reproductible.
-- JDK installé : Oracle **25.0.5.0.3**, build `25.0.5.0.3+1-LTS-2`, avec SHA-256 officiel vérifié, sous `/workspace/.tools/jdk-25.0.5.0.3`. Gradle **9.8.2** et le wrapper disposent de leurs sommes de contrôle officielles vérifiées.
-- L'environnement disposait initialement seulement d'un runtime Java 21 et d'un dépôt vide.
-- Les accès à `repo.papermc.io`, `docs.papermc.io`, `fill.papermc.io` et `artifactory.papermc.io` étaient refusés par la politique réseau ; les ajouts ont été enregistrés dans le brouillon de configuration, sans preuve d’application au runtime.
-- Les champs `install_script` et `start_skill` ont également été sauvegardés. Le résultat confirme la persistance du brouillon et exige sa publication ; il ne confirme ni application réseau ni publication. Les preuves du script rejoué figurent dans [BUILD-EVIDENCE.md](BUILD-EVIDENCE.md).
-
-| Vérification | Résultat actuellement documenté |
+| Vérification | État actuel |
 | --- | --- |
-| Installation du JDK 25 et de Gradle | Réussie : Oracle 25.0.5.0.3 et Gradle 9.8.2 |
-| Référence officielle à Paper 26.3 | Confirmée dans la branche officielle ; artefact non téléchargé |
-| Résolution et verrouillage de Paper API | Bloqués : HTTP 403 du proxy vers `repo.papermc.io` |
-| `source tools/cloud-env.sh; ./gradlew engineTest` | Réussite : **72 tests**, 0 échec, 0 ignoré, compilation moteur Java 25 |
-| `./gradlew test` | Non exécuté séparément ; la résolution Paper bloque le build complet |
-| `source tools/cloud-env.sh; ./gradlew build` | Échec à `:compileJava` : résolution de Paper refusée, HTTP 403 |
-| JAR installable obtenu | Aucun : compilation complète bloquée |
-| Chargement sur serveur Paper réel | Non exécuté à ce stade |
-| Partie complète avec huit clients | Non exécutée |
-| Restauration persistante après interruption | Code `SnapshotStore` et `player_state.yml` livré, capture durable avant remplacement d’inventaire ; parcours Paper non exécuté |
-| Dialogs natifs Minecraft | Code intégré pour confirmations, cases à cocher et curseurs des durées et paramètres généraux ; compilation/API et client non vérifiés |
-| Pack de ressources original 97.1 | ZIP livré ; intégrité ZIP, JSON, 12 PNG 32 × 32 et aperçu 128 × 128 vérifiés, reconstruction identique ; client non testé |
+| Compilation complète Java 25 + Paper `26.3.build.242-stable` | Opérationnelle (`.\gradlew.bat build engineTest`) ; `build/libs/Nocturne-1.0.0-dev.jar` généré sans erreur |
+| Suite moteur autonome (`engineTest`, sans API Paper) | Opérationnelle : tests unitaires des règles, rôles, scrutins, conditions de victoire, politiques de bots, catalogue déterministe et campagnes de **1 000** et **10 000** parties simulées |
+| Suite complète Java (`test`) | Opérationnelle : moteur + persistance YAML (`config.yml`, `roles.yml`, `stats.yml`, `player_state.yml`), protection d'arène, transport `BotBridge` et menus GUI |
+| Suite client Node.js (`tools/connected-bots/client.test.cjs`) | Opérationnelle (`node --test`) : connexion à la demande, cycle de vie des profils `BOT1`–`BOT24` et protocole du pont local |
+| Isolation sécurité production sur Paper 26.3 réel | Vérifiée : sans `-Dnocturne.localOfflineBots=true` et avec `connected-bots.enabled: false` par défaut, aucun port HTTP local n'est ouvert et aucun fichier `connected-bots-bridge.json` n'est créé |
+| Recette E2E sur serveur Paper 26.3 isolé (`127.0.0.1:25576`) | Vérifiée : 0 auto-connexion au démarrage du worker 24 comptes, partie 12 joueurs (`1 admin + 11 bots`), maintien de `/nocturne admin` ouvert pendant les transitions, `/nocturne leave` + `/nocturne join`, annulation propre, `1 admin spectateur + 24 bots` (25 connexions sur 30 places), parties successives sans redémarrer Paper |
+| Pack de ressources original (`Nocturne-resource-pack.zip`) | ZIP livré et vérifié (10 rôles + 2 modèles d'action `nocturne:vote` et `nocturne:power` liés lorsque le pack est chargé, repli vanilla sinon) |
+| Rendu visuel dans le client graphique officiel Minecraft | À confirmer visuellement en jeu (Dialogs natifs, rendu 3D du pack et confort visuel des menus) |
 
-## Pack original
+---
 
-`build/distributions/Nocturne-resource-pack.zip` contient les dix rôles et deux actions. SHA-1 : `9209327a6fc1ebc0707eaace21b29a9baec1ad14`. Deux reconstructions donnent le même SHA-256 : `ea6c583c3670572c978af1116b7423027d893a01304bfff49bc3bd2a9b26a81e`. Les JSON et PNG ont été contrôlés ; `pack.mcmeta` déclare `[97, 1]` comme limites minimale et maximale. La liaison des modèles de rôle est codée seulement après l’événement `SUCCESSFULLY_LOADED`, avec repli vanilla autrement. Ni l’API Paper de cette liaison ni son rendu client n’ont été vérifiés par compilation complète ou test serveur.
+## Périmètre fonctionnel et sécurité couvert (B1–B11)
 
-## Vérifications reproductibles
+- **Sécurité production et cycle de vie** :
+  - `connected-bots.enabled: false` par défaut dans `config.yml` (suppression au démarrage de tout ancien `connected-bots-bridge.json`, extinction complète de l'`ExecutorService` HTTP dans `BotBridge.close()`).
+  - Activation automatique sur l'instance locale de test via `Lancer-serveur-test.bat` (`-Dnocturne.localOfflineBots=true`).
+  - Refus d'attribution ou de réutilisation d'un compte opérateur / `nocturne.admin` par les bots hors ligne, et garde-fou `allowsMainOffline` exigeant strictement `server-ip=127.0.0.1` sur le port `25565` (une liste blanche ne constituant jamais une authentification en mode `online-mode=false`).
+  - Mode serveur dédié (`dedicated-auto-join: true`) ou multi-modes (`dedicated-auto-join: false`) avec `/nocturne <join|leave|admin|test>` (`join` et `leave` ouverts aux joueurs non-OP).
+- **Correctifs vérifiés B1 à B11** :
+  - **B1** : Connexion des bots locaux strictement à la demande (`BOT1`–`BOT24`), jusqu'à 24 bots + 1 administrateur spectateur sur serveur local à 30 connexions, nettoyage complet après fin ou annulation et relance sans redémarrage.
+  - **B2** : Conditions de victoire (`WinConditionEvaluator`) distinguant camp et objectif personnel (priorité du couple d'Amoureux de camps opposés vivant, impasse `DRAW` du couple Loup Blanc + Loup-Garou ordinaire, au moins un loup loyal vivant requis pour `WOLVES`, `DRAW` si seul un neutre survit).
+  - **B3** : Coordination du vote nocturne de meute (`PACK_VOTE`), protection du partenaire amoureux sur toutes les actions hostiles (dont `WHITE_KILL`), et utilisation effective de `POISON` par la Sorcière `STRATEGIC`.
+  - **B4** : Préservation intégrale des durées de tours et de prompts (`SHOOT`, `SUCCESSOR`, révision de 8 s) après un `ABANDON` survenu pendant un tick, mode développement 3–24 joueurs, et seuils sûrs `withConnectedBotMinimums` pour les bots TCP accélérés.
+  - **B5** : Saut automatique des tours nocturnes sans cible légale (dont `PACK` en duel Loup Blanc vs Loup-Garou) et reprise immédiate cohérente après `ABANDON`.
+  - **B6** : Restauration atomique sécurisée (`GameController.restore`, `resetLobby`, `SnapshotStore`) évitant tout blocage en `SPECTATOR` après déconnexion d'un joueur mort et protégeant l'état d'origine en cas d'échec de téléportation.
+  - **B7** : Menus d'administration indépendants (`GuiMenu.independent()`) restant ouverts aux changements de phase, confirmations liées à `sessionId`, paliers `presets` lus depuis `roles.yml`, et statistiques incluant les joueurs hors ligne (`StatsService.listAll`).
+  - **B8** : Vote par clic sur avatar limité aux participants vivants assis, non-spectateurs et visibles (`canSee`).
+  - **B9** : Affichage `Choix de : …` sur les cibles du vote nocturne de meute (`GameSession.voteBallots()`).
+  - **B10** : Résolution par `uuid` de la victoire individuelle du Bouffon.
+  - **B11** : Blocage complet du déplacement du Journal au lobby (touches `1–9` et curseur), modèles `nocturne:vote` / `nocturne:power` du pack et intégration complète de `messages_fr.yml`.
 
-Depuis la racine du dépôt, avec Java 25 (dans cet environnement cloud, exécuter d’abord `source tools/cloud-env.sh`) :
+---
 
-```sh
-./gradlew engineTest
-./gradlew test
-./gradlew clean build
+## Reproduire les vérifications sur Windows
+
+Avec le JDK 25 local fourni dans `.tools/` (ou via `compiler.bat`) :
+
+```powershell
+$env:JAVA_HOME = (Resolve-Path ".\.tools\jdk-25.0.5+8").Path
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+
+# Compilation complète + tests Java + moteur pur (incluant 1 000 et 10 000 parties simulées)
+.\gradlew.bat build engineTest --rerun-tasks --console=plain
+
+# Suite unitaire du lanceur Node.js
+& "C:\Users\ahmed\AppData\Local\Nocturne\runtime\node.exe" --test tools\connected-bots\client.test.cjs
 ```
 
-`engineTest` compile et exécute les tests du moteur sans résoudre l'API Paper. Il ne valide ni l'adaptateur Minecraft ni le JAR du plugin. Les rapports se trouvent dans `build/test-results/engineTest/` et `build/reports/tests/engineTest/`. Les rapports de `test` utilisent les répertoires correspondants sous `test`.
+Les rapports XML détaillés sont générés sous `build/test-results/test/` et `build/test-results/engineTest/`, et le plugin compilé sous `build/libs/Nocturne-1.0.0-dev.jar`.
 
-La tâche de compilation complète nécessite Paper et toutes ses dépendances. Une dépendance inaccessible n'autorise pas à remplacer Paper par des classes factices ou à déclarer le plugin compilé. Une API provenant d'une autre version ne prouverait pas la compatibilité 26.3.
+---
 
-## Recette serveur à effectuer
+## Pack de ressources original
 
-Avec un serveur Paper de la version validée et des clients compatibles :
+`build/distributions/Nocturne-resource-pack.zip` contient les dix rôles et les deux modèles d'action (`nocturne:vote` et `nocturne:power`). SHA-1 : `9209327a6fc1ebc0707eaace21b29a9baec1ad14` ; SHA-256 : `ea6c583c3670572c978af1116b7423027d893a01304bfff49bc3bd2a9b26a81e` (`pack.mcmeta` format `[97, 1]`). La liaison des modèles d'items n'est appliquée qu'après réception de l'événement `SUCCESSFULLY_LOADED` pour le joueur concerné, avec repli vanilla automatique dans tous les autres cas.
 
-1. Vérifier l'activation sans exception et la création des fichiers YAML.
-2. Ouvrir l'administration et générer l'arène ; contrôler les 24 points distincts.
-3. Connecter huit joueurs, ouvrir leurs Journaux et les déclarer prêts sans commandes.
-4. Appliquer la présélection huit joueurs et lancer.
-5. Contrôler la confidentialité des rôles et du chat nocturne, puis jouer une nuit avec victime de meute et potion de vie.
-6. Vérifier aube, élection, vote par avatar et menu, égalité et pouvoirs de mort.
-7. Vérifier un spectateur tardif, une déconnexion suivie d'un retour dans le délai et une expiration du délai.
-8. Mettre en pause, constater l'arrêt effectif du compteur, puis reprendre.
-9. Terminer la partie, inspecter résultats et statistiques, puis lancer une seconde partie sans redémarrer.
-10. Arrêter le plugin et vérifier le nettoyage des interfaces, entités et joueurs.
+## Vérification finale recommandée avant une soirée publique
 
-La dernière exécution confirmée a couvert **72 tests** : 33 scénarios de session, 7 de résolution nocturne, 9 de votes, 14 de conditions de victoire et 9 de rôles/présélections. Elle inclut un cycle complet de huit joueurs jusqu’à la victoire du Village et au retour au lobby, ainsi qu’un scénario moteur utilisant les dix rôles. Ces scénarios appellent le moteur directement, sans clients Minecraft : ils vérifient les règles mais pas les interfaces. Les XML sous `build/test-results/engineTest/` donnent le détail de cette exécution ; aucun test n’est ignoré.
-
-## Limites de cette livraison
-
-Tant que les vérifications ci-dessus ne sont pas confirmées, le projet est une version de développement. Il ne doit pas être présenté comme validé pour une soirée en production. Les clients, Dialogs, interactions d’avatars, effets, chat et restauration d’inventaire exigent une vérification Paper réelle en plus des tests purs. L’attente de durabilité disque lors de la capture/restauration doit aussi être mesurée sur le serveur cible. Le numéro exact de l’API Paper reste à verrouiller après résolution ; la livraison ne satisfait donc pas encore la recette d’une version 1.0 installable.
+Avant une ouverture publique avec de vrais joueurs :
+1. Vérifier visuellement depuis un client Minecraft Java 26.3 officiel l'ouverture des Dialogs natifs (`AdminDialogs`), la lisibilité des menus et, si activé, le téléchargement HTTPS du pack de ressources.
+2. Ajuster `dedicated-auto-join` (`true` sur serveur dédié Nocturne, `false` sur serveur multi-modes) et conserver `connected-bots.enabled: false` en production.

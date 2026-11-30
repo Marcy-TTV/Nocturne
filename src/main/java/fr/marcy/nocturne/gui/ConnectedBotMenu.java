@@ -165,7 +165,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         List<String> errors = preset.validationErrors(runtime.minimumPlayers());
         menu.button(25, errors.isEmpty() ? Material.LIME_DYE : Material.RED_DYE,
                 errors.isEmpty() ? "Configuration valide" : "Configuration à corriger",
-                errors.isEmpty() ? List.of(summary(preset), "Les phases utilisent les durées du serveur.") : errors.stream().flatMap(line -> wrap(line).stream()).toList(), null);
+                errors.isEmpty() ? List.of(summary(preset), "Les phases utilisent les durées du serveur.") : errors, null);
         if (editor.storedName != null) {
             button(menu, 37, Material.NAME_TAG, "Renommer", List.of(), () -> saveAs(player, editor, false));
             button(menu, 43, Material.LAVA_BUCKET, "Supprimer", List.of(), () ->
@@ -198,7 +198,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
             presets.save(candidate, previous);
             editor.draft = candidate;
             editor.storedName = candidate.name();
-            player.sendMessage(Component.text("Preset enregistré.", NamedTextColor.GREEN));
+            messages.send(player, Component.text("Preset enregistré.", NamedTextColor.GREEN));
             edit(player, editor);
         }, () -> edit(player, editor));
     }
@@ -301,7 +301,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
                     });
         }
         menu.button(22, Material.PAPER, counts.values().stream().mapToInt(Integer::intValue).sum() + " rôles pour " + preset.participants() + " places",
-                preset.validationErrors(runtime.minimumPlayers()).stream().flatMap(line -> wrap(line).stream()).toList(), null);
+                preset.validationErrors(runtime.minimumPlayers()), null);
         button(menu, 31, Material.CHEST, "Composition équilibrée", List.of("Utiliser les présélections de Nocturne."), () -> {
             editor.draft = preset.withRoles(Map.of());
             roles(player, editor);
@@ -390,16 +390,17 @@ public final class ConnectedBotMenu implements AutoCloseable {
             if (bot.role() != null) lore.add(roleName(bot.role()));
             lore.add(bot.automatic() ? "Automatique" : "Manuel");
             if (!bot.actions().isEmpty()) lore.add("Actions : " + bot.actions().size());
-            if (bot.lastAction() != null && !bot.lastAction().isBlank()) lore.addAll(wrap(bot.lastAction()));
+            if (bot.lastAction() != null && !bot.lastAction().isBlank()) lore.add(bot.lastAction());
             button(menu, slot++, bot.connected() ? Material.PLAYER_HEAD : Material.SKELETON_SKULL, bot.account(), lore,
                     () -> control(player, match.id(), bot.account()));
         }
         menu.button(27, Material.CLOCK, match.phase(), List.of(match.preset(), "Nuit " + match.night(), match.seconds() + " s"), null);
         if (!match.waiting().isEmpty()) {
-            menu.button(29, Material.PAPER, "Préparation du vrai lobby",
-                    match.waiting().stream().limit(10).flatMap(line -> wrap(line).stream()).toList(), null);
+            button(menu, 29, Material.PAPER, "Préparation du vrai lobby",
+                    List.of(match.waiting().size() + " éléments en attente", "Cliquer pour voir les détails"),
+                    () -> waiting(player, match.id(), 0));
         }
-        button(menu, 31, Material.WRITABLE_BOOK, "Événements", match.events().reversed().stream().limit(3).flatMap(line -> wrap(line).stream()).toList(),
+        button(menu, 31, Material.WRITABLE_BOOK, "Événements", match.events().reversed().stream().limit(3).toList(),
                 () -> events(player, match.id(), 0));
         button(menu, 47, match.automationPaused() ? Material.LIME_DYE : Material.CLOCK,
                 match.automationPaused() ? "Reprendre l’automatisation" : "Suspendre l’automatisation",
@@ -464,7 +465,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         button(menu, 20, Material.LIME_DYE, label, targets.stream().map(Target::name).toList(), () ->
                 attempt(player, () -> {
                     runtime.force(player, match.id(), bot, action, targets.stream().map(Target::id).toList(), match.token());
-                    player.sendMessage(Component.text("Décision envoyée au client du bot.", NamedTextColor.GOLD));
+                    messages.send(player, Component.text("Décision envoyée au client du bot.", NamedTextColor.GOLD));
                     control(player, match.id(), bot);
                 }, back));
         button(menu, 24, Material.RED_DYE, "Annuler", List.of(), back);
@@ -475,7 +476,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         attempt(player, () -> {
             GuiMenu menu = view(player, "Événements de la partie", () -> supervise(player));
             page(menu, match(matchId).events().reversed(), page, next -> events(player, matchId, next),
-                    (line, slot) -> menu.button(slot, Material.PAPER, "Événement " + (page * PAGE_SIZE + slot + 1), wrap(line), null));
+                    (line, slot) -> menu.button(slot, Material.PAPER, "Événement " + (page * PAGE_SIZE + slot + 1), List.of(line), null));
             menu.open(player);
         }, () -> supervise(player));
     }
@@ -484,6 +485,18 @@ public final class ConnectedBotMenu implements AutoCloseable {
         MatchView current = runtime.view();
         if (current == null || !current.id().equals(id)) throw new IllegalStateException("Cette partie de test est terminée.");
         return current;
+    }
+
+    private void waiting(Player player, UUID matchId, int page) {
+        attempt(player, () -> {
+            GuiMenu menu = view(player, "Préparation du lobby", () -> supervise(player));
+            List<String> pending = match(matchId).waiting();
+            if (pending.isEmpty()) menu.button(22, Material.LIME_DYE, "Aucun élément en attente", List.of(), null);
+            page(menu, pending, page, next -> waiting(player, matchId, next),
+                    (line, slot) -> button(menu, slot, Material.PAPER, "Élément en attente", List.of(line),
+                            () -> messages.send(player, Component.text(line, NamedTextColor.GRAY))));
+            menu.open(player);
+        }, () -> supervise(player));
     }
 
     private static BotView bot(MatchView match, String name) {
@@ -511,7 +524,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
 
     private void confirm(Player player, String title, Runnable back, Runnable confirm) {
         GuiMenu menu = view(player, title, back);
-        button(menu, 20, Material.LIME_DYE, "Confirmer", List.of(), confirm);
+        button(menu, 20, Material.LIME_DYE, "Confirmer", List.of(title), confirm);
         button(menu, 24, Material.RED_DYE, "Annuler", List.of(), back);
         menu.open(player);
     }
@@ -527,10 +540,10 @@ public final class ConnectedBotMenu implements AutoCloseable {
         if (start + PAGE_SIZE < entries.size()) button(menu, 50, Material.ARROW, "Page suivante", List.of(), () -> change.accept(page + 1));
     }
 
-    private static void attempt(Player player, Runnable task, Runnable fallback) {
+    private void attempt(Player player, Runnable task, Runnable fallback) {
         try { task.run(); }
         catch (IllegalArgumentException | IllegalStateException error) {
-            player.sendMessage(Component.text(error.getMessage(), NamedTextColor.RED));
+            messages.send(player, Component.text(error.getMessage(), NamedTextColor.RED));
             fallback.run();
         }
     }
@@ -548,21 +561,6 @@ public final class ConnectedBotMenu implements AutoCloseable {
         return switch (behavior) {
             case RANDOM -> "Aléatoire"; case STANDARD -> "Standard"; case STRATEGIC -> "Stratégique"; case SCRIPTED -> "Scénarisé";
         };
-    }
-
-    private static List<String> wrap(String line) {
-        List<String> lines = new ArrayList<>();
-        for (String part : line.split("\\R")) {
-            String left = part;
-            while (left.length() > 65) {
-                int split = left.lastIndexOf(' ', 65);
-                if (split < 1) split = 65;
-                lines.add(left.substring(0, split));
-                left = left.substring(split).stripLeading();
-            }
-            lines.add(left);
-        }
-        return lines;
     }
 
     private void refreshViews() {

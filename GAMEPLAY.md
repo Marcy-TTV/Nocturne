@@ -1,14 +1,16 @@
 # Jouer à Nocturne
 
-## Rejoindre sans commande
+## Rejoindre le village
 
-À la connexion sur le serveur dédié, ouvrir le **Journal de Nocturne** par clic droit. Le lobby donne accès aux informations, aux participants, à l'état prêt et aux règles. Indiquer sa disponibilité, puis attendre le lancement par l'administrateur. Personne n'a besoin de taper une commande de jeu.
+Sur un serveur dédié (`dedicated-auto-join: true`, par défaut), l'arrivée sur le serveur place directement dans le lobby Nocturne : il suffit d'ouvrir le **Journal de Nocturne** par clic droit, sans aucune commande de jeu. Sur un serveur multi-modes (`dedicated-auto-join: false`), chaque joueur peut entrer et sortir à tout moment avec `/nocturne join` et `/nocturne leave` (ou `/lg join` et `/lg leave`), en retrouvant intégralement son inventaire et sa position d'origine à la sortie. Le Journal reste verrouillé dans l'inventaire au lobby (y compris face aux touches numériques `1–9` et au curseur).
+
+Le lobby donne accès aux informations, aux participants, à l'état prêt et aux règles. Indiquer sa disponibilité, puis attendre le lancement par l'administrateur.
 
 L'administrateur prépare une composition de 6 à 24 rôles. Chaque joueur reçoit secrètement un rôle, son objectif et les informations nécessaires. Les autres participants ne doivent pas voir cette annonce. Les personnages restent à leur emplacement ; ils peuvent orienter leur caméra.
 
 ## Déroulement
 
-Le premier soir attribue les rôles, puis commence la nuit. Les tours des rôles absents ou morts sont ignorés. Le Journal n'offre que les actions encore autorisées. Le compte à rebours est affiché sans message de chat chaque seconde. Le bouton de passage permet de renoncer à son action.
+Le premier soir attribue les rôles, puis commence la nuit. Les tours des rôles absents, morts ou dépourvus de cible valide (par exemple le tour de meute lorsqu'il ne reste que des loups en duel, ou le Loup Blanc seul loup survivant) sont automatiquement sautés. Le Journal n'offre que les actions encore autorisées. Le compte à rebours est affiché sans message de chat chaque seconde. Le bouton de passage permet de renoncer à son action.
 
 Ordre nocturne : **Cupidon** la première nuit, **Salvateur**, **Voyante**, **meute**, **Loup Blanc** les nuits paires, **Sorcière**, **Corbeau**, puis résolution à l'aube. Les attaques sont des intentions : une cible n'est éliminée qu'à la résolution, après protection et sauvetage. Les morts, le chagrin des Amoureux, le Chasseur et la succession du Capitaine sont résolus avant la victoire.
 
@@ -31,13 +33,15 @@ Au premier jour, une élection désigne le Capitaine s'il reste au moins trois v
 
 La protection du Salvateur n'empêche ni l'empoisonnement, ni le vote, ni le chagrin. Les deux potions de la Sorcière peuvent être utilisées la même nuit ; elle ne reçoit que l'information sur la victime désignée par la meute. Une potion utilisée reste consommée.
 
-Les Amoureux meurent de chagrin si leur partenaire meurt. De même camp, ils peuvent gagner avec ce camp. De camps opposés, leur objectif spécial devient d'être les deux derniers survivants et remplace leur victoire de camp ordinaire.
+Les Amoureux meurent de chagrin si leur partenaire meurt. De même camp, ils peuvent gagner avec ce camp (à l'exception du couple Loup Blanc + Loup-Garou ordinaire dont les objectifs solitaires et de meute s'excluent mutuellement et aboutissent à une égalité s'ils restent les deux derniers vivants). De camps opposés, leur objectif spécial devient d'être les deux derniers survivants, remplace leur victoire de camp ordinaire et empêche toute victoire prématurée du Village ou de la meute tant que le couple est en vie.
 
 ## Voter et élire le Capitaine
 
-Pendant les votes publics, sélectionner une personne vivante par l'interaction d'avatar ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.
+Pendant les votes publics, sélectionner une personne vivante visible par l'interaction d'avatar (les spectateurs n'interceptent jamais le clic) ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.
 
 Avec le vote public, les totaux sont affichés ; avec le vote secret, les sélections des autres restent cachées jusqu'à la clôture. Les deux voix du Corbeau entrent dans le calcul avant tout départage.
+
+Au tour de la meute, seuls ses membres reçoivent les sélections, modifications, annulations et abstentions, et chaque cible affiche en direct dans le menu les loups qui l'ont choisie (`Choix de : …`). Une fois toutes les réponses reçues, il reste jusqu’à huit secondes pour les revoir. Retirer un bulletin sans s’abstenir rétablit le temps restant du compteur initial. Remplacer une cible garde la fenêtre de révision en cours.
 
 Le Capitaine tranche une égalité du vote d'élimination parmi les candidats ex aequo. Sans Capitaine, l'égalité n'élimine personne. L'élection initiale autorise l'auto-vote : en cas d'égalité, un second vote restreint a lieu, puis un choix déterministe lié à la graine de partie si l'égalité demeure. À sa mort, le Capitaine désigne un successeur parmi les survivants ; l'absence de choix entraîne une sélection déterministe.
 
@@ -45,18 +49,18 @@ Le Capitaine tranche une égalité du vote d'élimination parmi les candidats ex
 
 La résolution complète des morts précède l'évaluation :
 
-1. Les deux Amoureux de camps opposés gagnent s'ils sont seuls survivants.
+1. Les deux Amoureux de camps opposés gagnent s'ils sont seuls survivants (et le couple Loup Blanc + Loup-Garou ordinaire conduit à une égalité).
 2. Le Loup Blanc gagne s'il est le seul survivant.
-3. Le Village gagne si aucun Loup, Blanc inclus, ne vit encore.
-4. La meute ordinaire gagne si un Loup normal survit, aucun Blanc ne conteste la victoire et les Loups sont au moins aussi nombreux que les Villageois vivants.
+3. Si aucun Loup, Blanc inclus, ne vit encore et qu'aucun couple d'Amoureux de camps opposés n'est encore vivant, le Village gagne s'il subsiste au moins un membre loyal du Village (sinon égalité, par exemple si seul un Bouffon survit).
+4. La meute ordinaire gagne si au moins un Loup loyal survit, qu'aucun Blanc ni couple d'Amoureux de camps opposés ne conteste la victoire, et que les Loups loyaux vivants sont au moins aussi nombreux que les membres loyaux du Village vivants.
 5. La partie continue sinon ; l'absence de survivants conduit à une égalité.
 
-Les neutres ne comptent pas dans le seuil des camps ordinaires. La victoire déjà acquise d'un Bouffon est distinguée des vainqueurs du camp final. Le récapitulatif révèle les rôles à la fin, puis le lobby est réinitialisé.
+Les neutres et les Amoureux de camps opposés ne comptent pas dans le seuil des camps loyaux. La victoire déjà acquise d'un Bouffon est distinguée des vainqueurs du camp final. Le récapitulatif révèle les rôles à la fin, puis le lobby est réinitialisé.
 
 ## Morts, chat et connexions
 
 Les morts passent spectateurs, ne votent plus et n'utilisent plus leurs pouvoirs ordinaires. Les messages des spectateurs restent séparés des vivants. La meute dispose d'un canal privé pendant son tour ; les autres vivants ne parlent pas publiquement pendant la nuit. Le chat du plugin ne contrôle ni les conversations Discord ni les autres logiciels.
 
-Une déconnexion conserve rôle et place pendant le délai configuré, 60 secondes par défaut. La partie poursuit ses phases ; revenir à temps restitue la même identité. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l'abandon entraîne l'élimination sans tir du Chasseur.
+Une déconnexion (ou `/nocturne leave` en cours de partie) conserve rôle et place pendant le délai configuré, 60 secondes par défaut. La partie poursuit ses phases ; revenir à temps (ou exécuter `/nocturne join`) restitue la même identité. Si la partie s'achève pendant l'absence d'un joueur mort ou vivant, sa reconnexion restaure proprement son `GameMode` et son inventaire d'origine sans le laisser bloqué en spectateur. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l'abandon entraîne l'élimination sans tir du Chasseur.
 
 Une coupure serveur ne reprend pas la nuit en cours. Le prochain démarrage doit ouvrir un lobby propre ; les statistiques déjà validées sont conservées. Le statut des vérifications de ces parcours figure dans [VALIDATION.md](docs/VALIDATION.md).

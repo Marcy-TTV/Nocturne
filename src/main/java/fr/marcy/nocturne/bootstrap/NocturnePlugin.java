@@ -16,6 +16,8 @@ import fr.marcy.nocturne.simulation.preset.PresetStore;
 import fr.marcy.nocturne.simulation.report.ReportStore;
 import fr.marcy.nocturne.world.ArenaManager;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -23,6 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class NocturnePlugin extends JavaPlugin {
     private ConfigService configuration;
+    private MessageService messages;
     private GameController controller;
     private SimulationLab laboratory;
     private SimulationMenu simulation;
@@ -33,7 +36,7 @@ public final class NocturnePlugin extends JavaPlugin {
     @Override public void onEnable() {
         try {
             configuration = new ConfigService(this); configuration.load(); configurationLoaded = true;
-            MessageService messages = new MessageService(this); messages.reload();
+            messages = new MessageService(this);
             ArenaManager arena = new ArenaManager(this,configuration);
             StatsService stats = new StatsService(this,configuration);
             controller = new GameController(this,configuration,messages,arena,stats);
@@ -42,29 +45,52 @@ public final class NocturnePlugin extends JavaPlugin {
             reports = new ReportStore(getDataFolder().toPath(), getLogger());
             laboratory = new SimulationLab(this, controller, configuration, messages, reports);
             simulation = new SimulationMenu(this, messages, laboratory, presetStore, reports);
-            try {
-                connected = new ConnectedBots(this, controller, laboratory::reservesHuman);
-                connectedMenu = new ConnectedBotMenu(this, messages,
-                        new ConnectedPresetStore(getDataFolder().toPath(), getLogger()), connected, simulation::open);
-            } catch (IOException error) {
-                getLogger().log(Level.SEVERE, "Liaison locale des clients Nocturne indisponible.", error);
+            Path bridgeDescriptor = getDataFolder().toPath().resolve("connected-bots-bridge.json");
+            if (configuration.connectedBotsEnabled()) {
+                try {
+                    connected = new ConnectedBots(this, controller, laboratory::reservesHuman);
+                    connectedMenu = new ConnectedBotMenu(this, messages,
+                            new ConnectedPresetStore(getDataFolder().toPath(), getLogger()), connected, simulation::open);
+                } catch (IOException error) {
+                    getLogger().log(Level.SEVERE, "Liaison locale des clients Nocturne indisponible.", error);
+                }
+            } else {
+                try {
+                    Files.deleteIfExists(bridgeDescriptor);
+                } catch (IOException error) {
+                    getLogger().log(Level.WARNING, "Suppression impossible de l'ancien fichier connected-bots-bridge.json.", error);
+                }
             }
             controller.practicing(() -> laboratory.reservesHuman() || connected != null && connected.active());
-            laboratory.reserveLobby(() -> connected != null && connected.active());
-            Bukkit.getPluginManager().registerEvents(new GameListener(controller, laboratory::openJournal, player -> {
+            controller.beforeReset(() -> {
+                if (connected != null && connected.active()) connected.abortExternal();
+            });
+            java.util.function.Consumer<Player> cleanupPlayer = player -> {
                 laboratory.quit(player);
                 simulation.quit(player);
                 if (connectedMenu != null) connectedMenu.quit(player);
-            }), this);
+            };
+            controller.leaveListener(cleanupPlayer);
+            laboratory.reserveLobby(() -> connected != null && connected.active());
+            Bukkit.getPluginManager().registerEvents(new GameListener(controller, laboratory::openJournal, cleanupPlayer), this);
+            if (!Bukkit.getOnlineMode() && !"127.0.0.1".equals(Bukkit.getIp())) {
+                getLogger().warning("SÉCURITÉ : online-mode=false détecté sans isolation loopback (server-ip=127.0.0.1). Une whitelist ne protège jamais contre l'usurpation de pseudo ou de compte OP en mode hors ligne.");
+            }
             var command = getCommand("nocturne");
             if (command == null) throw new IllegalStateException("La commande nocturne est absente de plugin.yml");
-            var nocturneCmd = new fr.marcy.nocturne.command.NocturneCommand(messages, admin, () -> connectedMenu);
+            var nocturneCmd = new NocturneCommand(
+                    messages,
+                    admin,
+                    () -> connectedMenu,
+                    simulation::open,
+                    controller::commandJoin,
+                    controller::commandLeave);
             command.setExecutor(nocturneCmd);
             command.setTabCompleter(nocturneCmd);
             boolean interrupted = configuration.config().getBoolean("runtime-session-active",false);
             if (interrupted) getLogger().warning("La précédente session s'est interrompue. Un lobby propre a été recréé ; les statistiques validées sont conservées.");
             configuration.set("runtime-session-active",false); configuration.saveConfig();
-            for (Player player : Bukkit.getOnlinePlayers()) controller.join(player);
+            for (Player player : Bukkit.getOnlinePlayers()) controller.onPlayerJoin(player);
             getLogger().info("NOCTURNE | LOUP-GAROU — lobby disponible. /nocturne admin pour préparer la soirée.");
         } catch (RuntimeException error) {
             getLogger().severe("Démarrage de Nocturne impossible : " + error.getMessage());
@@ -78,6 +104,7 @@ public final class NocturnePlugin extends JavaPlugin {
         if (laboratory != null) laboratory.close();
         if (reports != null) reports.close();
         if (controller != null) controller.shutdown();
+        if (messages != null) messages.close();
         if (configuration != null) {
             if (configurationLoaded) { configuration.set("runtime-session-active",false); configuration.saveConfig(); }
             configuration.close();

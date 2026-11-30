@@ -316,7 +316,7 @@ public final class SimulationMenu implements AutoCloseable {
     private void scenarios(Player player, int number) {
         GuiMenu menu = view(player, "Catalogue de scénarios", () -> open(player));
         page(menu, ScenarioCatalogue.scenarios(), number, next -> scenarios(player, next), (scenario, slot) ->
-                button(menu, slot, Material.KNOWLEDGE_BOOK, scenario.name(), wrap(scenario.description()), () ->
+                button(menu, slot, Material.KNOWLEDGE_BOOK, scenario.name(), List.of(scenario.description()), () ->
                         confirm(player, "Exécuter " + scenario.name() + " ?", () -> scenarios(player, number),
                                 () -> startTests(player, List.of(scenario), () -> scenarios(player, number)))));
         menu.open(player);
@@ -467,7 +467,7 @@ public final class SimulationMenu implements AutoCloseable {
         GuiMenu menu = view(player, title, back);
         if (content.isEmpty()) menu.button(22, Material.PAPER, "Aucune entrée", List.of(), null);
         page(menu, content, number, next -> lines(player, title, content, next, back),
-                (line, slot) -> menu.button(slot, Material.PAPER, "Entrée " + (number * PAGE_SIZE + slot + 1), wrap(line), null));
+                (line, slot) -> menu.button(slot, Material.PAPER, "Entrée " + (number * PAGE_SIZE + slot + 1), List.of(line), null));
         menu.open(player);
     }
 
@@ -481,7 +481,7 @@ public final class SimulationMenu implements AutoCloseable {
 
     private void confirm(Player player, String title, Runnable back, Runnable yes) {
         GuiMenu menu = view(player, title, back);
-        button(menu, 20, Material.LIME_DYE, "Confirmer", List.of(), yes);
+        button(menu, 20, Material.LIME_DYE, "Confirmer", List.of(title), yes);
         button(menu, 24, Material.RED_DYE, "Annuler", List.of(), back);
         menu.open(player);
     }
@@ -511,7 +511,7 @@ public final class SimulationMenu implements AutoCloseable {
         menu.button(slot, errors.isEmpty() ? Material.LIME_DYE : Material.RED_DYE,
                 errors.isEmpty() ? "Configuration valide" : "Configuration à corriger",
                 errors.isEmpty() ? List.of(preset.participants() + " participants · " + preset.bots() + " bots")
-                        : errors.stream().flatMap(error -> wrap(error).stream()).toList(), null);
+                        : errors, null);
     }
 
     private static List<String> summary(SimulationPreset preset, String caption) {
@@ -519,23 +519,8 @@ public final class SimulationMenu implements AutoCloseable {
                 "Vitesse ×" + preset.speed() + " · " + behavior(preset.behavior()), "Suite : " + profile(preset.profile()));
     }
 
-    private static List<String> wrap(String line) {
-        List<String> result = new ArrayList<>();
-        for (String remaining : line.split("\\R")) {
-            String text = remaining;
-            while (text.length() > 65) {
-                int split = text.lastIndexOf(' ', 65);
-                if (split <= 0) split = 65;
-                result.add(text.substring(0, split));
-                text = text.substring(split).stripLeading();
-            }
-            result.add(text);
-        }
-        return result;
-    }
-
     private static List<String> tail(List<String> all, int count) {
-        return all.subList(Math.max(0, all.size() - count), all.size()).stream().flatMap(line -> wrap(line).stream()).toList();
+        return all.subList(Math.max(0, all.size() - count), all.size());
     }
 
     private boolean editing(Player player, Editor editor) {
@@ -551,11 +536,11 @@ public final class SimulationMenu implements AutoCloseable {
         return false;
     }
 
-    private static void notice(Player player, String text, NamedTextColor color) {
-        player.sendMessage(Component.text(text, color));
+    private void notice(Player player, String text, NamedTextColor color) {
+        messages.send(player, Component.text(text, color));
     }
 
-    private static void attempt(Player player, Runnable work, Runnable fallback) {
+    private void attempt(Player player, Runnable work, Runnable fallback) {
         try { work.run(); }
         catch (IllegalArgumentException | IllegalStateException error) {
             notice(player, error.getMessage(), NamedTextColor.RED);

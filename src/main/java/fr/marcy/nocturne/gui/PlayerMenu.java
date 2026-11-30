@@ -96,9 +96,17 @@ public final class PlayerMenu {
         GuiMenu menu = controller.inventory(27, "Votre tour — " + controller.phaseName()).botView("actions");
         int slot = 9;
         for (ActionType action : available) {
-            menu.button(slot, icon(action), label(action), action == ActionType.HEAL
+            List<String> lore = action == ActionType.HEAL
                 ? List.of("Victime de la meute : " + game.name(game.wolfVictim()), "Une seule utilisation par partie.")
-                : List.of("Choisir une cible admissible"), e -> {
+                : List.of("Choisir une cible admissible");
+            var item = GuiMenu.item(icon(action), label(action), lore);
+            if (controller.packLoaded(player)) {
+                var meta = item.getItemMeta();
+                meta.setItemModel(new org.bukkit.NamespacedKey("nocturne",
+                        (action == ActionType.VOTE || action == ActionType.PACK_VOTE) ? "vote" : "power"));
+                item.setItemMeta(meta);
+            }
+            menu.button(slot, item, e -> {
                     if (!controller.current(game, token)) return;
                     if (action == ActionType.HEAL) confirm(player, game, token, action, List.of());
                     else targets(player, game, token, action, List.of());
@@ -117,15 +125,12 @@ public final class PlayerMenu {
         int slot = 0;
         for (UUID target : game.eligibleTargets(player.getUniqueId(), action)) {
             if (selected.contains(target)) continue;
-            List<String> lore = new ArrayList<>();
-            if ((action == ActionType.VOTE && controller.config().bool("public-vote", true)) || action == ActionType.PACK_VOTE) lore.add(game.voteCounts().getOrDefault(target, 0) + " voix");
-            if (selected.isEmpty()) lore.add(target.equals(game.selectedVote(player.getUniqueId())) ? "✓ Votre sélection actuelle" : action == ActionType.CUPID ? "Choisir le premier Amoureux" : "Cliquer pour sélectionner");
-            else lore.add("Choisir le second Amoureux");
+            List<String> lore = targetLore(player, game, action, target, selected);
             menu.button(slot, head(target, game.name(target), lore), e -> {
                 if (!controller.current(game, token)) return;
                 if (action == ActionType.VOTE || action == ActionType.PACK_VOTE) {
                     controller.submit(player, action, List.of(target), token);
-                    if (controller.current(game, token)) targets(player, game, token, action, List.of());
+                    if (action != ActionType.PACK_VOTE && controller.current(game, token)) targets(player, game, token, action, List.of());
                 } else if (action == ActionType.CUPID && selected.isEmpty()) {
                     targets(player, game, token, action, List.of(target));
                 } else {
@@ -136,6 +141,36 @@ public final class PlayerMenu {
             menu.botControl(target.toString(), slot++);
         }
         menu.button(31, Material.ARROW, "Retour", List.of(), e -> actions(player)).botControl("back", 31); menu.open(player);
+    }
+    private List<String> targetLore(Player player, GameSession game, ActionType action, UUID target, List<UUID> selected) {
+        List<String> lore = new ArrayList<>();
+        if ((action == ActionType.VOTE && controller.config().bool("public-vote", true)) || action == ActionType.PACK_VOTE) {
+            lore.add(game.voteCounts().getOrDefault(target, 0) + " voix");
+        }
+        if (action == ActionType.PACK_VOTE) {
+            List<String> voters = game.voteBallots().entrySet().stream()
+                    .filter(entry -> target.equals(entry.getValue()))
+                    .map(entry -> game.name(entry.getKey()))
+                    .toList();
+            if (!voters.isEmpty()) {
+                lore.add("Choix de : " + String.join(", ", voters));
+            }
+        }
+        if (selected.isEmpty()) lore.add(target.equals(game.selectedVote(player.getUniqueId()))
+                ? "✓ Votre sélection actuelle" : action == ActionType.CUPID ? "Choisir le premier Amoureux" : "Cliquer pour sélectionner");
+        else lore.add("Choisir le second Amoureux");
+        return lore;
+    }
+
+    public void refreshPackVote(Player player) {
+        GameSession game = controller.session();
+        if (!game.availableActions(player.getUniqueId()).contains(ActionType.PACK_VOTE)) return;
+        var inventory = player.getOpenInventory().getTopInventory();
+        if (!(inventory.getHolder() instanceof GuiMenu menu) || !menu.botView().equals("targets:PACK_VOTE:[]")) return;
+        for (UUID target : game.eligibleTargets(player.getUniqueId(), ActionType.PACK_VOTE)) {
+            Integer slot = menu.botSlot(target.toString());
+            if (slot != null) menu.updateLore(slot, targetLore(player, game, ActionType.PACK_VOTE, target, List.of()));
+        }
     }
     private void confirm(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> targets) {
         GuiMenu menu = controller.inventory(27, "Confirmer votre choix").botView("confirm:" + action + ":" + targets);

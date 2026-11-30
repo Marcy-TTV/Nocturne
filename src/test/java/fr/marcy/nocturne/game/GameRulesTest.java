@@ -1,19 +1,34 @@
 package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.role.RoleAssignmentService;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameRulesTest {
+    @Test
+    void accelerationJvmPropertyCannotAlterOrdinaryRules() {
+        String key = GameRules.ACCELERATED_TEST_PROPERTY;
+        String previous = System.getProperty(key);
+        try {
+            System.setProperty(key, "true");
+            assertFalse(GameRules.defaults().accelerated());
+            assertFalse(new GameRules(Map.of("pack", 29), 6, 60).accelerated());
+            assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of("pack", 1), 6, 60, false));
+        } finally {
+            if (previous == null) System.clearProperty(key);
+            else System.setProperty(key, previous);
+        }
+    }
 
     @Test
     void normalDefaultsRetainOriginalTimers() {
         GameRules rules = GameRules.defaults();
         assertFalse(rules.accelerated(), "Le mode accéléré doit être désactivé par défaut.");
+        assertFalse(rules.devMode(), "Le mode développement doit être désactivé par défaut.");
         assertEquals(12, rules.duration("role-reveal"));
         assertEquals(8, rules.duration("night-transition"));
         assertEquals(15, rules.duration("cupid"));
@@ -50,6 +65,7 @@ class GameRulesTest {
     void acceleratedDefaultsUseShortTimersAndFlagsAccelerated() {
         GameRules rules = GameRules.acceleratedDefaults();
         assertTrue(rules.accelerated(), "GameRules.acceleratedDefaults() doit être accéléré.");
+        assertFalse(rules.devMode());
         assertTrue(rules.duration("role-reveal") <= 2);
         assertTrue(rules.duration("night-transition") <= 2);
         assertTrue(rules.duration("dawn") <= 2);
@@ -73,6 +89,50 @@ class GameRulesTest {
         assertEquals(1, fast.duration("day-discussion"));
         assertEquals(1, fast.duration("day-vote"));
         assertEquals(1, fast.duration("role-reveal"));
+    }
+
+    @Test
+    void devRulesAllowThreeToTwentyFourPlayersWithoutWeakeningStandardMinimum() {
+        assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of(), 5, 60));
+        assertThrows(IllegalArgumentException.class, () -> GameRules.devRules(Map.of(), 2, 5, true));
+        assertThrows(IllegalArgumentException.class, () -> GameRules.devRules(Map.of(), 25, 5, true));
+
+        GameRules dev = GameRules.devRules(Map.of(), 3, 5, true);
+        assertTrue(dev.devMode());
+        assertTrue(dev.accelerated());
+        assertEquals(3, dev.minimumPlayers());
+    }
+
+    @Test
+    void withConnectedBotMinimumsRaisesNonOverriddenAcceleratedTimersOnly() {
+        GameRules normal = GameRules.defaults();
+        assertSame(normal, normal.withConnectedBotMinimums(Set.of()));
+
+        GameRules raised = GameRules.acceleratedDefaults().withConnectedBotMinimums(Set.of());
+        assertTrue(raised.accelerated());
+        assertEquals(5, raised.duration("cupid"));
+        assertEquals(6, raised.duration("witch"));
+        assertEquals(5, raised.duration("pack"));
+        assertEquals(6, raised.duration("mayor-election"));
+        assertEquals(6, raised.duration("day-vote"));
+        assertEquals(4, raised.duration("tie-break"));
+        assertEquals(4, raised.duration("guard"));
+        assertEquals(4, raised.duration("seer"));
+        assertEquals(4, raised.duration("white-wolf"));
+        assertEquals(4, raised.duration("raven"));
+        assertEquals(4, raised.duration("shoot"));
+        assertEquals(4, raised.duration("successor"));
+        assertEquals(3, raised.duration("day-discussion"));
+        assertEquals(2, raised.duration("role-reveal"));
+        assertEquals(2, raised.duration("night-transition"));
+        assertEquals(2, raised.duration("dawn"));
+        assertEquals(2, raised.duration("game-end"));
+
+        GameRules custom = new GameRules(Map.of("dawn", 1, "witch", 10), 6, 5, true)
+                .withConnectedBotMinimums(Set.of("dawn"));
+        assertEquals(1, custom.duration("dawn"), "Une surcharge explicite doit être préservée.");
+        assertEquals(10, custom.duration("witch"), "Une durée déjà supérieure au seuil doit être conservée.");
+        assertEquals(5, custom.duration("cupid"));
     }
 
     @Test

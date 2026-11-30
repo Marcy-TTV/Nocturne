@@ -1,6 +1,21 @@
 # Administration
 
-Ouvrir `/nocturne admin`, ou `/lg admin`, avec `nocturne.admin` (opérateur par défaut). Le panneau n'est pas nécessaire pour les joueurs ordinaires. Un administrateur qui participe ne doit pas utiliser ses droits pour rechercher les identités secrètes : la supervision expose la préparation et l'état public.
+Pour protéger un village déjà généré, ouvrir **Arène → Sécuriser le village existant**. Le serveur ajoute les barrières dans les espaces libres autour de l’îlot et dans les trous du sol. Les constructions, les décorations et les sièges sont conservés. Le journal signale les obstacles ou dangers qui nécessitent une intervention manuelle. La protection peut être relancée.
+
+Ouvrir `/nocturne admin`, ou `/lg admin`, avec `nocturne.admin` (opérateur par défaut). Le panneau d'administration est indépendant des menus de jeu : il reste ouvert pendant les transitions de phase (`ROLE_REVEAL`, `NIGHT_ACTIONS`, `DAWN`, etc.) afin de faciliter la supervision en direct. Un administrateur qui participe ne doit pas utiliser ses droits pour rechercher les identités secrètes : la supervision expose uniquement la préparation et l'état public.
+
+## Commandes et mode serveur dédié ou multi-modes
+
+La commande `/nocturne` (alias `/lg`) propose quatre sous-commandes :
+
+- `/nocturne join` et `/nocturne leave` : accessibles à **tous les joueurs** (sans permission `nocturne.admin`). Permettent de rejoindre le village Nocturne ou d'en sortir proprement en récupérant son monde, son `GameMode` et son inventaire d'origine.
+- `/nocturne admin` : réservé à `nocturne.admin` ; ouvre le panneau principal de configuration et de supervision.
+- `/nocturne test` : réservé à `nocturne.admin` ; ouvre **Parties avec bots** lorsque le pont de clients connectés est activé, ou bascule automatiquement sur le **Laboratoire de diagnostics internes** lorsque `connected-bots.enabled: false`.
+
+Dans `config.yml` :
+- `dedicated-auto-join: true` (par défaut) place automatiquement chaque joueur connecté dans le lobby Nocturne (serveur dédié).
+- `dedicated-auto-join: false` laisse les joueurs libres sur le serveur principal à leur arrivée (tout en restaurant automatiquement tout état issu d'une partie terminée pendant leur absence ou en les rattachant à une partie active en cours) ; ils entrent et sortent alors à la demande avec `/nocturne join` et `/nocturne leave`.
+- `connected-bots.enabled: false` (par défaut) garantit qu'en production aucun port HTTP local n'est ouvert et qu'aucun fichier `connected-bots-bridge.json` n'est présent sur disque. Sur le serveur de test local (`Lancer-serveur-test.bat`), `-Dnocturne.localOfflineBots=true` active automatiquement le pont sans modifier `config.yml`.
 
 ## Préparer un lobby
 
@@ -16,13 +31,15 @@ Le panneau principal de 54 cases regroupe :
 | 16 | Ambiance |
 | 28 | Arène |
 | 30 | Vote public ou secret |
-| 32 | Statistiques |
+| 32 | Statistiques (joueurs présents et hors ligne) |
 | 34 | Diagnostics |
 | 45 | Retour |
+| 47 | Terminer la partie (avec confirmation) |
 | 49 | Lancer, mettre en pause ou reprendre |
+| 51 | Réinitialiser le lobby (avec confirmation) |
 | 53 | Fermer |
 
-Les confirmations utilisent les Dialogs natifs Minecraft, avec choix explicites « Confirmer » et « Annuler ». Le bouton « Cases à cocher » du menu des règles ouvre un dialogue regroupant vote public, révélation des morts et sons. Maj + clic ouvre un curseur natif pour les durées et les réglages numériques généraux (minimum de participants, grâce de reconnexion, intensité des effets) ; les clics ordinaires conservent la modification par pas. Ces interfaces sont codées mais leur compilation et leur affichage client restent à vérifier : consulter [VALIDATION.md](docs/VALIDATION.md).
+Les confirmations utilisent les Dialogs natifs Minecraft, avec choix explicites « Confirmer » et « Annuler », liés à l'identifiant de session (`sessionId`) afin qu'un avancement de tour ou de compteur n'invalide pas une confirmation ouverte par l'administrateur. Le bouton « Cases à cocher » du menu des règles ouvre un dialogue regroupant vote public, révélation des morts et sons. Maj + clic ouvre un curseur natif pour les durées et les réglages numériques généraux (minimum de participants, grâce de reconnexion, intensité des effets) ; les clics ordinaires conservent la modification par pas. Consulter [VALIDATION.md](docs/VALIDATION.md) pour le périmètre exact des vérifications serveur et client.
 
 ## Composer les rôles
 
@@ -39,7 +56,7 @@ Dans la configuration des rôles : clic gauche pour ajouter une unité, clic dro
 | 20 | 5 Loups, Blanc, Voyante, Sorcière, Salvateur, Chasseur, Cupidon, Corbeau, Bouffon, 7 Villageois |
 | 24 | 6 Loups, Blanc, Voyante, Sorcière, Salvateur, Chasseur, Cupidon, Corbeau, Bouffon, 10 Villageois |
 
-Pour une taille intermédiaire, l'ajustement porte sur les Villageois en conservant les contraintes des rôles spéciaux. Vérifier les diagnostics après une modification manuelle.
+Ces paliers sont lus depuis la section `presets` de `roles.yml` (avec repli sur la présélection intégrée si un palier est absent). Pour une taille intermédiaire, le plus grand palier inférieur ou égal est complété par des Villageois en conservant les contraintes des rôles spéciaux. Vérifier les diagnostics après une modification manuelle.
 
 ## Durées et présentation
 
@@ -61,7 +78,7 @@ Le panneau permet de mettre en pause et de reprendre. Les actions de fin forcée
 
 Le départ d'un vivant conserve sa réservation pendant le délai configuré. Ne pas le remplacer manuellement par une nouvelle identité : les rôles et les données utilisent les UUID.
 
-Les statistiques du menu sont issues de `stats.yml`. Les parties terminées et les victoires sont enregistrées séparément des choix individuels de vote ; une fin forcée ne doit pas inventer de vainqueur. La victoire individuelle du Bouffon est enregistrée dès son élimination publique, avec une marque d’attribution qui évite un double comptage à la fin. Les tirages déterministes du Capitaine sont conservés dans un audit interne, puis enregistrés sous `games` après le résultat ; la graine n’est pas exposée aux joueurs ni aux menus de supervision.
+Les statistiques du menu sont issues de `stats.yml` et regroupent aussi bien les joueurs présents au lobby que les joueurs hors ligne enregistrés lors des soirées précédentes (triés par victoires, puis parties jouées, puis pseudo, sans requête réseau bloquante de skin pour les joueurs absents). Les parties terminées et les victoires sont enregistrées séparément des choix individuels de vote ; une fin forcée ne doit pas inventer de vainqueur. La victoire individuelle du Bouffon est enregistrée par UUID dès son élimination publique, avec une marque d’attribution qui évite un double comptage à la fin. Les tirages déterministes du Capitaine sont conservés dans un audit interne, puis enregistrés sous `games` après le résultat ; la graine n’est pas exposée aux joueurs ni aux menus de supervision.
 
 ## Vérifier avant une soirée
 

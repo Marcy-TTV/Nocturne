@@ -7,10 +7,9 @@ authors: [Marcy]
 website: https://github.com/Marcy-TTV/Loup-Garou-Marcy
 commands:
   nocturne:
-    description: Ouvre l’administration ou le laboratoire de Nocturne
-    usage: /nocturne <admin|test>
+    description: Rejoindre ou quitter Nocturne, ou ouvrir l’administration et les tests
+    usage: /nocturne <join|leave|admin|test>
     aliases: [lg]
-    permission: nocturne.admin
 permissions:
   nocturne.admin:
     description: Administrer les parties Nocturne

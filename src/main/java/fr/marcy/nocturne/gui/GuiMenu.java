@@ -1,5 +1,7 @@
 package fr.marcy.nocturne.gui;
 
+import fr.marcy.nocturne.presentation.TextLayout;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +31,9 @@ public final class GuiMenu implements InventoryHolder {
         this(size, title, null);
     }
     public GuiMenu(int size, String title, BooleanSupplier valid) {
-        inventory = Bukkit.createInventory(this, size, Component.text(title, NamedTextColor.DARK_PURPLE));
-        this.title = title;
+        Component visibleTitle = TextLayout.singleLine(Component.text(title, NamedTextColor.DARK_PURPLE), TextLayout.INVENTORY);
+        inventory = Bukkit.createInventory(this, size, visibleTitle);
+        this.title = PlainTextComponentSerializer.plainText().serialize(visibleTitle);
         this.valid = valid;
     }
     @Override public Inventory getInventory() { return inventory; }
@@ -53,6 +56,14 @@ public final class GuiMenu implements InventoryHolder {
     }
     public Integer botSlot(String key) { return botControls.get(key); }
     public void clear(int slot) { inventory.clear(slot); actions.remove(slot); }
+    void updateLore(int slot, List<String> lore) {
+        ItemStack item = inventory.getItem(slot);
+        if (item == null) return;
+        ItemMeta meta = item.getItemMeta();
+        meta.lore(loreComponents(lore));
+        item.setItemMeta(meta);
+        inventory.setItem(slot, item);
+    }
     public Runnable deferredClick(InventoryClickEvent event) {
         if (event.getRawSlot() < 0 || event.getRawSlot() >= inventory.getSize()) return null;
         Consumer<InventoryClickEvent> action = actions.get(event.getRawSlot());
@@ -62,33 +73,19 @@ public final class GuiMenu implements InventoryHolder {
         };
     }
     public void open(Player player) { player.openInventory(inventory); }
-    /** Splits long lore lines into wrapped segments of at most {@code maxWidth} characters. */
-    public static List<String> wrapLines(List<String> lore, int maxWidth) {
-        List<String> wrapped = new java.util.ArrayList<>();
-        for (String line : lore) {
-            if (line.length() <= maxWidth) { wrapped.add(line); continue; }
-            int cursor = 0;
-            while (cursor < line.length()) {
-                int end = Math.min(cursor + maxWidth, line.length());
-                if (end < line.length()) {
-                    int space = line.lastIndexOf(' ', end);
-                    if (space > cursor) end = space;
-                }
-                wrapped.add(line.substring(cursor, end).stripLeading());
-                cursor = end;
-                if (cursor < line.length() && line.charAt(cursor) == ' ') cursor++;
-            }
-        }
-        return wrapped;
+    static List<Component> loreComponents(List<String> lore) {
+        return lore.stream().flatMap(line -> TextLayout.wrap(Component.text(line, NamedTextColor.GRAY), TextLayout.LORE).stream()).toList();
     }
-
-    private static final int LORE_LINE_WIDTH = 42;
 
     public static ItemStack item(Material material, String name, List<String> lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.GOLD));
-        meta.lore(wrapLines(lore, LORE_LINE_WIDTH).stream().map(line -> Component.text(line, NamedTextColor.GRAY)).toList());
+        Component heading = Component.text(name, NamedTextColor.GOLD);
+        meta.displayName(TextLayout.singleLine(heading, TextLayout.ITEM_NAME));
+        List<Component> description = new java.util.ArrayList<>();
+        if (TextLayout.wrap(heading, TextLayout.ITEM_NAME).size() > 1) description.addAll(TextLayout.wrap(heading, TextLayout.LORE));
+        description.addAll(loreComponents(lore));
+        meta.lore(description);
         item.setItemMeta(meta); return item;
     }
     public static ItemStack head(java.util.UUID id, String name, List<String> lore) {

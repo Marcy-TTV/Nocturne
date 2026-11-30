@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -97,5 +98,54 @@ class RoleAssignmentServiceTest {
             assertFalse(errors.isEmpty(), "role=" + role);
             assertTrue(errors.stream().anyMatch(message -> message.contains("quantité invalide")), "role=" + role);
         }
+    }
+
+    @Test void presetWithConfiguredTiersUsesLargestApplicableTierAndCompletesVillagers() {
+        Map<Integer, Map<RoleId, Integer>> tiers = Map.of(
+                6, Map.of(RoleId.WEREWOLF, 1, RoleId.CUPID, 1),
+                10, Map.of(RoleId.WEREWOLF, 2, RoleId.SEER, 1, RoleId.CUPID, 1, RoleId.HUNTER, 1)
+        );
+
+        var forEight = service.preset(8, tiers);
+        assertEquals(8, forEight.values().stream().mapToInt(Integer::intValue).sum());
+        assertEquals(1, forEight.get(RoleId.WEREWOLF));
+        assertEquals(1, forEight.get(RoleId.CUPID));
+        assertEquals(6, forEight.get(RoleId.VILLAGER));
+
+        var forTwelve = service.preset(12, tiers);
+        assertEquals(12, forTwelve.values().stream().mapToInt(Integer::intValue).sum());
+        assertEquals(2, forTwelve.get(RoleId.WEREWOLF));
+        assertEquals(1, forTwelve.get(RoleId.SEER));
+        assertEquals(1, forTwelve.get(RoleId.CUPID));
+        assertEquals(1, forTwelve.get(RoleId.HUNTER));
+        assertEquals(7, forTwelve.get(RoleId.VILLAGER));
+    }
+
+    @Test void presetFallsBackToStandardPresetWhenConfiguredTierIsMissingOrInvalid() {
+        assertEquals(service.preset(8), service.preset(8, null));
+        assertEquals(service.preset(8), service.preset(8, Map.of()));
+        assertEquals(service.preset(8), service.preset(8, Map.of(12, Map.of(RoleId.WEREWOLF, 3, RoleId.VILLAGER, 9))));
+        assertEquals(service.preset(8), service.preset(8, Map.of(8, Map.of(RoleId.WEREWOLF, 6, RoleId.VILLAGER, 2))));
+        assertEquals(service.preset(8), service.preset(8, Map.of(8, Map.of(RoleId.VILLAGER, 0))));
+        assertThrows(IllegalArgumentException.class, () -> service.preset(5, Map.of()));
+    }
+
+    @Test void devValidationAndAssignmentSupportThreeToFivePlayersWithoutImpossibleSetups() {
+        var threeRoles = Map.of(RoleId.WEREWOLF, 1, RoleId.SEER, 1, RoleId.GUARD, 1);
+        assertTrue(service.validateDev(threeRoles, 3).isEmpty());
+
+        List<UUID> threePlayers = List.of(new UUID(0, 1), new UUID(0, 2), new UUID(0, 3));
+        var assigned = service.assignDev(threePlayers, threeRoles, 42L, Map.of(threePlayers.getFirst(), RoleId.SEER));
+        assertEquals(RoleId.SEER, assigned.get(threePlayers.getFirst()));
+        assertEquals(3, assigned.size());
+
+        assertTrue(service.validateDev(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 2, RoleId.JESTER, 1), 4).isEmpty());
+        assertTrue(service.validateDev(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 3), 5).isEmpty());
+
+        assertFalse(service.validateDev(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 1), 2).isEmpty());
+        assertFalse(service.validateDev(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 1, RoleId.JESTER, 1), 3).isEmpty());
+        assertFalse(service.validateDev(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 2), 4).isEmpty());
+        assertThrows(IllegalArgumentException.class, () ->
+                service.assignDev(threePlayers, Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 1, RoleId.JESTER, 1), 42L, Map.of()));
     }
 }

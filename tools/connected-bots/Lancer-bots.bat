@@ -13,8 +13,10 @@ if not exist "%BOT_NODE%" (
 )
 set "BOT_CONFIG=config.json"
 if /i "%~1"=="--local" set "BOT_CONFIG=config.local.json"
+if /i "%~1"=="--offline" set "BOT_CONFIG=config.vps.json"
+if not "%~2"=="" set "BOT_CONFIG=%~2"
 if not exist "%BOT_CONFIG%" (
-  echo Copie config.example.json vers config.json et renseigne tes pseudonymes Minecraft Java.
+  echo Configuration introuvable : "%BOT_CONFIG%".
   pause
   exit /b 1
 )

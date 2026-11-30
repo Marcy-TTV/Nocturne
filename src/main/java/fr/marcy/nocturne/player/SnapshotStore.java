@@ -23,11 +23,17 @@ public final class SnapshotStore {
 
     public boolean has(UUID id) { return config.playerState().isConfigurationSection("players." + id); }
 
+    public void evictCache(UUID id) { cache.remove(id); }
+
     private Optional<PlayerSnapshot> snapshot(Player player) {
         UUID id = player.getUniqueId();
-        if (cache.containsKey(id)) return Optional.of(cache.get(id));
         var section = config.playerState().getConfigurationSection("players." + id);
-        if (section == null) return Optional.empty();
+        if (section == null) {
+            cache.remove(id);
+            return Optional.empty();
+        }
+        PlayerSnapshot cached = cache.get(id);
+        if (cached != null) return Optional.of(cached);
         try {
             PlayerSnapshot snapshot = PlayerSnapshot.deserialize(section, player.getInventory().getExtraContents().length);
             cache.put(id, snapshot);
@@ -55,7 +61,13 @@ public final class SnapshotStore {
         UUID id = player.getUniqueId();
         Optional<PlayerSnapshot> snapshot = snapshot(player);
         if (snapshot.isEmpty()) return false;
-        snapshot.get().restore(player);
+        try {
+            snapshot.get().restore(player);
+            // Persist the restored Minecraft inventory before dropping the durable recovery entry.
+            player.saveData();
+        } catch (RuntimeException error) {
+            throw new IllegalStateException("Restauration incomplète : " + error.getMessage(), error);
+        }
         String key = "players." + id;
         config.playerState().set(key, null);
         try { config.savePlayerStateNow(); }

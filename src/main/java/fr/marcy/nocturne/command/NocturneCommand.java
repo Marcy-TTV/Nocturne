@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -23,49 +24,115 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
     private final MessageService messages;
     private final Consumer<Player> adminOpener;
     private final Supplier<ConnectedBotMenu> connectedMenuSupplier;
+    private final Consumer<Player> simulationOpener;
+    private final Consumer<Player> joinHandler;
+    private final Consumer<Player> leaveHandler;
 
     public NocturneCommand(MessageService messages, Consumer<Player> adminOpener, Supplier<ConnectedBotMenu> connectedMenuSupplier) {
-        this.messages = Objects.requireNonNull(messages);
-        this.adminOpener = Objects.requireNonNull(adminOpener);
-        this.connectedMenuSupplier = Objects.requireNonNull(connectedMenuSupplier);
+        this(messages, adminOpener, connectedMenuSupplier, null, null, null);
     }
 
     public NocturneCommand(MessageService messages, AdminMenu adminMenu, Supplier<ConnectedBotMenu> connectedMenuSupplier) {
-        this(messages, adminMenu::open, connectedMenuSupplier);
+        this(messages, Objects.requireNonNull(adminMenu)::open, connectedMenuSupplier, null, null, null);
+    }
+
+    public NocturneCommand(
+            MessageService messages,
+            AdminMenu adminMenu,
+            Supplier<ConnectedBotMenu> connectedMenuSupplier,
+            Consumer<Player> simulationOpener,
+            Consumer<Player> joinHandler,
+            Consumer<Player> leaveHandler) {
+        this(messages, Objects.requireNonNull(adminMenu)::open, connectedMenuSupplier, simulationOpener, joinHandler, leaveHandler);
+    }
+
+    public NocturneCommand(
+            MessageService messages,
+            Consumer<Player> adminOpener,
+            Supplier<ConnectedBotMenu> connectedMenuSupplier,
+            Consumer<Player> simulationOpener,
+            Consumer<Player> joinHandler,
+            Consumer<Player> leaveHandler) {
+        this.messages = Objects.requireNonNull(messages);
+        this.adminOpener = Objects.requireNonNull(adminOpener);
+        this.connectedMenuSupplier = Objects.requireNonNull(connectedMenuSupplier);
+        this.simulationOpener = simulationOpener;
+        this.joinHandler = joinHandler;
+        this.leaveHandler = leaveHandler;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("Ouvrez /nocturne admin ou /nocturne test depuis Minecraft.");
+            sender.sendMessage("Ouvrez /nocturne depuis Minecraft.");
             return true;
         }
-        if (!player.hasPermission(SimulationLab.PERMISSION)) {
-            messages.send(player, "admin.denied");
-            return true;
-        }
-        if (args.length == 1 && args[0].equalsIgnoreCase("admin")) {
-            adminOpener.accept(player);
-        } else if (args.length == 1 && args[0].equalsIgnoreCase("test")) {
-            ConnectedBotMenu menu = connectedMenuSupplier.get();
-            if (menu != null) {
-                menu.open(player);
-            } else {
-                player.sendMessage(Component.text("Le lanceur de clients Nocturne est indisponible. Consultez le journal du serveur."));
+        if (args.length == 1) {
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            switch (sub) {
+                case "join" -> {
+                    if (joinHandler != null) {
+                        joinHandler.accept(player);
+                    } else {
+                        messages.send(player, Component.text("L’entrée manuelle n’est pas disponible."));
+                    }
+                    return true;
+                }
+                case "leave" -> {
+                    if (leaveHandler != null) {
+                        leaveHandler.accept(player);
+                    } else {
+                        messages.send(player, Component.text("La sortie manuelle n’est pas disponible."));
+                    }
+                    return true;
+                }
+                case "admin" -> {
+                    if (!player.hasPermission(SimulationLab.PERMISSION)) {
+                        messages.send(player, "admin.denied");
+                        return true;
+                    }
+                    adminOpener.accept(player);
+                    return true;
+                }
+                case "test" -> {
+                    if (!player.hasPermission(SimulationLab.PERMISSION)) {
+                        messages.send(player, "admin.denied");
+                        return true;
+                    }
+                    ConnectedBotMenu menu = connectedMenuSupplier.get();
+                    if (menu != null) {
+                        menu.open(player);
+                    } else if (simulationOpener != null) {
+                        messages.send(player, Component.text(
+                                "Pont externe de bots connectés désactivé (connected-bots.enabled: false dans config.yml) — ouverture des diagnostics du moteur.",
+                                NamedTextColor.GOLD));
+                        simulationOpener.accept(player);
+                    } else {
+                        messages.send(player, Component.text("Le lanceur de clients Nocturne est indisponible. Consultez le journal du serveur."));
+                    }
+                    return true;
+                }
+                default -> { }
             }
+        }
+        if (player.hasPermission(SimulationLab.PERMISSION)) {
+            messages.send(player, Component.text("Utilisation : /nocturne <join|leave|admin|test>"));
         } else {
-            player.sendMessage(Component.text("Utilisation : /nocturne <admin|test>"));
+            messages.send(player, Component.text("Utilisation : /nocturne <join|leave>"));
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (!sender.hasPermission(SimulationLab.PERMISSION) || args.length != 1) {
+        if (args.length != 1) {
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return List.of("admin", "test").stream()
+        List<String> subcommands = sender.hasPermission(SimulationLab.PERMISSION)
+                ? List.of("join", "leave", "admin", "test")
+                : List.of("join", "leave");
+        return subcommands.stream()
                 .filter(name -> name.startsWith(prefix))
                 .toList();
     }

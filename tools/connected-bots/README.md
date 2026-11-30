@@ -2,9 +2,28 @@
 
 Ce processus lance de vrais clients Java **26.3** sur le même ordinateur que Paper. Ils se connectent au serveur, reçoivent ses paquets et cliquent dans le Journal avec les paquets Minecraft habituels. Le pont local transmet leurs consignes et leur état au plugin.
 
-Le [lanceur principal des bots](../../Lancer-bots.bat) utilise les pseudos BOT1 à BOT11 et le pont du [serveur de test local](../../Lancer-serveur-test.bat) par défaut. Le mode hors ligne exige le démarrage explicite du serveur local sur `127.0.0.1:25576`. Pour le serveur authentifié, utiliser le lanceur de ce dossier ou l’argument `--online` sur le lanceur principal.
+Le [lanceur principal des bots](../../Lancer-bots.bat) utilise jusqu’à 24 pseudos (`BOT1` à `BOT24`) et le pont du [serveur de test local](../../Lancer-serveur-test.bat) par défaut, avec connexion à la demande depuis `/nocturne test` (aucune connexion automatique au démarrage). Le mode hors ligne exige le démarrage explicite du serveur local sur `127.0.0.1:25576` (capacité de 30 connexions pour accueillir jusqu’à 24 bots et un administrateur spectateur). Pour le serveur authentifié, utiliser le lanceur de ce dossier ou l’argument `--online` sur le lanceur principal.
 
 ## Préparer les comptes
+
+### Paper privé hors ligne sur un VPS Linux
+
+Dans `plugins/Nocturne/config.yml` sur le VPS, ajouter `allowOfflineBotsOnMainServer: true` à la racine, puis redémarrer Paper. Ce mode exige impérativement `online-mode=false`, `server-ip=127.0.0.1` et `server-port=25565` dans `server.properties` (accéder au serveur via tunnel SSH ; une whitelist ne protège jamais contre l’usurpation de pseudo en mode hors ligne). Laisser l’option à `false` sur les autres serveurs.
+
+Déployer le JAR et le dossier `tools/connected-bots` sur le **même VPS**. Si le dossier est sous la racine Paper, exécuter :
+
+```sh
+cd tools/connected-bots
+cp config.vps.example.json config.vps.json
+pnpm install --frozen-lockfile
+node nocturne-bots.cjs --offline config.vps.json
+```
+
+Adapter `bridgeFile` si le dossier du lanceur se trouve ailleurs. Le chemin est relatif à `config.vps.json`. Le processus doit pouvoir lire le manifeste généré dans le dossier du plugin. Le pont HTTP reste sur `127.0.0.1` et exige son jeton. Les bots se connectent au port Minecraft `127.0.0.1:25565`. Paper doit donc accepter les connexions IPv4 locales sur ce port. N’exposez pas le pont ni son manifeste. Le mode hors ligne ne garantit pas l’identité des pseudos : réservez l’accès réseau à des personnes de confiance et évitez tout proxy public qui ferait apparaître ses connexions comme locales.
+
+En jeu, utiliser `/nocturne test` avec `nocturne.admin`. Les options du lanceur sont exclusives : `--offline` pour le VPS, `--local` pour l’instance dédiée, `--online` pour Microsoft. Le fichier `config.vps.json` ne contient aucun compte Microsoft.
+
+### Paper avec authentification Microsoft
 
 Il faut un compte Microsoft possédant Minecraft Java et un profil Java distinct pour chaque bot connecté. Pour **11 bots et toi**, prépare 11 autres comptes Java. Les pseudonymes de ces comptes restent ceux de leurs profils Minecraft. Ajoute-les à la liste blanche depuis la console Paper si elle est active. Conserve les réglages d’authentification et de profil sécurisé du serveur.
 

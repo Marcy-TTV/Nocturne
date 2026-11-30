@@ -50,6 +50,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
     private final BooleanSupplier practicing;
     private final BotBridge bridge;
     private final boolean localOffline;
+    private final boolean mainOffline;
     private final BukkitTask ticker;
     private final Map<String, Leaving> leaving = new LinkedHashMap<>();
     private Match match;
@@ -114,9 +115,19 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         this.plugin = plugin;
         this.controller = controller;
         this.practicing = practicing;
-        localOffline = allowsLocalOffline(Boolean.getBoolean("nocturne.localOfflineBots"), Bukkit.getOnlineMode(), Bukkit.getIp());
-        bridge = new BotBridge(plugin.getDataFolder().toPath(), plugin.getLogger(), localOffline, Bukkit.getPort());
-        controller.localBotProfiles(localOffline);
+        boolean onlineMode = Bukkit.getOnlineMode();
+        int port = Bukkit.getPort();
+        String serverIp = Bukkit.getIp();
+        boolean mainOfflineConfigured = controller.config().config().isBoolean("allowOfflineBotsOnMainServer")
+                && controller.config().bool("allowOfflineBotsOnMainServer", false);
+        localOffline = allowsLocalOffline(Boolean.getBoolean("nocturne.localOfflineBots"), onlineMode, serverIp);
+        mainOffline = !localOffline && allowsMainOffline(mainOfflineConfigured, onlineMode, port, serverIp);
+        if (!localOffline && mainOfflineConfigured && !mainOffline) {
+            plugin.getLogger().warning("allowOfflineBotsOnMainServer refusé : sur Paper hors ligne (port 25565), server-ip=127.0.0.1 est obligatoire (une whitelist ne protège jamais contre l'usurpation en mode hors ligne).");
+        }
+        bridge = new BotBridge(plugin.getDataFolder().toPath(), plugin.getLogger(), localOffline, mainOffline,
+                onlineMode, port);
+        controller.localBotProfiles(offlineBots());
         controller.connectedTestEvents(this::observe);
         controller.connectedTestActions(this::accepted);
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 2L);
@@ -127,14 +138,68 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         return enabled && !online && "127.0.0.1".equals(ip);
     }
 
-    private boolean reusable(BotState state, Player player) {
-        return localOffline && state.connected() && player != null && player.getAddress() != null
+    static boolean allowsMainOffline(boolean enabled, boolean online, int port) {
+        return enabled && !online && port == 25565;
+    }
+
+    static boolean allowsMainOffline(boolean enabled, boolean online, int port, String ip) {
+        return allowsMainOffline(enabled, online, port) && "127.0.0.1".equals(ip);
+    }
+
+    private boolean offlineBots() { return localOffline || mainOffline; }
+
+    static UUID offlineUuid(String name) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static boolean privileged(Player player) {
+        return player.isOp() || player.hasPermission(PERMISSION);
+    }
+
+    private static boolean offlineAdminAccount(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null && privileged(online)) return true;
+        return Bukkit.getOperators().stream()
+                .anyMatch(operator -> operator.getName() != null && operator.getName().equalsIgnoreCase(name));
+    }
+
+    private boolean eligibleBotClient(BotState state, Player player) {
+        if (!state.connected() || player == null) return false;
+        if (!offlineBots()) return true;
+        return !privileged(player)
+                && player.getAddress() != null
                 && player.getAddress().getAddress() != null && player.getAddress().getAddress().isLoopbackAddress()
-                && controller.managed(player.getUniqueId()) && player.getUniqueId().equals(UUID.nameUUIDFromBytes(
-                        ("OfflinePlayer:" + state.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                && player.getUniqueId().equals(offlineUuid(state.name()));
+    }
+
+    private boolean reusable(BotState state, Player player) {
+        return offlineBots() && eligibleBotClient(state, player) && controller.managed(player.getUniqueId());
+    }
+
+    private Player botPlayer(Bot bot) {
+        if (bot.playerId != null) {
+            Player player = Bukkit.getPlayer(bot.playerId);
+            return offlineBots() && player != null && privileged(player) ? null : player;
+        }
+        Player candidate = Bukkit.getPlayerExact(bot.name);
+        if (candidate == null) return null;
+        if (offlineBots()) {
+            return !privileged(candidate) && candidate.getUniqueId().equals(offlineUuid(bot.name)) ? candidate : null;
+        }
+        BotState state = agent().get(BotBridge.key(bot.name));
+        return state != null && state.connected() ? candidate : null;
+    }
+
+    static void syncHostLobbySeat(GameSession session, UUID hostId, String hostName, int expectedHumans) {
+        if (expectedHumans == 0) {
+            session.leaveLobby(hostId);
+        } else if (!session.participants().containsKey(hostId) && !session.join(hostId, hostName)) {
+            throw new IllegalStateException("Le lobby accueille déjà 24 participants.");
+        }
     }
 
     private boolean selectable(BotState state) {
+        if (offlineBots() && offlineAdminAccount(state.name())) return false;
         Player player = Bukkit.getPlayerExact(state.name());
         return (!state.connected() && player == null) || reusable(state, player);
     }
@@ -152,8 +217,8 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
 
     @Override public void launch(Player actor, ConnectedPreset preset) {
         authorize(actor);
-        if (!Bukkit.getOnlineMode() && !localOffline) throw new IllegalStateException(
-                "Utilisez un serveur authentifié ou Lancer-serveur-test.bat pour les bots hors ligne.");
+        if (!Bukkit.getOnlineMode() && !offlineBots()) throw new IllegalStateException(
+                "Bots hors ligne désactivés : utilisez le serveur local ou activez allowOfflineBotsOnMainServer sur Paper (port 25565, server-ip=127.0.0.1 obligatoire), puis redémarrez.");
         if (active() || !leaving.isEmpty() || !controller.lobby() || practicing.getAsBoolean()) {
             throw new IllegalStateException("Terminez la partie ou le test en cours avant de lancer les clients.");
         }
@@ -166,9 +231,14 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         if (Bukkit.getMaxPlayers() < preset.participants() + (preset.humans() == 0 ? 1 : 0)) {
             throw new IllegalArgumentException("Le serveur n’a pas assez de places pour cette partie et son éventuel administrateur spectateur.");
         }
+        String actorKey = BotBridge.key(actor.getName());
         Set<String> explicit = preset.bots().stream().map(ConnectedPreset.BotSlot::account)
                 .filter(name -> !name.isBlank()).map(BotBridge::key).collect(java.util.stream.Collectors.toSet());
+        if (explicit.contains(actorKey)) {
+            throw new IllegalArgumentException("Le compte de l’administrateur ne peut pas être attribué à un bot : " + actor.getName());
+        }
         List<BotState> spare = pool.values().stream().filter(state -> !explicit.contains(BotBridge.key(state.name()))
+                && !actorKey.equals(BotBridge.key(state.name()))
                 && !preset.humanRoles().containsKey(BotBridge.key(state.name()))
                 && selectable(state))
                 .sorted(java.util.Comparator.comparing(BotState::name, String.CASE_INSENSITIVE_ORDER)).toList();
@@ -186,12 +256,18 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
                 if (selected == null) throw new IllegalArgumentException("Compte absent du client local : " + slot.account());
             }
             String key = BotBridge.key(selected.name());
+            if (actorKey.equals(key)) {
+                throw new IllegalArgumentException("Le compte de l’administrateur ne peut pas être attribué à un bot : " + selected.name());
+            }
+            if (offlineBots() && offlineAdminAccount(selected.name())) {
+                throw new IllegalArgumentException("Un compte administrateur ne peut pas être piloté par un bot hors ligne : " + selected.name());
+            }
             if (!selectable(selected) || bots.containsKey(key)) {
                 throw new IllegalArgumentException("Compte déjà connecté ou utilisé : " + selected.name());
             }
             bots.put(key, new Bot(selected.name(), slot, new BotPolicy(preset.behavior(), random.nextLong(), bots.size() + 1, true)));
         }
-        if (localOffline) {
+        if (offlineBots()) {
             for (var state : pool.values()) {
                 Player player = Bukkit.getPlayerExact(state.name());
                 if (!bots.containsKey(BotBridge.key(state.name())) && reusable(state, player)) {
@@ -199,10 +275,12 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
                 }
             }
         }
+        syncHostLobbySeat(controller.session(), actor.getUniqueId(), actor.getName(), preset.humans());
+        controller.flush();
         match = new Match(actor.getUniqueId(), preset, seed, bots);
         Match launched = match;
         launched.event("Préparation des connexions Minecraft · seed " + seed);
-        actor.sendMessage(Component.text("Nocturne prépare les connexions. Les joueurs humains se déclarent prêts dans leur Journal.", NamedTextColor.GOLD));
+        controller.messages().send(actor, Component.text("Nocturne prépare les connexions. Les joueurs humains se déclarent prêts dans leur Journal.", NamedTextColor.GOLD));
         if (!controller.arena().ready() && !controller.arena().generating()) {
             controller.arena().generate(error -> {
                 if (match == launched && error != null) launched.arenaFailure = error;
@@ -230,7 +308,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
 
     private void drive(Match current, Map<String, BotState> states) {
         Player host = Bukkit.getPlayer(current.host);
-        if (host == null || !host.hasPermission(PERMISSION)) {
+        if (host == null || !host.hasPermission(PERMISSION) || !controller.managed(current.host)) {
             finish("L’administrateur a quitté le test.", true);
             return;
         }
@@ -264,8 +342,13 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
                 waiting.add(bot.name + " : " + (state.error() == null ? "attente de la connexion Minecraft." : state.error()));
                 continue;
             }
-            if (bot.playerId == null && (!localOffline || reusable(state, client))) bot.playerId = client.getUniqueId();
-            if (!client.getUniqueId().equals(bot.playerId) || !controller.managed(bot.playerId)) {
+            if (!current.started && controller.lobby() && bot.connectAt > 0
+                    && !controller.managed(client.getUniqueId()) && eligibleBotClient(state, client)) {
+                controller.join(client);
+            }
+            if (bot.playerId == null && (!offlineBots() || reusable(state, client))) bot.playerId = client.getUniqueId();
+            if (!client.getUniqueId().equals(bot.playerId) || !controller.managed(bot.playerId)
+                    || (offlineBots() && !reusable(state, client))) {
                 waiting.add(bot.name + " : Nocturne n’a pas pu prendre en charge ce joueur.");
                 continue;
             }
@@ -286,6 +369,12 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
 
     private void prepare(Match current, Player host) {
         var game = controller.session();
+        if (current.preset.humans() == 0 && game.participants().containsKey(current.host)) {
+            game.leaveLobby(current.host);
+        } else if (current.preset.humans() > 0 && !game.participants().containsKey(current.host)
+                && game.participants().size() < 24) {
+            game.join(current.host, host.getName());
+        }
         var waiting = new ArrayList<>(current.waiting);
         Set<UUID> botIds = current.bots.values().stream().filter(bot -> bot.playerId != null)
                 .map(bot -> bot.playerId).collect(java.util.stream.Collectors.toSet());
@@ -324,7 +413,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         // Role events are emitted synchronously during the real controller's startup.
         current.started = true;
         try {
-            controller.startConnectedTest(host, roster, controller.config().rules(), current.preset.roleCounts(), pinned, current.seed);
+            controller.startConnectedTest(host, roster, controller.config().connectedTestRules(), current.preset.roleCounts(), pinned, current.seed);
             current.event("Partie Nocturne lancée avec " + roster.size() + " joueurs connectés.");
         } catch (IllegalStateException | IllegalArgumentException error) {
             current.started = false;
@@ -430,6 +519,10 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
     private void observe(GameEvent event) {
         Match current = match;
         if (current == null || !current.started) return;
+        if (event.key().equals("return-lobby")) {
+            finish(current.completed ? "Partie de test terminée." : "Partie de test arrêtée.", false);
+            return;
+        }
         current.event(event.key() + (event.recipient() == null ? "" : " → " + controller.session().name(event.recipient()))
                 + " " + event.values());
         GameEvent observation = event;
@@ -560,25 +653,52 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         return bot;
     }
 
+    public void abortExternal() {
+        if (match == null) return;
+        if (controller.connectedTest()) controller.session().stop();
+        finish("Partie de test interrompue depuis l’administration.", false);
+    }
+
     private void finish(String message, boolean stopGame) {
         Match previous = match;
         if (previous == null) return;
         match = null;
+        if (stopGame && controller.connectedTest()) {
+            // Stop the session before restoring bots so GameListener.teleport does not cancel their return teleport.
+            controller.session().stop();
+        }
+        Map<String, Player> clients = new LinkedHashMap<>();
+        for (Bot bot : previous.bots.values()) {
+            Player client = botPlayer(bot);
+            if (client != null) {
+                if (controller.lobby()) controller.session().leaveLobby(client.getUniqueId());
+                controller.restore(client);
+                clients.put(bot.name, client);
+            }
+        }
         if (stopGame && controller.connectedTest()) controller.forceStop();
         for (Bot bot : previous.bots.values()) {
-            Player client = bot.playerId == null ? null : Bukkit.getPlayer(bot.playerId);
-            disconnectBot(bot.name, client);
+            disconnectBot(bot.name, clients.get(bot.name));
+        }
+        if (controller.lobby()) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (controller.managed(online.getUniqueId())
+                        && !leaving.containsKey(BotBridge.key(online.getName()))
+                        && !controller.session().participants().containsKey(online.getUniqueId())) {
+                    controller.session().join(online.getUniqueId(), online.getName());
+                }
+            }
         }
         bridge.publish(leaving.values().stream().map(Leaving::command).toList());
         Player host = Bukkit.getPlayer(previous.host);
-        if (host != null) host.sendMessage(Component.text(message, NamedTextColor.GOLD));
+        if (host != null) controller.messages().send(host, Component.text(message, NamedTextColor.GOLD));
     }
 
     private void disconnectBot(String name, Player client) {
         leaving.put(BotBridge.key(name), new Leaving(command(name, "disconnect", null, null),
                 System.nanoTime() + Duration.ofSeconds(5).toNanos()));
         if (client != null) {
-            controller.restore(client);
+            if (controller.managed(client.getUniqueId())) controller.restore(client);
             client.kick(Component.text("Ce client automatisé quitte le test Nocturne."));
         }
     }
@@ -588,7 +708,8 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         leaving.entrySet().removeIf(entry -> {
             BotState state = states.get(entry.getKey());
             return now > entry.getValue().deadline() || state != null && !state.connected()
-                    && entry.getValue().command().id().equals(state.ack());
+                    && entry.getValue().command().id().equals(state.ack())
+                    && Bukkit.getPlayerExact(entry.getValue().command().name()) == null;
         });
     }
 

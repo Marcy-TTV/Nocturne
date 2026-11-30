@@ -1,5 +1,15 @@
 # NOCTURNE | LOUP-GAROU — configuration du prochain lobby.
 minimum-players: 6
+# true sur un serveur dédié Nocturne (rejoint automatiquement le village à la connexion).
+# false sur un serveur multi-modes (les joueurs entrent et sortent via /nocturne join et /nocturne leave).
+dedicated-auto-join: true
+# Pont HTTP local pour les clients automatisés (/nocturne test). Désactivé par défaut en production
+# afin de n'ouvrir aucun port local ni écrire connected-bots-bridge.json sur un serveur public.
+# S'active automatiquement via Lancer-serveur-test.bat (-Dnocturne.localOfflineBots=true).
+connected-bots:
+  enabled: false
+# Opt-in for a private offline Paper server on 25565. The bot worker must run on the same host.
+allowOfflineBotsOnMainServer: false
 maximum-players: 24
 reconnect-grace-seconds: 60
 public-vote: true

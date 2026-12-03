@@ -31,15 +31,37 @@ public final class SimulationRun {
     private final GameSession session;
     private final UUID human;
     private final Map<UUID, BotPolicy> bots = new LinkedHashMap<>();
+    private final BotPolicy.Version policyVersion;
+    private final boolean withTrace;
     private final List<GameEvent> events = new ArrayList<>();
     private final List<String> log = new ArrayList<>();
     private long respondedRevision = -1;
     private boolean respondedBeforePause;
+    private boolean clearedKnowledge;
+    private int virtualSeconds;
 
     public SimulationRun(GameRules rules, long seed, Map<RoleId, Integer> counts,
                          UUID human, String humanName, BotBehavior behavior) {
+        this(rules, seed, counts, human, humanName, behavior, BotPolicy.Version.CURRENT);
+    }
+
+    public SimulationRun(GameRules rules, long seed, Map<RoleId, Integer> counts,
+                         UUID human, String humanName, BotBehavior behavior, BotPolicy.Version policyVersion) {
+        this(rules, seed, counts, human, humanName, behavior, policyVersion, true);
+    }
+
+    static SimulationRun headless(GameRules rules, long seed, Map<RoleId, Integer> counts,
+                                  BotBehavior behavior, BotPolicy.Version policyVersion) {
+        return new SimulationRun(rules, seed, counts, null, null, behavior, policyVersion, false);
+    }
+
+    private SimulationRun(GameRules rules, long seed, Map<RoleId, Integer> counts,
+                          UUID human, String humanName, BotBehavior behavior, BotPolicy.Version policyVersion,
+                          boolean withTrace) {
         Objects.requireNonNull(behavior);
         Objects.requireNonNull(counts);
+        this.policyVersion = Objects.requireNonNull(policyVersion);
+        this.withTrace = withTrace;
         this.human = human;
         session = new GameSession(rules, seed);
         int participants = counts.values().stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
@@ -50,12 +72,12 @@ public final class SimulationRun {
         Random random = new Random(seed);
         for (int index = 1; index <= botCount; index++) {
             UUID id = botId(index, human);
-            bots.put(id, new BotPolicy(behavior, random.nextLong(), index));
+            bots.put(id, new BotPolicy(behavior, random.nextLong(), index, false, policyVersion));
             addParticipant(id, String.format(Locale.ROOT, "Bot %02d", index));
         }
         if (human != null) addParticipant(human, Objects.requireNonNull(humanName));
         session.start(counts);
-        log.add("Départ avec " + botCount + " bots, seed " + seed + ", comportement " + behavior);
+        if (withTrace) log.add("Départ avec " + botCount + " bots, seed " + seed + ", comportement " + behavior);
         collectEvents();
     }
 
@@ -64,6 +86,7 @@ public final class SimulationRun {
     public boolean isBot(UUID id) { return bots.containsKey(id); }
     public boolean paused() { return session.phase() == GamePhase.PAUSED; }
     public boolean finished() { return session.result() != null; }
+    int virtualSeconds() { return virtualSeconds; }
     public int aliveBots() {
         return (int) bots.keySet().stream().map(session.participants()::get).filter(Participant::alive).count();
     }
@@ -119,7 +142,7 @@ public final class SimulationRun {
 
     public void stop() {
         if (finished()) return;
-        log.add("Arrêt demandé.");
+        if (withTrace) log.add("Arrêt demandé.");
         session.stop();
         collectEvents();
     }
@@ -189,40 +212,68 @@ public final class SimulationRun {
 
     private boolean submit(UUID actor, ActionType action, List<UUID> targets, ActionToken token) {
         boolean accepted = session.submit(actor, action, targets, token);
-        String names = targets == null ? "" : targets.stream().map(session::name).collect(Collectors.joining(", "));
-        recordAction(actor, action + (names.isEmpty() ? "" : " → " + names), accepted);
+        if (withTrace) {
+            String names = targets == null ? "" : targets.stream().map(session::name).collect(Collectors.joining(", "));
+            recordAction(actor, action + (names.isEmpty() ? "" : " → " + names), accepted);
+        }
+        collectEvents();
         return accepted;
     }
 
     private boolean pass(UUID actor, ActionToken token) {
         boolean accepted = session.pass(actor, token);
-        recordAction(actor, "Passe", accepted);
+        if (withTrace) recordAction(actor, "Passe", accepted);
+        collectEvents();
         return accepted;
     }
 
     private void recordAction(UUID actor, String action, boolean accepted) {
         log.add(session.name(actor) + " · " + action + (accepted ? "" : " · refusé"));
-        collectEvents();
     }
 
     private void tick() {
         session.tick();
+        virtualSeconds++;
         collectEvents();
     }
 
     private void collectEvents() {
-        for (GameEvent event : session.drainEvents()) {
-            events.add(event);
-            String recipient = event.recipient() == null ? "" : " → " + session.name(event.recipient());
-            log.add(event.key() + recipient + " " + new TreeMap<>(event.values()));
+        List<GameEvent> batch = session.drainEvents();
+        Map<UUID, Participant> participants = batch.isEmpty() ? Map.of() : session.participants();
+        List<BotPolicy> present = null;
+        for (GameEvent event : batch) {
+            if (withTrace) {
+                events.add(event);
+                String recipient = event.recipient() == null ? "" : " → " + session.name(event.recipient());
+                log.add(event.key() + recipient + " " + new TreeMap<>(event.values()));
+            }
             if (event.recipient() == null) {
-                for (BotPolicy bot : bots.values()) bot.observe(event);
+                if (policyVersion == BotPolicy.Version.V1) {
+                    for (BotPolicy bot : bots.values()) bot.observe(event);
+                } else {
+                    if (present == null) {
+                        present = bots.entrySet().stream()
+                                .filter(entry -> connected(participants.get(entry.getKey())))
+                                .map(Map.Entry::getValue).toList();
+                    }
+                    BotPolicy.observePublic(event, true, present);
+                }
             } else {
                 BotPolicy recipientBot = bots.get(event.recipient());
-                if (recipientBot != null) recipientBot.observe(event);
+                if (recipientBot != null && (policyVersion == BotPolicy.Version.V1
+                        || connected(participants.get(event.recipient())))) {
+                    recipientBot.observePrivate(event.recipient(), event);
+                }
             }
         }
-        if (finished()) bots.values().forEach(BotPolicy::clearKnowledge);
+        if (finished() && !clearedKnowledge) {
+            bots.values().forEach(BotPolicy::clearKnowledge);
+            clearedKnowledge = true;
+        }
+    }
+
+    private static boolean connected(Participant participant) {
+        return participant != null && participant.connected();
     }
 
     private void addParticipant(UUID id, String name) {

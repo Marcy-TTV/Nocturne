@@ -93,11 +93,44 @@ public final class MessageService implements AutoCloseable {
         } else {
             show(player, text("role.label"), heading);
         }
-        send(player, "role.assigned", values);
+        remindRole(player, role);
+    }
+
+    public void remindRole(Player player, RoleId role) {
+        send(player, "role.assigned", Map.of("role", roleName(role), "description", roleDescription(role)));
     }
 
     public void title(Player player, String titleKey, String subtitleKey, Map<String, ?> variables) {
         show(player, text(titleKey, variables), text(subtitleKey, variables));
+    }
+
+    /** Phase changes replace the previous cinematic. Long custom text remains available in chat. */
+    public void cinematic(Player player, String titleKey, String subtitleKey, Map<String, ?> variables, int availableSeconds) {
+        finishTitles(player);
+        clearTitles(player);
+        Component heading = text(titleKey, variables), caption = text(subtitleKey, variables);
+        var pages = TitleSequence.pages(heading, caption);
+        if (pages.size() > 1) {
+            send(player, heading);
+            send(player, caption);
+        }
+        UUID id = player.getUniqueId();
+        var current = new Announcement();
+        announcements.put(id, current);
+        var times = TitleSequence.cinematicTimes(availableSeconds);
+        Component title = TextLayout.singleLine(heading, TextLayout.TITLE);
+        Component subtitle = TextLayout.singleLine(caption, TextLayout.SUBTITLE);
+        if (TextLayout.width(heading) > TextLayout.TITLE) {
+            title = TextLayout.singleLine(text("cinematic.label"), TextLayout.TITLE);
+            subtitle = TextLayout.singleLine(heading, TextLayout.SUBTITLE);
+        }
+        player.showTitle(Title.title(title, subtitle, times));
+        long milliseconds = times.fadeIn().plus(times.stay()).plus(times.fadeOut()).toMillis();
+        current.task = Bukkit.getScheduler().runTaskLater(plugin, () -> displayNext(id, current), milliseconds / 50L);
+    }
+
+    public void turnStatus(Player player, int seconds) {
+        player.sendActionBar(TextLayout.singleLine(text("game.turn-status", Map.of("seconds", seconds)), TextLayout.STATUS));
     }
 
     private void show(Player player, Component heading, Component caption) {

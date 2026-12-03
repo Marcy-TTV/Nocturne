@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /workspace/Loup-Garou-Marcy
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 mkdir -p /workspace/.tools/downloads /workspace/.tools/gradle-home
 verify_sha256() {
   python3 - "$1" "$2" <<'PY'

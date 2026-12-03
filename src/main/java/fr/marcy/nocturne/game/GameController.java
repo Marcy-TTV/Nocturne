@@ -1,8 +1,6 @@
 package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.config.ConfigService;
-import fr.marcy.nocturne.game.ActionToken;
-import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.gui.PlayerMenu;
 import fr.marcy.nocturne.persistence.StatsService;
@@ -10,6 +8,8 @@ import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.player.PlayerSnapshot;
 import fr.marcy.nocturne.player.SnapshotStore;
 import fr.marcy.nocturne.presentation.MessageService;
+import fr.marcy.nocturne.presentation.PhaseAnnouncements;
+import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.world.ArenaManager;
 import java.util.ArrayList;
@@ -28,7 +28,7 @@ import java.util.logging.Level;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -55,6 +55,7 @@ public final class GameController implements PlayerMenu.Context {
     private final PlayerMenu menu;
     private final NamespacedKey journalKey;
     private final Map<UUID, PlayerSnapshot> snapshots = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> failedRestores = new HashSet<>();
     private final Map<UUID,Integer> lastVoteTicks = new HashMap<>();
     private final java.util.Set<UUID> packLoaded = new java.util.HashSet<>();
     public boolean packLoaded(Player player) { return packLoaded.contains(player.getUniqueId()); }
@@ -76,10 +77,11 @@ public final class GameController implements PlayerMenu.Context {
     private Consumer<Player> leaveListener = p -> {};
     private int phaseDuration = 1;
     private boolean closed;
-    private boolean nightDeaths;
-    private int peacefulDawnNight = -1;
+    private PhaseAnnouncements announcements = new PhaseAnnouncements();
     private boolean tieAnnounced;
     private ActionToken presentedToken;
+    private GamePhase presentedPhase;
+    private final Set<UUID> privateClockViewers = new HashSet<>();
     public record ChatContext(GameSession game, ActionToken token) {}
     /** Observation of an accepted action from the normal player interaction route. A null type means pass. */
     public record ConnectedAction(UUID actor, ActionType action, List<UUID> targets, ActionToken token) {
@@ -96,7 +98,7 @@ public final class GameController implements PlayerMenu.Context {
         chatContext = new ChatContext(session,session.token());
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
-            session.tick(); flush(); updateClock(); updateHolograms(); updateCaptainBadge();
+            session.tick(); flush(); stats.tick(); updateClock(); updatePrivateClocks(); updateHolograms(); updateCaptainBadge();
         }, 20L, 20L);
     }
     private GameSession createSession() {
@@ -157,7 +159,8 @@ public final class GameController implements PlayerMenu.Context {
     }
 
     public void commandJoin(Player player) {
-        if (managed(player.getUniqueId())) {
+        UUID id = player.getUniqueId();
+        if (managed(id) && !failedRestores.contains(id)) {
             messages.send(player, Component.text("Vous êtes déjà dans Nocturne.", NamedTextColor.GOLD));
             return;
         }
@@ -174,25 +177,16 @@ public final class GameController implements PlayerMenu.Context {
         quit(player);
         player.closeInventory();
         messages.clearTitles(player);
-        if (!seated(id)) {
-            if (restore(player)) {
-                messages.send(player, Component.text("Vous avez quitté Nocturne.", NamedTextColor.GRAY));
-            } else {
-                snapshots.remove(id);
-                packLoaded.remove(id);
-                player.getInventory().clear();
-                if (arena.lobbySpawn() != null && Objects.equals(player.getWorld(), arena.lobbySpawn().getWorld())) {
-                    player.teleport(arena.lobbySpawn());
-                }
-            }
-        }
+        if (restore(player)) messages.send(player, "lobby.left");
         updateVisibility();
     }
 
     public void join(Player player) {
         UUID id = player.getUniqueId();
+        if (failedRestores.contains(id) && !restore(player)) return;
         if (!snapshots.containsKey(id)) {
             try {
+                player.closeInventory();
                 if (snapshotStore.has(id)) snapshotStore.restore(player);
                 snapshots.put(id, snapshotStore.capture(player));
             } catch (IllegalStateException error) {
@@ -202,6 +196,8 @@ public final class GameController implements PlayerMenu.Context {
             }
             player.getInventory().clear();
         }
+        Participant previous = session.participants().get(id);
+        boolean rejoining = previous != null && !previous.connected();
         if (!session.join(id, player.getName()) && lobby()) messages.send(player,"lobby.full");
         giveJournal(player);
         Participant participant = session.participants().get(id);
@@ -209,20 +205,31 @@ public final class GameController implements PlayerMenu.Context {
             if (participant != null && participant.alive()) {
                 Location seat = seats.get(id); if (seat != null) player.teleport(seat);
                 player.setGameMode(GameMode.ADVENTURE);
+                player.setCollidable(false);
             } else {
                 player.setGameMode(GameMode.SPECTATOR);
                 if (arena.center() != null) player.teleport(arena.center().clone().add(0,4,0));
             }
+            if (arena.world() != null && !ArenaManager.WORLD_NAME.equals(arena.world().getName())
+                    && player.getWorld() == arena.world()) player.setPlayerTime(nightHidden() ? 18000 : 1000, false);
         }
         if (arena.lobbySpawn() != null && lobby()) player.teleport(arena.lobbySpawn());
         player.showBossBar(clock); updateVisibility(); flush();
         offerPack(player);
         if (lobby()) messages.send(player,"lobby.welcome");
-        else if (!session.availableActions(id).isEmpty()) menu.actions(player);
+        else {
+            if (participant == null && session.phase() != GamePhase.GAME_END) messages.send(player, "lobby.spectator");
+            if (rejoining && participant.role() != null) messages.remindRole(player, participant.role());
+            if (session.phase() == GamePhase.GAME_END) menu.results(player);
+            else if (!session.availableActions(id).isEmpty()) menu.actions(player);
+        }
+        updatePrivateClock(player);
     }
     private void giveJournal(Player player) {
         ItemStack item = new ItemStack(Material.COMPASS);
-        var meta = item.getItemMeta(); meta.displayName(Component.text("Journal de Nocturne", NamedTextColor.GOLD));
+        var meta = item.getItemMeta();
+        meta.displayName(messages.text("lobby.journal"));
+        meta.lore(List.of(messages.text("lobby.journal-hint")));
         meta.getPersistentDataContainer().set(journalKey, PersistentDataType.BYTE, (byte)1); item.setItemMeta(meta);
         player.getInventory().setItem(0,item); player.setFoodLevel(20);
     }
@@ -231,7 +238,9 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void quit(Player player) {
         messages.clearTitles(player);
+        clearPrivateClock(player);
         packLoaded.remove(player.getUniqueId());
+        lastVoteTicks.remove(player.getUniqueId());
         if (lobby()) session.leaveLobby(player.getUniqueId()); else session.disconnect(player.getUniqueId());
         player.hideBossBar(clock); flush();
     }
@@ -249,7 +258,13 @@ public final class GameController implements PlayerMenu.Context {
             for (var entry : config.roleCounts().entrySet()) counts.put(RoleId.valueOf(entry.getKey().toUpperCase(java.util.Locale.ROOT).replace('-','_')),entry.getValue());
             replacement.start(counts);
         } catch (IllegalArgumentException | IllegalStateException invalid) { messages.send(actor, Component.text("Impossible de démarrer : " + invalid.getMessage(), NamedTextColor.RED)); return; }
-        activate(replacement, false, null);
+        try {
+            activate(replacement, false, null);
+        } catch (RuntimeException error) {
+            rollbackActivation(replacement, error);
+            plugin.getLogger().log(Level.WARNING, "Impossible d'installer les joueurs dans l'arène.", error);
+            messages.send(actor, "game.invalid", Map.of("reason", Objects.toString(error.getMessage(), "erreur d’arène")));
+        }
     }
 
     /** Launches the same arena game with a validated test roster and leaves the real statistics untouched. */
@@ -279,10 +294,15 @@ public final class GameController implements PlayerMenu.Context {
         replacement.start(counts, fixedRoles);
         try { activate(replacement, true, spectator == null ? null : actor); }
         catch (RuntimeException error) {
-            try { resetLobby(); }
-            catch (RuntimeException cleanup) { error.addSuppressed(cleanup); }
+            rollbackActivation(replacement, error);
             throw error;
         }
+    }
+
+    private void rollbackActivation(GameSession replacement, RuntimeException error) {
+        if (session != replacement) return;
+        try { resetLobby(); }
+        catch (RuntimeException cleanup) { error.addSuppressed(cleanup); }
     }
 
     private void requireArena(int size) {
@@ -299,21 +319,29 @@ public final class GameController implements PlayerMenu.Context {
     }
 
     private void activate(GameSession replacement, boolean test, Player spectator) {
+        Map<Player, Location> destinations = new LinkedHashMap<>();
+        int index = 0;
+        for (Participant participant : replacement.participants().values()) {
+            Player player = Bukkit.getPlayer(participant.id());
+            if (player == null || !player.isOnline()) {
+                throw new IllegalStateException(participant.name() + " n’est plus connecté.");
+            }
+            destinations.put(player, arena.spawn(index++));
+        }
+        teleportToSeats(destinations);
+
         session = replacement;
         connectedTestSession = test ? replacement : null;
-        nightDeaths = false; peacefulDawnNight = -1; tieAnnounced = false;
-        seats.clear(); int index = 0;
+        announcements = new PhaseAnnouncements(); tieAnnounced = false;
+        seats.clear();
         config.set("runtime-session-active",true); config.saveConfig();
-        for (Participant participant : session.participants().values()) {
-            Location seat = arena.spawn(index++); seats.put(participant.id(),seat);
-            Player player = Bukkit.getPlayer(participant.id());
-            if (player != null) {
-                if (!viewingConnectedAdminMenu(player)) player.closeInventory();
-                if (!player.teleport(seat) && test) throw new IllegalStateException("Téléportation refusée pour " + participant.name() + ".");
-                player.setGameMode(GameMode.ADVENTURE); player.setFoodLevel(20);
-                player.setCollidable(false); player.setFireTicks(0); player.setFallDistance(0);
-                for (var effect : new ArrayList<>(player.getActivePotionEffects())) player.removePotionEffect(effect.getType());
-            }
+        for (var destination : destinations.entrySet()) {
+            Player player = destination.getKey();
+            seats.put(player.getUniqueId(), destination.getValue());
+            if (!viewingConnectedAdminMenu(player)) player.closeInventory();
+            player.setGameMode(GameMode.ADVENTURE); player.setFoodLevel(20);
+            player.setCollidable(false); player.setFireTicks(0); player.setFallDistance(0);
+            for (var effect : new ArrayList<>(player.getActivePotionEffects())) player.removePotionEffect(effect.getType());
         }
         if (spectator != null && managed(spectator.getUniqueId())) {
             if (!viewingConnectedAdminMenu(spectator)) spectator.closeInventory();
@@ -323,6 +351,36 @@ public final class GameController implements PlayerMenu.Context {
         }
         for (Player player : audience()) messages.send(player, "game.started");
         flush();
+    }
+
+    static void teleportToSeats(Map<Player, Location> destinations) {
+        var moved = new LinkedHashMap<Player, Location>();
+        try {
+            for (var destination : destinations.entrySet()) {
+                Player player = destination.getKey();
+                Location origin = player.getLocation();
+                Location seat = destination.getValue();
+                if (!player.teleport(seat)) {
+                    throw new IllegalStateException("Téléportation refusée pour " + player.getName() + ".");
+                }
+                moved.put(player, origin);
+                Location actual = player.getLocation();
+                if (!Objects.equals(actual.getWorld(), seat.getWorld()) || actual.toVector().distanceSquared(seat.toVector()) > 0.01) {
+                    throw new IllegalStateException("Téléportation redirigée pour " + player.getName() + ".");
+                }
+            }
+        } catch (RuntimeException error) {
+            for (var move : moved.sequencedEntrySet().reversed()) {
+                try {
+                    if (!move.getKey().teleport(move.getValue())) {
+                        throw new IllegalStateException("Retour au lobby refusé pour " + move.getKey().getName() + ".");
+                    }
+                } catch (RuntimeException cleanup) {
+                    error.addSuppressed(cleanup);
+                }
+            }
+            throw error;
+        }
     }
     public void pauseResume(Player actor) {
         if (!actor.hasPermission("nocturne.admin")) return;
@@ -346,7 +404,8 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
-        nightDeaths = false; peacefulDawnNight = -1; tieAnnounced = false;
+        announcements = new PhaseAnnouncements(); tieAnnounced = false;
+        lastVoteTicks.clear();
         clearDisplays(); clearBadge(); seats.clear(); session.stop();
         beforeReset.run();
         session = createSession();
@@ -356,18 +415,13 @@ public final class GameController implements PlayerMenu.Context {
             Player p = Bukkit.getPlayer(id);
             return p == null || !p.isOnline();
         });
+        failedRestores.retainAll(snapshots.keySet());
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.isOnline() || !snapshots.containsKey(player.getUniqueId())) continue;
             player.closeInventory();
             messages.finishTitles(player);
             if (restore(player)) {
                 join(player);
-            } else {
-                if (player.getGameMode() == GameMode.SPECTATOR) player.setGameMode(GameMode.ADVENTURE);
-                if (arena.lobbySpawn() != null) player.teleport(arena.lobbySpawn());
-                giveJournal(player);
-                session.join(player.getUniqueId(), player.getName());
-                player.showBossBar(clock);
             }
         }
         updateVisibility(); flush();
@@ -395,27 +449,28 @@ public final class GameController implements PlayerMenu.Context {
         flush(); return accepted;
     }
     @Override public void pass(Player player, ActionToken token) {
-        if (session.pass(player.getUniqueId(), token) && connectedTest()) {
-            observe(connectedTestActions, new ConnectedAction(player.getUniqueId(), null, List.of(), token));
+        if (session.pass(player.getUniqueId(), token)) {
+            if (connectedTest()) observe(connectedTestActions, new ConnectedAction(player.getUniqueId(), null, List.of(), token));
+            messages.send(player, "game.pass");
         }
         player.closeInventory();
         flush();
     }
     public void publicVote(Player actor, UUID target) {
+        if (!canPublicVote(actor.getUniqueId())) return;
         int tick = Bukkit.getCurrentTick();
         if (tick - lastVoteTicks.getOrDefault(actor.getUniqueId(), -100) < 3) return;
         lastVoteTicks.put(actor.getUniqueId(), tick);
-        if (session.availableActions(actor.getUniqueId()).contains(ActionType.VOTE)) submit(actor,ActionType.VOTE,List.of(target),session.token());
+        submit(actor,ActionType.VOTE,List.of(target),session.token());
     }
+    public boolean canPublicVote(UUID actor) { return session.availableActions(actor).contains(ActionType.VOTE); }
     public boolean managed(UUID id) { return snapshots.containsKey(id); }
     public boolean seated(UUID id) { Participant p = session.participants().get(id); return !lobby() && session.phase() != GamePhase.GAME_END && p != null && p.alive() && p.connected(); }
     public Location seat(UUID id) { Location seat = seats.get(id); return seat == null ? null : seat.clone(); }
     public void flush() {
         chatContext = new ChatContext(session,session.token());
         List<GameEvent> events = session.drainEvents();
-        for (GameEvent event : events) {
-            if (event.key().equals("death")) nightDeaths = true;
-        }
+        announcements.observe(session.night(), events);
         for (GameEvent event : events) {
             if (connectedTest()) observe(connectedTestEvents, event);
             if (event.key().equals("return-lobby")) { resetLobby(); return; }
@@ -432,7 +487,8 @@ public final class GameController implements PlayerMenu.Context {
                 if (dead != null && managed(dead.getUniqueId())) {
                     if (!viewingConnectedAdminMenu(dead)) dead.closeInventory();
                     dead.setGameMode(GameMode.SPECTATOR);
-                    messages.title(dead,"death.title","death.subtitle",Map.of());
+                    messages.cinematic(dead,"death.title","death.subtitle",Map.of(),3);
+                    sound(dead, Sound.BLOCK_SOUL_SAND_BREAK, 0.45f, 0.75f);
                     if (config.integer("effects-intensity",1) > 0) dead.getWorld().spawnParticle(Particle.SOUL,dead.getLocation().add(0,1,0),8,0.3,0.3,0.3,0.02);
                 }
                 updateVisibility();
@@ -441,7 +497,9 @@ public final class GameController implements PlayerMenu.Context {
                     for (Player viewer : audience()) messages.send(viewer, "connection.abandoned", Map.of("player", abandonedName));
                 }
                 if (!config.bool("reveal-dead-roles",true)) {
-                    for (Player viewer : audience()) messages.send(viewer,"death.announced",event.values()); continue;
+                    var visible = Map.of("player", event.values().getOrDefault("player", ""));
+                    for (Player viewer : audience()) messages.send(viewer,"death.announced",visible);
+                    continue;
                 }
             }
             if (event.key().equals("vote") && !config.bool("public-vote",true) && event.recipient() == null) continue;
@@ -454,13 +512,18 @@ public final class GameController implements PlayerMenu.Context {
                 for (Player player : audience()) {
                     boolean won = session.result() != null && (session.result().winners().contains(player.getUniqueId()) || session.result().individualWinners().contains(player.getUniqueId()));
                     String resultKey = session.result() == null ? "draw" : session.result().outcome().name().toLowerCase(java.util.Locale.ROOT).replace('_','-');
-                    messages.title(player,"end." + resultKey,won ? "end.you-won" : "end.you-lost",Map.of());
+                    messages.cinematic(player,"end." + resultKey,won ? "end.you-won" : "end.you-lost",Map.of(),session.remainingSeconds());
                     sound(player,won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_BELL_USE,0.7f,1);
                     if (!viewingConnectedAdminMenu(player)) menu.results(player);
                 }
             }
             if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")) {
-                Player actor = Bukkit.getPlayer(event.recipient()); if (actor != null && managed(actor.getUniqueId()) && !viewingConnectedAdminMenu(actor)) menu.actions(actor);
+                Player actor = Bukkit.getPlayer(event.recipient());
+                if (actor != null && managed(actor.getUniqueId()) && !viewingConnectedAdminMenu(actor)) {
+                    // A death event may have closed the menu already opened by the phase update.
+                    if (!(actor.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view)
+                            || !view.botView().equals("actions")) menu.actions(actor);
+                }
             }
             Map<String,String> values = new HashMap<>(event.values());
             if (event.key().equals("game-end")) values.put("result",outcomeName(values.getOrDefault("result","DRAW")));
@@ -484,7 +547,7 @@ public final class GameController implements PlayerMenu.Context {
         case "FORCED" -> "Chronique interrompue"; default -> "Égalité";
     }; }
     private UUID findByName(String name) { return session.participants().values().stream().filter(p -> p.name().equals(name)).map(Participant::id).findFirst().orElse(null); }
-    private List<Player> audience() { return new ArrayList<>(Bukkit.getOnlinePlayers().stream().filter(p -> managed(p.getUniqueId())).toList()); }
+    private List<? extends Player> audience() { return Bukkit.getOnlinePlayers().stream().filter(p -> managed(p.getUniqueId())).toList(); }
     private boolean viewingConnectedAdminMenu(Player player) {
         return player.hasPermission("nocturne.admin")
                 && player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view && view.independent();
@@ -492,35 +555,54 @@ public final class GameController implements PlayerMenu.Context {
     private void phaseChanged() {
         if (session.token().equals(presentedToken)) return;
         presentedToken = session.token();
+        GamePhase phase = session.phase();
+        GamePhase publicPhase = PhaseStatus.publicPhase(phase);
+        boolean privateWindow = PhaseStatus.privateWindow(phase);
+        boolean samePrivatePhase = privateWindow && presentedPhase == publicPhase;
+        presentedPhase = publicPhase;
         clearDisplays(); phaseDuration = Math.max(1,session.phaseDuration());
-        for (Player player : audience()) if (!viewingConnectedAdminMenu(player)) player.closeInventory();
-        if (session.phase() == GamePhase.NIGHT_TRANSITION) {
-            nightDeaths = false;
+        var viewers = audience();
+        for (Player player : viewers) {
+            if (!viewingConnectedAdminMenu(player)
+                    && (!samePrivatePhase || privateClockViewers.contains(player.getUniqueId())
+                        || !session.availableActions(player.getUniqueId()).isEmpty())) player.closeInventory();
+        }
+        if (publicPhase == GamePhase.NIGHT_TRANSITION && announcements.firstAnnouncement(GamePhase.NIGHT_TRANSITION)) {
             tieAnnounced = false;
-            if (arena.world() != null) {
-                setArenaTime(18000);
-                for (Player player : audience()) { messages.title(player,"night.title","night.subtitle",Map.of("night",session.night())); sound(player,Sound.AMBIENT_CAVE,0.3f,0.8f); }
+            setArenaTime(18000);
+            for (Player player : viewers) {
+                messages.cinematic(player,"night.title","night.subtitle",Map.of("night",session.night()),session.remainingSeconds());
+                sound(player,Sound.AMBIENT_CAVE,0.3f,0.8f);
             }
         }
-        if (session.phase() == GamePhase.DAWN) {
-            if (arena.world() != null) {
-                setArenaTime(1000);
-                for (Player player : audience()) { messages.title(player,"dawn.title","dawn.subtitle",Map.of()); sound(player,Sound.BLOCK_BELL_USE,0.6f,1); }
-            }
-            if (!nightDeaths && peacefulDawnNight != session.night()) {
-                peacefulDawnNight = session.night();
-                for (Player player : audience()) messages.send(player, "dawn.peaceful");
+        if (phase == GamePhase.DAWN && announcements.firstAnnouncement(GamePhase.DAWN)) {
+            setArenaTime(1000);
+            for (Player player : viewers) {
+                messages.cinematic(player,"dawn.title","dawn.subtitle",Map.of(),session.remainingSeconds());
+                sound(player,Sound.BLOCK_BELL_USE,0.6f,1);
+                if (announcements.peacefulDawn()) messages.send(player, "dawn.peaceful");
             }
         }
-        if (session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.DAY_VOTE) tieAnnounced = false;
-        if (session.phase() == GamePhase.DAY_VOTE) for (Player player : audience()) messages.title(player,"vote.title","vote.subtitle",Map.of());
-        if (session.phase() == GamePhase.TIE_BREAK && session.mayor() != null && !tieAnnounced) {
+        if (phase == GamePhase.MAYOR_ELECTION || phase == GamePhase.DAY_VOTE) tieAnnounced = false;
+        if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {
+            String votingMode = config.bool("public-vote", true) ? "vote.open-ballots" : "vote.secret-ballots";
+            for (Player player : viewers) {
+                messages.cinematic(player,"vote.title","vote.subtitle",Map.of(),session.remainingSeconds());
+                sound(player,Sound.BLOCK_NOTE_BLOCK_CHIME,0.4f,0.85f);
+                messages.send(player, votingMode);
+            }
+        }
+        if (phase == GamePhase.TIE_BREAK && session.mayor() != null && !tieAnnounced) {
             tieAnnounced = true;
-            for (Player player : audience()) messages.send(player, "vote.tie");
+            for (Player player : viewers) messages.send(player, "vote.tie");
         }
         updateVisibility();
-        for (Player player : audience()) {
-            if (!viewingConnectedAdminMenu(player) && !session.availableActions(player.getUniqueId()).isEmpty()) menu.actions(player);
+        for (Player player : viewers) {
+            if (!viewingConnectedAdminMenu(player) && !session.availableActions(player.getUniqueId()).isEmpty()) {
+                if (privateWindow) sound(player, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.45f, 1.15f);
+                menu.actions(player);
+            }
+            updatePrivateClock(player);
         }
         updateClock(); updateHolograms(); updateCaptainBadge();
     }
@@ -533,44 +615,74 @@ public final class GameController implements PlayerMenu.Context {
         return session.nightHidden();
     }
     private void updateVisibility() {
-        for (Player viewer : audience()) for (Player other : audience()) {
-            if (viewer == other) continue;
-            Participant target = session.participants().get(other.getUniqueId());
-            Participant observer = session.participants().get(viewer.getUniqueId());
+        var players = audience();
+        Map<UUID, Participant> participants = session.participants();
+        boolean inLobby = lobby(), hidden = nightHidden();
+        for (Player viewer : players) {
+            Participant observer = participants.get(viewer.getUniqueId());
             boolean livingViewer = observer != null && observer.alive();
-            boolean hide = !lobby() && livingViewer && (nightHidden() || target == null || !target.alive());
-            if (hide) viewer.hidePlayer(plugin,other); else viewer.showPlayer(plugin,other);
+            for (Player other : players) {
+                if (viewer == other) continue;
+                Participant target = participants.get(other.getUniqueId());
+                boolean hide = !inLobby && livingViewer && (hidden || target == null || !target.alive());
+                if (hide) viewer.hidePlayer(plugin,other); else viewer.showPlayer(plugin,other);
+            }
         }
     }
     private void updateClock() {
-        clock.name(messages.status(phaseName(), session.remainingSeconds()).color(NamedTextColor.GOLD));
-        clock.progress(Math.min(1,Math.max(0,(float)session.remainingSeconds()/phaseDuration)));
-        clock.color(nightHidden() ? BossBar.Color.BLUE : BossBar.Color.YELLOW);
+        GamePhase phase = session.phase();
+        boolean timed = PhaseStatus.publicCountdown(phase);
+        String name = PhaseStatus.publicPhase(phase) == GamePhase.NIGHT_TRANSITION
+                ? "Nuit " + session.night() + " · Le village dort" : phaseName();
+        Component label = timed ? messages.status(name, session.remainingSeconds()) : Component.text(name);
+        clock.name(label.color(TextColor.color(PhaseStatus.privateWindow(phase) ? 0xa6bae8 : 0xe5b95b)));
+        clock.progress(timed ? Math.min(1,Math.max(0,(float)session.remainingSeconds()/phaseDuration)) : 1);
+        clock.color(switch (phase) {
+            case NIGHT_TRANSITION, NIGHT_ACTIONS -> BossBar.Color.BLUE;
+            case DEATH_RESOLUTION -> BossBar.Color.RED;
+            case PAUSED -> BossBar.Color.PURPLE;
+            default -> BossBar.Color.YELLOW;
+        });
+    }
+    private void updatePrivateClocks() {
+        if (PhaseStatus.privateWindow(session.phase()) || !privateClockViewers.isEmpty()) {
+            for (Player player : audience()) updatePrivateClock(player);
+        }
+    }
+    private void updatePrivateClock(Player player) {
+        if (PhaseStatus.privateWindow(session.phase()) && !session.availableActions(player.getUniqueId()).isEmpty()) {
+            privateClockViewers.add(player.getUniqueId());
+            messages.turnStatus(player, session.remainingSeconds());
+        } else clearPrivateClock(player);
+    }
+    private void clearPrivateClock(Player player) {
+        if (privateClockViewers.remove(player.getUniqueId()) && player.isOnline()) player.sendActionBar(Component.empty());
     }
     private void updateHolograms() {
         boolean publicVote = config.bool("public-vote",true) && (session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK);
         if (!publicVote) { clearDisplays(); return; }
+        Map<UUID,Integer> counts = session.voteCounts();
         displays.entrySet().removeIf(entry -> {
-            Participant p = session.participants().get(entry.getKey());
-            if (p == null || !p.alive()) {
+            if (!counts.containsKey(entry.getKey())) {
                 if (entry.getValue() != null && entry.getValue().isValid()) entry.getValue().remove();
                 return true;
             }
             return false;
         });
-        int living = Math.max(1,session.alive().size()); Map<UUID,Integer> counts = session.voteCounts();
         int maximum = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        for (Participant participant : session.alive()) {
-            Location seat = seats.get(participant.id()); if (seat == null) continue;
-            TextDisplay display = displays.get(participant.id());
+        for (var count : counts.entrySet()) {
+            UUID candidate = count.getKey();
+            Location seat = seats.get(candidate); if (seat == null) continue;
+            TextDisplay display = displays.get(candidate);
             if (display == null || !display.isValid()) {
                 display = seat.getWorld().spawn(seat.clone().add(0,2.6,0),TextDisplay.class, entity -> { entity.setPersistent(false); entity.setBillboard(Display.Billboard.CENTER); entity.setSeeThrough(false); entity.setShadowed(true); });
-                displays.put(participant.id(),display);
+                displays.put(candidate,display);
             }
-            int n = counts.getOrDefault(participant.id(),0);
+            int n = count.getValue();
             String hologramText = (n > 0 && n == maximum ? "◆ " : "") + n + " voix";
-            if (participant.id().equals(session.mayor())) hologramText += " ✦";
-            display.text(Component.text(hologramText, n > 0 && n == maximum ? NamedTextColor.GOLD : NamedTextColor.GRAY));
+            if (candidate.equals(session.mayor())) hologramText += " ✦";
+            Component text = Component.text(hologramText, n > 0 && n == maximum ? NamedTextColor.GOLD : NamedTextColor.GRAY);
+            if (!text.equals(display.text())) display.text(text);
         }
     }
     private void updateCaptainBadge() {
@@ -604,19 +716,20 @@ public final class GameController implements PlayerMenu.Context {
                 packLoaded.remove(id);
             } catch (IllegalStateException error) {
                 restored = false;
-                if (player.getGameMode() == GameMode.SPECTATOR) {
-                    player.setGameMode(GameMode.ADVENTURE);
-                }
+                failedRestores.add(id);
                 plugin.getLogger().severe("Restauration conservée pour " + id + " : " + error.getMessage());
-                messages.send(player, Component.text("Votre état d’origine est conservé. Reconnectez-vous une fois le monde d’origine accessible.", NamedTextColor.RED));
+                messages.send(player, Component.text("Votre état d’origine est conservé. Réessayez /nocturne leave lorsque la restauration est possible.", NamedTextColor.RED));
             }
         }
+        if (restored) failedRestores.remove(id);
+        clearPrivateClock(player);
         player.hideBossBar(clock); player.resetPlayerTime();
         for (Player other : Bukkit.getOnlinePlayers()) { player.showPlayer(plugin,other); other.showPlayer(plugin,player); }
         return restored;
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        stats.flushVotes();
         for (Player player : Bukkit.getOnlinePlayers()) { player.closeInventory(); restore(player); }
         seats.clear(); arena.close();
     }

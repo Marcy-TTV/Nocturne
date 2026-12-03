@@ -32,6 +32,8 @@ serveur-nocturne-local/
 tools/connected-bots/node_modules/
 tools/connected-bots/dist/
 tools/connected-bots/*.log
+tools/connected-bots/config.json
+tools/connected-bots/config.vps.json
 pnpm-debug.log*
 
 # OS Artifacts

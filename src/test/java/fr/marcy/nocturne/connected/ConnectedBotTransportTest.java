@@ -112,6 +112,17 @@ class ConnectedBotTransportTest {
         assertEquals("pass", ConnectedBots.control("actions", false, null, List.of()));
     }
 
+    @Test void aLostAgentCanRecoverBeforeTheConnectedTestIsReleased() {
+        var watchdog = new ConnectedBots.AgentWatchdog();
+        long second = Duration.ofSeconds(1).toNanos();
+        assertFalse(watchdog.expired(false, 0));
+        assertFalse(watchdog.expired(false, 29 * second));
+        assertFalse(watchdog.expired(true, 30 * second));
+        assertFalse(watchdog.expired(false, 31 * second));
+        assertFalse(watchdog.expired(false, 60 * second));
+        assertTrue(watchdog.expired(false, 61 * second));
+    }
+
     @Test void connectedPoliciesVaryLegalChoicesAndRepeatThemWithTheSameSeed() {
         UUID actor = new UUID(0, 1);
         List<BotPolicy.Candidate> candidates = List.of(new BotPolicy.Candidate(new UUID(0, 2), "Alpha"),

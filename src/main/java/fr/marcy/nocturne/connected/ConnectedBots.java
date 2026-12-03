@@ -58,6 +58,20 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
     private record Intent(ActionToken token, ActionType action, List<UUID> targets, boolean manual) {}
     private record Leaving(Command command, long deadline) {}
 
+    static final class AgentWatchdog {
+        private static final long GRACE_NANOS = Duration.ofSeconds(30).toNanos();
+        private Long absentSince;
+
+        boolean expired(boolean available, long now) {
+            if (available) {
+                absentSince = null;
+                return false;
+            }
+            if (absentSince == null) absentSince = now;
+            return now - absentSince >= GRACE_NANOS;
+        }
+    }
+
     private static final class Bot {
         final String name;
         final RoleId fixedRole;
@@ -91,12 +105,12 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         final long seed;
         final Map<String, Bot> bots;
         final ArrayDeque<String> events = new ArrayDeque<>();
+        final AgentWatchdog agentWatchdog = new AgentWatchdog();
         List<String> waiting = List.of();
         boolean paused;
         boolean started;
         boolean completed;
         String arenaFailure;
-        long agentAbsentSince;
 
         Match(UUID host, ConnectedPreset preset, long seed, Map<String, Bot> bots) {
             this.host = host;
@@ -316,15 +330,14 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             finish(current.completed ? "Partie de test terminée." : "Partie de test arrêtée.", false);
             return;
         }
-        if (states.isEmpty()) {
-            if (current.agentAbsentSince == 0) current.agentAbsentSince = System.nanoTime();
-            current.waiting = List.of("Le processus local des clients ne répond plus.");
-            if (current.started && System.nanoTime() - current.agentAbsentSince > Duration.ofSeconds(30).toNanos()) {
-                finish("Les clients automatisés ne répondent plus.", true);
-            }
+        if (current.agentWatchdog.expired(!states.isEmpty(), System.nanoTime())) {
+            finish("Les clients automatisés ne répondent plus.", true);
             return;
         }
-        current.agentAbsentSince = 0;
+        if (states.isEmpty()) {
+            current.waiting = List.of("Le processus local des clients ne répond plus.");
+            return;
+        }
         List<String> waiting = new ArrayList<>();
         for (Bot bot : current.bots.values()) {
             BotState state = states.get(BotBridge.key(bot.name));
@@ -525,19 +538,18 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
         current.event(event.key() + (event.recipient() == null ? "" : " → " + controller.session().name(event.recipient()))
                 + " " + event.values());
-        GameEvent observation = event;
-        if (event.recipient() == null && !controller.config().bool("public-vote", true)
-                && (event.key().equals("vote") || event.key().equals("vote-results"))) return;
-        if (event.recipient() == null && event.key().equals("death")
-                && !controller.config().bool("reveal-dead-roles", true)) {
-            var publicValues = new LinkedHashMap<>(event.values());
-            publicValues.remove("role");
-            observation = new GameEvent(event.key(), null, publicValues);
-        }
-        for (Bot bot : current.bots.values()) {
-            if (bot.playerId != null && (event.recipient() == null || bot.playerId.equals(event.recipient()))) {
-                bot.policy.observe(observation);
-            }
+        var participants = controller.session().participants();
+        var available = current.bots.values().stream()
+                .filter(bot -> bot.playerId != null && controller.managed(bot.playerId))
+                .filter(bot -> {
+                    Participant participant = participants.get(bot.playerId);
+                    return participant != null && participant.connected();
+                }).toList();
+        if (event.recipient() == null) {
+            BotPolicy.observePublic(event, controller.config().bool("reveal-dead-roles", true),
+                    available.stream().map(bot -> bot.policy).toList());
+        } else {
+            for (Bot bot : available) bot.policy.observePrivate(bot.playerId, event);
         }
         if (event.key().equals("game-end")) {
             current.completed = true;

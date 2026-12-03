@@ -356,7 +356,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
             String description = switch (policy) {
                 case RANDOM -> "Varie les décisions parmi les actions et cibles légales.";
                 case STANDARD -> "Suit les priorités de son rôle.";
-                case STRATEGIC -> "Tient compte des informations reçues par le bot.";
+                case STRATEGIC -> "Mémorise les scrutins publics et adapte ses choix à son rôle et à son tempérament.";
                 case SCRIPTED -> "Suit une stratégie déterministe.";
             };
             button(menu, 10 + 2 * policy.ordinal(), icons[policy.ordinal()], behaviorName(policy),

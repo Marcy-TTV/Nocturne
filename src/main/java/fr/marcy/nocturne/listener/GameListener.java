@@ -2,6 +2,7 @@ package fr.marcy.nocturne.listener;
 
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.player.Participant;
 import java.util.function.Consumer;
@@ -84,7 +85,7 @@ public final class GameListener implements Listener {
             if (!practiceJournal.test(player)) controller.menu().open(player);
             return;
         }
-        if (event.getAction().name().startsWith("LEFT_CLICK") && controller.seated(player.getUniqueId())) {
+        if (event.getAction().isLeftClick() && controller.canPublicVote(player.getUniqueId())) {
             var hit = player.getWorld().rayTraceEntities(player.getEyeLocation(),player.getEyeLocation().getDirection(),35,0.5,
                 entity -> entity instanceof Player target
                     && !target.getUniqueId().equals(player.getUniqueId())
@@ -155,8 +156,7 @@ public final class GameListener implements Listener {
         if (!sender.isOnline() || !controller.managed(sender.getUniqueId())) return;
         var session = controller.session(); Participant source = session.participants().get(sender.getUniqueId());
         boolean dead = !controller.lobby() && (source == null || !source.alive());
-        boolean night = session.phase() == GamePhase.NIGHT_ACTIONS;
-        boolean wolves = night && session.turn() != null && session.turn().name().equals("PACK") && source != null && wolf(source);
+        boolean wolves = packChat(session.phase(), session.turn(), source);
         boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION || session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK || session.phase() == GamePhase.GAME_END;
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
         Component text = controller.messages().text(
@@ -166,11 +166,17 @@ public final class GameListener implements Listener {
             if (!controller.managed(recipient.getUniqueId())) continue;
             Participant target = session.participants().get(recipient.getUniqueId());
             if (dead && target != null && target.alive()) continue;
-            if (wolves && (target == null || !target.alive() || !wolf(target))) continue;
+            if (wolves && !livingWolf(target)) continue;
             controller.messages().send(recipient, text);
         }
     }
-    private static boolean wolf(Participant p) { return p.role() != null && (p.role().name().equals("WEREWOLF") || p.role().name().equals("WHITE_WOLF")); }
+    static boolean packChat(GamePhase phase, NightTurn turn, Participant source) {
+        return phase == GamePhase.NIGHT_ACTIONS && turn == NightTurn.PACK && livingWolf(source);
+    }
+
+    private static boolean livingWolf(Participant player) {
+        return player != null && player.connected() && player.alive() && player.role() != null && player.role().isWolf();
+    }
     private boolean protectedPlayer(Player player) {
         return controller.managed(player.getUniqueId()) && (controller.seated(player.getUniqueId()) || controller.arena().world() != null && player.getWorld() == controller.arena().world());
     }

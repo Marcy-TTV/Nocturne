@@ -83,6 +83,9 @@ class BotClient {
           break
         case 'close':
           if (this.window) {
+            if (this.window.id !== command.windowId || (command.title != null && this.window.title !== command.title)) {
+              throw new Error('Le menu a changé avant la fermeture.')
+            }
             this.play('close_window', { windowId: this.window.id })
             this.window = null
           }

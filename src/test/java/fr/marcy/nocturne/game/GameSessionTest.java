@@ -192,6 +192,23 @@ class GameSessionTest {
         GameSession s=game(8);UUID villager=role(s,RoleId.VILLAGER);RoleId before=s.participants().get(villager).role();s.disconnect(villager);for(int i=0;i<20;i++)s.tick();assertTrue(s.participants().get(villager).alive());assertTrue(s.join(villager,"DeRetour"));assertEquals(before,s.participants().get(villager).role());
         s.disconnect(villager);for(int i=0;i<60;i++)s.tick();assertFalse(s.participants().get(villager).alive());long count=s.drainEvents().stream().filter(e->e.key().equals("death")&&e.values().get("uuid").equals(villager.toString())).count();assertEquals(1,count);assertTrue(s.join(villager,"DeRetour"));assertFalse(s.participants().get(villager).alive());
     }
+    @Test void duplicateConnectionNotificationsDoNotRestartGraceOrRepeatAnnouncements() {
+        GameSession s = lobby(8, new GameRules(Map.of(), 6, 5));
+        s.start(new RoleAssignmentService().preset(8));
+        UUID villager = role(s, RoleId.VILLAGER);
+
+        s.disconnect(villager);
+        s.tick();
+        s.disconnect(villager);
+        for (int i = 0; i < 4; i++) s.tick();
+        assertFalse(s.participants().get(villager).alive());
+
+        assertTrue(s.join(villager, "DeRetour"));
+        assertTrue(s.join(villager, "DeRetour"));
+        List<GameEvent> events = s.drainEvents();
+        assertEquals(1, events.stream().filter(e -> e.key().equals("disconnect")).count());
+        assertEquals(1, events.stream().filter(e -> e.key().equals("reconnect")).count());
+    }
     @Test void lateJoinDoesNotReceiveRole(){GameSession s=game(8);UUID stranger=new UUID(2,99);assertFalse(s.join(stranger,"Retard"));assertFalse(s.participants().containsKey(stranger));}
     @Test void wrongSessionAndExpiredPhaseCallbacksRejected(){
         GameSession s=game(8);turn(s,NightTurn.SEER);UUID seer=role(s,RoleId.SEER),target=role(s,RoleId.VILLAGER);assertFalse(s.submit(seer,ActionType.INSPECT,List.of(target),new ActionToken(UUID.randomUUID(),s.revision())));ActionToken token=s.token();s.pass(seer,token);assertFalse(s.submit(seer,ActionType.INSPECT,List.of(target),token));
@@ -222,6 +239,50 @@ class GameSessionTest {
         }
         assertEquals(elected.get(0),elected.get(1));
     }
+    @Test void runoffWithoutBallotsElectsOneOfTheRemainingFinalists() {
+        for (boolean abstain : List.of(false, true)) {
+            GameSession s = game(8);
+            phase(s, GamePhase.MAYOR_ELECTION);
+            List<UUID> ids = s.alive().stream().map(Participant::id).toList();
+            Set<UUID> finalists = Set.of(ids.get(0), ids.get(1));
+            for (int i = 0; i < ids.size(); i++) {
+                assertTrue(action(s, ids.get(i), ActionType.VOTE, ids.get(i % 2)));
+            }
+            phase(s, GamePhase.TIE_BREAK);
+            if (abstain) {
+                for (UUID id : ids) assertTrue(s.pass(id, s.token()));
+            }
+            phase(s, GamePhase.DAY_DISCUSSION);
+            assertTrue(finalists.contains(s.mayor()));
+        }
+    }
+
+    @Test void successiveGamesReuseTheSeedAndIsolateTheAuditWhileRejectingOldActions() {
+        GameSession s = lobby(8, GameRules.acceleratedDefaults());
+        var counts = Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 7);
+        List<UUID> ids = s.alive().stream().map(Participant::id).toList();
+        UUID wolf = ids.getLast();
+        var fixed = Map.of(wolf, RoleId.WEREWOLF);
+
+        s.start(counts, fixed);
+        phase(s, GamePhase.DAY_VOTE);
+        UUID firstCaptain = s.mayor();
+        ActionToken firstVote = s.token();
+        for (UUID id : ids) assertTrue(action(s, id, ActionType.VOTE, wolf));
+        assertEquals(GameResult.Outcome.VILLAGE, s.result().outcome());
+        assertEquals(1, s.auditTrail().size());
+
+        phase(s, GamePhase.LOBBY);
+        assertTrue(s.auditTrail().isEmpty());
+        for (UUID id : ids) assertTrue(s.ready(id, true));
+        s.start(counts, fixed);
+        phase(s, GamePhase.DAY_VOTE);
+        assertEquals(firstCaptain, s.mayor());
+        assertFalse(s.submit(ids.getFirst(), ActionType.VOTE, List.of(wolf), firstVote));
+        for (UUID id : ids) assertTrue(action(s, id, ActionType.VOTE, wolf));
+        assertEquals(GameResult.Outcome.VILLAGE, s.result().outcome());
+        assertEquals(1, s.auditTrail().size());
+    }
     @Test void captainBreaksPublicTieButHasOneOrdinaryVote(){
         GameSession s=game(8);UUID captain=role(s,RoleId.SEER);phase(s,GamePhase.MAYOR_ELECTION);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,captain));phase(s,GamePhase.DAY_VOTE);
         UUID wolf=role(s,RoleId.WEREWOLF),village=role(s,RoleId.VILLAGER);List<Participant> players=s.alive();
@@ -229,6 +290,28 @@ class GameSessionTest {
         assertEquals(4,s.voteCounts().get(wolf));assertEquals(4,s.voteCounts().get(village));phase(s,GamePhase.TIE_BREAK);
         assertFalse(action(s,village,ActionType.VOTE,wolf));assertTrue(action(s,captain,ActionType.VOTE,wolf));assertFalse(s.participants().get(wolf).alive());assertEquals(GamePhase.NIGHT_TRANSITION,s.phase());
     }
+
+    @Test void decisiveElectionDoesNotAnnounceADrawAndPreservesSubsequentSeededChoices() {
+        GameSession s = game(10);
+        UUID elected = role(s, RoleId.SEER);
+        phase(s, GamePhase.MAYOR_ELECTION);
+        for (Participant player : s.alive()) assertTrue(action(s, player.id(), ActionType.VOTE, elected));
+        phase(s, GamePhase.DAY_VOTE);
+        assertEquals(elected, s.mayor());
+        assertTrue(s.auditTrail().isEmpty());
+        assertFalse(s.drainEvents().stream().anyMatch(e -> e.key().equals("deterministic-choice")));
+
+        for (Participant player : s.alive()) assertTrue(action(s, player.id(), ActionType.VOTE, elected));
+        phase(s, GamePhase.DEATH_RESOLUTION);
+        List<UUID> successors = s.alive().stream().map(Participant::id).sorted().toList();
+        Random previousSequence = new Random(s.seed());
+        previousSequence.nextInt(1);
+        UUID expected = successors.get(previousSequence.nextInt(successors.size()));
+        phase(s, GamePhase.NIGHT_TRANSITION);
+        assertEquals(expected, s.mayor());
+        assertEquals(List.of(expected), s.auditTrail().stream().map(GameSession.AuditRecord::player).toList());
+    }
+
     @Test void deadCaptainChoosesLivingSuccessor(){
         GameSession s=game(8);UUID captain=role(s,RoleId.SEER),successor=role(s,RoleId.VILLAGER);phase(s,GamePhase.MAYOR_ELECTION);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,captain));phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,captain));phase(s,GamePhase.DEATH_RESOLUTION);
         assertFalse(s.participants().get(captain).alive());assertTrue(s.availableActions(captain).contains(ActionType.SUCCESSOR));assertFalse(action(s,captain,ActionType.SUCCESSOR,captain));assertTrue(action(s,captain,ActionType.SUCCESSOR,successor));assertEquals(successor,s.mayor());assertEquals(GamePhase.NIGHT_TRANSITION,s.phase());

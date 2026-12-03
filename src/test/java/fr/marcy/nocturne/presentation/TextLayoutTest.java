@@ -95,4 +95,12 @@ class TextLayoutTest {
         var lines = TextLayout.wrap(Component.text("Aube\r\n\r\nNuit\n"), TextLayout.CHAT);
         assertEquals(List.of("Aube", "", "Nuit", ""), lines.stream().map(TextLayoutTest::plain).toList());
     }
+
+    @Test void cinematicsFitAnAcceleratedPhaseAndRemainBriefInNormalPlay() {
+        var accelerated = TitleSequence.cinematicTimes(1);
+        assertEquals(1000, accelerated.fadeIn().plus(accelerated.stay()).plus(accelerated.fadeOut()).toMillis());
+        var normal = TitleSequence.cinematicTimes(20);
+        assertEquals(3200, normal.fadeIn().plus(normal.stay()).plus(normal.fadeOut()).toMillis());
+        assertFalse(TitleSequence.cinematicTimes(0).stay().isNegative());
+    }
 }

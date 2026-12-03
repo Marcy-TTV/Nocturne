@@ -1,0 +1,62 @@
+package fr.marcy.nocturne.presentation;
+
+import fr.marcy.nocturne.game.GameEvent;
+import fr.marcy.nocturne.game.GamePhase;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PhaseAnnouncementsTest {
+    @Test
+    void resumingTheSameNightOrVoteDoesNotReplayTheCinematic() {
+        PhaseAnnouncements cues = new PhaseAnnouncements();
+        cues.observe(1, List.of(phase(GamePhase.NIGHT_TRANSITION)));
+        assertTrue(cues.firstAnnouncement(GamePhase.NIGHT_TRANSITION));
+
+        cues.observe(1, List.of(phase(GamePhase.PAUSED), phase(GamePhase.NIGHT_TRANSITION)));
+        assertFalse(cues.firstAnnouncement(GamePhase.NIGHT_TRANSITION));
+        assertTrue(cues.firstAnnouncement(GamePhase.DAY_VOTE));
+
+        cues.observe(1, List.of(phase(GamePhase.PAUSED), phase(GamePhase.DAY_VOTE)));
+        assertFalse(cues.firstAnnouncement(GamePhase.DAY_VOTE));
+
+        cues.observe(2, List.of(phase(GamePhase.NIGHT_TRANSITION)));
+        assertTrue(cues.firstAnnouncement(GamePhase.NIGHT_TRANSITION));
+        assertTrue(cues.firstAnnouncement(GamePhase.DAY_VOTE));
+    }
+
+    @Test
+    void aDayDeathBeforeNightfallDoesNotSpoilTheFollowingDawn() {
+        PhaseAnnouncements cues = new PhaseAnnouncements();
+        cues.observe(1, List.of(phase(GamePhase.NIGHT_TRANSITION)));
+        cues.observe(2, List.of(death(), phase(GamePhase.NIGHT_TRANSITION)));
+        cues.observe(2, List.of(phase(GamePhase.DAWN)));
+
+        assertTrue(cues.firstAnnouncement(GamePhase.DAWN));
+        assertTrue(cues.peacefulDawn());
+    }
+
+    @Test
+    void dawnRemembersDeathsAcrossInterruptedTransitionsAndDoesNotRepeat() {
+        PhaseAnnouncements cues = new PhaseAnnouncements();
+        cues.observe(1, List.of(phase(GamePhase.NIGHT_TRANSITION), death()));
+        cues.observe(1, List.of(phase(GamePhase.PAUSED), phase(GamePhase.NIGHT_TRANSITION)));
+        cues.observe(1, List.of(phase(GamePhase.DAWN)));
+        assertTrue(cues.firstAnnouncement(GamePhase.DAWN));
+        assertFalse(cues.peacefulDawn());
+
+        cues.observe(1, List.of(phase(GamePhase.PAUSED), phase(GamePhase.DAWN)));
+        assertFalse(cues.firstAnnouncement(GamePhase.DAWN));
+    }
+
+    private GameEvent phase(GamePhase phase) {
+        return new GameEvent("phase", null, Map.of("phase", phase.name()));
+    }
+
+    private GameEvent death() {
+        return new GameEvent("death", null, Map.of());
+    }
+}

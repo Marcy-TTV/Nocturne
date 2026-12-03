@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Each completed session is accounted once; serialized snapshots are persisted atomically. */
@@ -29,34 +30,60 @@ public final class StatsService {
             long votes,
             boolean onlineInLobby) {}
 
-    private final ConfigService config;
+    private static final int VOTE_SAVE_INTERVAL_SECONDS = 5;
+    private final YamlConfiguration stats;
+    private final Runnable saveSnapshot;
     private final Set<UUID> recorded = new HashSet<>();
-    public StatsService(JavaPlugin plugin, ConfigService config) { this.config = config; }
+    private int voteSaveCountdown;
+
+    public StatsService(JavaPlugin plugin, ConfigService config) {
+        this(config.stats(), config::saveStats);
+    }
+
+    StatsService(YamlConfiguration stats, Runnable saveSnapshot) {
+        this.stats = stats;
+        this.saveSnapshot = saveSnapshot;
+    }
+
     private void increment(UUID id, String counter) {
         String path = "players." + id + "." + counter;
-        config.stats().set(path, config.stats().getLong(path, 0) + 1);
+        stats.set(path, stats.getLong(path, 0) + 1);
     }
     public void vote(UUID id) {
         increment(id, "votes");
-        // Writes happen asynchronously in ConfigService, never from a gameplay callback.
-        config.saveStats();
+        if (voteSaveCountdown == 0) voteSaveCountdown = VOTE_SAVE_INTERVAL_SECONDS;
+    }
+
+    /** Called once per second on the server thread. */
+    public void tick() {
+        if (voteSaveCountdown > 1) voteSaveCountdown--;
+        else flushVotes();
+    }
+
+    public void flushVotes() {
+        if (voteSaveCountdown > 0) save();
+    }
+
+    private void save() {
+        saveSnapshot.run();
+        voteSaveCountdown = 0;
     }
     public void individual(GameSession session, UUID id) {
         String marker = "awards." + session.sessionId() + "." + id;
-        if (config.stats().getBoolean(marker, false)) return;
-        config.stats().set(marker, true);
+        if (stats.getBoolean(marker, false)) return;
+        stats.set(marker, true);
         increment(id, "wins"); increment(id, "individual-wins");
-        config.saveStats();
+        save();
     }
     public void record(GameSession session) {
         GameResult result = session.result();
         if (result == null || result.outcome() == GameResult.Outcome.FORCED || !recorded.add(session.sessionId())) return;
         for (Participant participant : session.participants().values()) {
             UUID id = participant.id(); increment(id, "played");
-            config.stats().set("players." + id + ".last-name", participant.name());
+            stats.set("players." + id + ".last-name", participant.name());
             boolean teamWin = result.winners().contains(id);
             boolean individualWin = result.individualWinners().contains(id);
-            boolean awarded = config.stats().getBoolean("awards." + session.sessionId() + "." + id, false);
+            boolean awarded = stats.getBoolean("awards." + session.sessionId() + "." + id, false);
             if ((teamWin || individualWin) && !awarded) increment(id, "wins");
             if (teamWin && result.outcome() == GameResult.Outcome.VILLAGE) increment(id, "village-wins");
             if (teamWin && result.outcome() == GameResult.Outcome.WOLVES) increment(id, "wolf-wins");
@@ -69,9 +96,9 @@ public final class StatsService {
             draw.put("seed", entry.seed()); draw.put("revision", entry.revision()); draws.add(draw);
         }
         // Written only after the outcome; never expose this audit in player/admin menus.
-        config.stats().set("games." + session.sessionId() + ".draws", draws);
-        config.stats().set("games." + session.sessionId() + ".outcome", result.outcome().name());
-        config.saveStats();
+        stats.set("games." + session.sessionId() + ".draws", draws);
+        stats.set("games." + session.sessionId() + ".outcome", result.outcome().name());
+        save();
     }
 
     public List<PlayerStats> listAll(Collection<Participant> lobbyParticipants) {
@@ -84,7 +111,7 @@ public final class StatsService {
             }
         }
         Set<UUID> allIds = new LinkedHashSet<>(lobbyById.keySet());
-        var statsYaml = config.stats();
+        var statsYaml = stats;
         if (statsYaml != null) {
             var playersSection = statsYaml.getConfigurationSection("players");
             if (playersSection != null) {

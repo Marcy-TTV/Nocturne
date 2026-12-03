@@ -29,6 +29,8 @@ public final class PresetYaml {
         var rules = section.createSection("rules");
         rules.set("minimum-players", preset.rules().minimumPlayers());
         rules.set("reconnect-grace-seconds", preset.rules().reconnectGraceSeconds());
+        rules.set("accelerated", preset.rules().accelerated());
+        rules.set("dev-mode", preset.rules().devMode());
         rules.createSection("timers", preset.rules().timers());
     }
 
@@ -40,7 +42,19 @@ public final class PresetYaml {
         var timerSection = requiredSection(ruleSection, "timers");
         Map<String, Integer> timers = new LinkedHashMap<>();
         for (String key : timerSection.getKeys(false)) timers.put(key, integer(timerSection, key));
-        var rules = new GameRules(timers, integer(ruleSection, "minimum-players"), integer(ruleSection, "reconnect-grace-seconds"));
+        int minimum = integer(ruleSection, "minimum-players");
+        int grace = integer(ruleSection, "reconnect-grace-seconds");
+        boolean devMode = ruleSection.contains("dev-mode") ? bool(ruleSection, "dev-mode") : minimum < 6;
+        GameRules rules;
+        if (ruleSection.contains("accelerated")) {
+            rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode);
+        } else {
+            try {
+                rules = new GameRules(timers, minimum, grace, false, devMode);
+            } catch (IllegalArgumentException normalRulesError) {
+                rules = new GameRules(timers, minimum, grace, true, devMode);
+            }
+        }
         return SimulationPreset.builder()
                 .name(string(section, "name"))
                 .participants(integer(section, "participants"))

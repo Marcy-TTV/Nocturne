@@ -3,6 +3,7 @@ package fr.marcy.nocturne.config;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -54,10 +55,26 @@ public final class ConfigService implements AutoCloseable {
         for (String name : new String[]{"config.yml", "roles.yml", "arenas.yml", "stats.yml", "player_state.yml"}) {
             Path path = plugin.getDataFolder().toPath().resolve(name);
             if (!Files.exists(path)) plugin.saveResource(name, false);
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(path.toFile());
+            YamlConfiguration yaml = name.equals("player_state.yml")
+                    ? loadPlayerState(path) : YamlConfiguration.loadConfiguration(path.toFile());
             files.put(name, yaml);
         }
         validate();
+    }
+
+    static YamlConfiguration loadPlayerState(Path path) {
+        var yaml = new YamlConfiguration();
+        try {
+            // The Bukkit convenience loader returns an empty configuration after a read or parse failure.
+            yaml.load(path.toFile());
+        } catch (IOException | InvalidConfigurationException error) {
+            throw new IllegalStateException("Impossible de lire player_state.yml ; réparez la sauvegarde avant de redémarrer Nocturne.", error);
+        }
+        var players = yaml.getConfigurationSection("players");
+        if (players == null || players.getKeys(false).stream().anyMatch(key -> !players.isConfigurationSection(key))) {
+            throw new IllegalStateException("Structure invalide dans player_state.yml ; réparez la sauvegarde avant de redémarrer Nocturne.");
+        }
+        return yaml;
     }
 
     private void validate() {

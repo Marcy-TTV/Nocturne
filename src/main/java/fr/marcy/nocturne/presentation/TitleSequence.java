@@ -3,7 +3,9 @@ package fr.marcy.nocturne.presentation;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Duration;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 
 /** One announcement sequence per player. Keep a short backlog so old phases don't obscure play. */
 final class TitleSequence {
@@ -30,4 +32,9 @@ final class TitleSequence {
     }
 
     Page next() { return pending.poll(); }
+
+    static Title.Times cinematicTimes(int availableSeconds) {
+        long window = Math.clamp(availableSeconds * 1000L, 600L, 3200L);
+        return Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(window - 500), Duration.ofMillis(300));
+    }
 }

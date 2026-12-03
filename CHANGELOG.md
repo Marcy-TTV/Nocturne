@@ -1,5 +1,19 @@
 # Journal des changements
 
+## 1.0.0-dev — Stratégies de bots et expérience de jeu
+
+- Le comportement stratégique combine les scrutins clos, les indices publics et les informations privées du rôle. Les tempéraments modifient la prise de risque et les choix restent reproductibles par graine.
+- Le Journal détaille les pouvoirs et donne accès à la Chronique de fin de partie. Les comptes à rebours privés restent visibles par les seuls joueurs qui peuvent agir. Les cinématiques de phase s’ajustent aux délais de la partie.
+- Les campagnes autonomes comparent les compositions, les comportements et les issues, puis exportent les durées et les résultats par rôle et camp en CSV.
+- Le format de rapport 2 mémorise la politique des bots. Les rapports antérieurs sont rejoués avec la politique historique et le moteur courant.
+
+## 1.0.0-dev — Fiabilité des parties et des replays
+
+- Un second tour sans bulletin choisit le Capitaine parmi les finalistes encore en lice. Les notifications de connexion répétées ne rallongent pas le délai de grâce. Une nouvelle partie sur le même moteur repart de la graine initiale avec un audit distinct.
+- La nuit, l’aube et le vote gardent une seule annonce par cycle. À la reconnexion, le rôle est rappelé en privé. Le Journal affiche le partenaire des Amoureux et réserve les stocks de potions à la Sorcière.
+- Un fichier de récupération joueur illisible est conservé et bloque le démarrage du plugin. La restauration conserve les points de vie accordés par les effets. Une sortie dont la restauration échoue conserve la sauvegarde pour une nouvelle tentative.
+- Les rapports de simulation conservent les règles accélérées et sont sérialisés en arrière-plan. Un agent de bots absent libère le lobby après le délai de grâce, même pendant les préparatifs.
+
 ## 1.0.0-dev — Stabilisation complète Paper 26.3, sécurité production et correctifs B1–B11
 
 Compilation complète opérationnelle sous **Java 25** et **Paper 26.3** (`26.3.build.242-stable`), génération de `build/libs/Nocturne-1.0.0-dev.jar`, durcissement de sécurité pour les serveurs publics et campagne complète de stabilisation B1–B11 :

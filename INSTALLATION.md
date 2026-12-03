@@ -48,7 +48,7 @@ L'enregistrement d'un brouillon ne modifie pas à lui seul la politique du runti
 
 La génération intégrée utilise son propre monde `nocturne_arena` et des placements en lots. Elle doit être terminée avant le lancement. Un monde existant n'est pas automatiquement régénéré ou écrasé. Pour une carte personnalisée, enregistrer au moins autant d'emplacements distincts que de participants.
 
-Sauvegarder les mondes et `plugins/Nocturne/`, dont `player_state.yml`. Ce fichier conserve les inventaires, modes, positions, vitesses, effets et données personnelles de jeu d’origine avant l’entrée en session. Il sert à la récupération après un arrêt ou à la prochaine connexion d’un joueur absent lors du nettoyage ; ne pas le supprimer pour réinitialiser une partie. Une sauvegarde illisible doit être réparée avant de laisser le plugin remplacer cet état. Ne supprimer un monde qu’après arrêt du serveur et sauvegarde, indépendamment du plugin.
+Sauvegarder les mondes et `plugins/Nocturne/`, dont `player_state.yml`. Ce fichier conserve les inventaires, modes, positions, vitesses, effets et données personnelles de jeu d’origine avant l’entrée en session. Il sert à la récupération après un arrêt ou à la prochaine connexion d’un joueur absent lors du nettoyage ; ne pas le supprimer pour réinitialiser une partie. Si le fichier est illisible ou si sa section `players` est mal formée, Nocturne laisse le fichier en place et interrompt son démarrage. Restaurer une copie valide de cette sauvegarde avant de redémarrer le serveur. Ne supprimer un monde qu’après arrêt du serveur et sauvegarde, indépendamment du plugin.
 
 ## Pack facultatif
 

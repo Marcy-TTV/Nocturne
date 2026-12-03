@@ -78,6 +78,30 @@ test('the pinned Minecraft 26.3 protocol can serialize a player entity attack an
   ])
 })
 
+test('a delayed close command cannot close a newer menu', () => {
+  const { bot, client, packets } = setup()
+  client.emit('position', { teleportId: 1, x: 0, y: 70, z: 0, yaw: 0, pitch: 0 })
+  client.emit('open_window', { windowId: 6, windowTitle: { text: 'Journal de Nocturne' } })
+  client.emit('window_items', { windowId: 6, stateId: 7, items: [] })
+
+  bot.execute({ id: 'old-close', kind: 'close', windowId: 5, title: 'Journal de Nocturne' })
+  assert.match(bot.status().error, /menu a changé/)
+  assert.equal(bot.status().windowId, 6)
+  assert.equal(packets.filter(packet => packet.name === 'close_window').length, 0)
+
+  bot.execute({ id: 'valid-close', kind: 'close', windowId: 6, title: 'Journal de Nocturne' })
+  assert.equal(bot.status().error, null)
+  assert.equal(bot.status().windowId, null)
+  assert.deepEqual(packets.at(-1), { name: 'close_window', params: { windowId: 6 } })
+
+  client.emit('open_window', { windowId: 7, windowTitle: { text: 'A'.repeat(141) } })
+  client.emit('window_items', { windowId: 7, stateId: 8, items: [] })
+  assert.equal(bot.status().title, null)
+  bot.execute({ id: 'close-long-title', kind: 'close', windowId: 7, title: null })
+  assert.equal(bot.status().windowId, null)
+  assert.deepEqual(packets.at(-1), { name: 'close_window', params: { windowId: 7 } })
+})
+
 test('the Minecraft profile must match the configured name before opening a socket', () => {
   const { bot, client, creation } = setup()
   client.username = 'AutreProfil'

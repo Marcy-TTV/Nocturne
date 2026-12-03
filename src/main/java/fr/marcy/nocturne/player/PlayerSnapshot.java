@@ -152,10 +152,10 @@ public final class PlayerSnapshot {
         player.setInvulnerable(invulnerable); player.setCollidable(collidable);
         player.setFoodLevel(food); player.setSaturation(saturation); player.setExhaustion(exhaustion);
         player.setTotalExperience(totalExperience); player.setExp(exp); player.setLevel(level); player.setFireTicks(fireTicks);
-        var maximum = player.getAttribute(Attribute.MAX_HEALTH);
-        player.setHealth(Math.max(0.01, Math.min(health, maximum == null ? 20 : maximum.getValue())));
         for (PotionEffect effect : player.getActivePotionEffects()) player.removePotionEffect(effect.getType());
         for (PotionEffect effect : effects) player.addPotionEffect(effect);
+        var maximum = player.getAttribute(Attribute.MAX_HEALTH);
+        player.setHealth(Math.max(0.01, Math.min(health, maximum == null ? 20 : maximum.getValue())));
     }
 
     static void requireReturn(boolean worldLoaded, java.util.function.BooleanSupplier teleport, String name) {

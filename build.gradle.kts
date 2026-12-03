@@ -48,6 +48,7 @@ val engine = sourceSets.create("engine") {
 val engineTest = sourceSets.create("engineTest") {
     java.setSrcDirs(listOf("src/test/java"))
     java.exclude(
+        "fr/marcy/nocturne/game/ArenaSeatingTest.java",
         "fr/marcy/nocturne/simulation/persistence/**",
         "fr/marcy/nocturne/connected/**",
         "fr/marcy/nocturne/gui/**",
@@ -70,4 +71,13 @@ tasks.register<Test>("engineTest") {
     group = "verification"
     testClassesDirs = engineTest.output.classesDirs
     classpath = engineTest.runtimeClasspath
+}
+
+tasks.register<JavaExec>("simulationCampaign") {
+    group = "verification"
+    description = "Runs a seeded comparative campaign of headless bot games and exports CSV reports."
+    classpath = engine.runtimeClasspath
+    mainClass = "fr.marcy.nocturne.simulation.engine.CampaignCli"
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    maxHeapSize = "512m"
 }

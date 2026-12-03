@@ -69,11 +69,26 @@ class BotPolicyTest {
     }
 
     @Test
+    void anAbandonedVotersBallotStopsCountingButTheRavenMarkRemains() {
+        var policy = new BotPolicy(BotBehavior.STRATEGIC, 8L, 1, false, BotPolicy.Version.V1);
+        policy.observe(new GameEvent("phase", null, Map.of("phase", GamePhase.DAY_DISCUSSION.name())));
+        policy.observe(new GameEvent("raven", null, Map.of("player", "Beta")));
+        policy.observe(new GameEvent("phase", null, Map.of("phase", GamePhase.DAY_VOTE.name())));
+        policy.observe(new GameEvent("vote", null, Map.of("voter", "Alpha", "target", "Beta")));
+        policy.observe(new GameEvent("vote", null, Map.of("voter", "Gamma", "target", "Beta")));
+        assertEquals(Map.of("Beta", 4), policy.publicVotes());
+        policy.observe(new GameEvent("death", null, Map.of("player", "Alpha", "cause", "ABANDON")));
+        assertEquals(Map.of("Beta", 3), policy.publicVotes());
+        policy.observe(new GameEvent("death", null, Map.of("player", "Gamma", "cause", "ABANDON")));
+        assertEquals(Map.of("Beta", 2), policy.publicVotes());
+    }
+
+    @Test
     void strategicWitchUsesPoisonOnEnemyPublicSuspectOrFromNightTwo() {
         List<Candidate> targets = List.of(ALPHA, BETA, GAMMA);
         Map<ActionType, List<Candidate>> poisonOnly = Map.of(ActionType.POISON, targets);
 
-        BotPolicy witch = new BotPolicy(BotBehavior.STRATEGIC, 123L, 1, true);
+        BotPolicy witch = new BotPolicy(BotBehavior.STRATEGIC, 123L, 1, true, BotPolicy.Version.V1);
         witch.observe(new GameEvent("role", ACTOR, Map.of("role", RoleId.WITCH.name())));
 
         // Night 1 without known enemy or public accusation: saves death potion.
@@ -128,6 +143,62 @@ class BotPolicyTest {
     }
 
     @Test
+    void observationsDoNotExposeIndividualBallotsOrAnotherPlayersVision() {
+        var witch = strategic(1, RoleId.WITCH);
+        phase(witch, GamePhase.DAY_VOTE);
+        BotPolicy.observePublic(new GameEvent("vote", null, Map.of("voter", "Beta", "target", "Alpha")),
+                true, List.of(witch));
+        var anotherPlayersVision = new GameEvent("inspect", BETA.id(), Map.of("target", "Alpha", "role", "WEREWOLF"));
+        BotPolicy.observePublic(anotherPlayersVision, true, List.of(witch));
+        witch.observePrivate(ACTOR, anotherPlayersVision);
+
+        assertTrue(witch.publicVotes().isEmpty());
+        assertNull(witch.choose(GamePhase.NIGHT_ACTIONS, 1, ACTOR, Map.of(ActionType.POISON, List.of(ALPHA))));
+    }
+
+    @Test
+    void strategicWitchRetainsPublishedEliminationTalliesAcrossNights() {
+        var witch = strategic(1, RoleId.WITCH);
+        phase(witch, GamePhase.MAYOR_ELECTION);
+        result(witch, "Alpha : 9 · Beta : 1");
+        var options = Map.of(ActionType.POISON, List.of(ALPHA, BETA, GAMMA));
+        assertNull(witch.choose(GamePhase.NIGHT_ACTIONS, 1, ACTOR, options));
+        phase(witch, GamePhase.DAY_VOTE);
+        result(witch, "Alpha : 1 · Beta : 8 · Gamma : 1");
+        phase(witch, GamePhase.NIGHT_TRANSITION);
+        phase(witch, GamePhase.DAWN);
+        assertEquals(List.of(BETA.id()), witch.choose(GamePhase.NIGHT_ACTIONS, 2, ACTOR, options).targets());
+    }
+
+    @Test
+    void boldWolfCanDistanceItselfFromAnExposedPackmateButPrudentWolfKeepsCoveringIt() {
+        var bold = strategic(3, RoleId.WEREWOLF);
+        var prudent = strategic(1, RoleId.WEREWOLF);
+        for (var bot : List.of(bold, prudent)) {
+            bot.observePrivate(ACTOR, new GameEvent("pack", ACTOR, Map.of("members", "Self, Alpha")));
+            phase(bot, GamePhase.DAY_VOTE);
+            result(bot, "Alpha : 4 · Beta : 1 · Gamma : 5");
+        }
+        var options = Map.of(ActionType.VOTE, List.of(ALPHA, BETA));
+        assertEquals(List.of(ALPHA.id()), bold.choose(GamePhase.DAY_VOTE, 2, ACTOR, options).targets());
+        assertEquals(List.of(BETA.id()), prudent.choose(GamePhase.DAY_VOTE, 2, ACTOR, options).targets());
+    }
+
+    private static BotPolicy strategic(int seat, RoleId role) {
+        var bot = new BotPolicy(BotBehavior.STRATEGIC, 7, seat);
+        bot.observePrivate(ACTOR, new GameEvent("role", ACTOR, Map.of("role", role.name())));
+        return bot;
+    }
+
+    private static void phase(BotPolicy bot, GamePhase phase) {
+        BotPolicy.observePublic(new GameEvent("phase", null, Map.of("phase", phase.name())), true, List.of(bot));
+    }
+
+    private static void result(BotPolicy bot, String totals) {
+        BotPolicy.observePublic(new GameEvent("vote-results", null, Map.of("totals", totals)), true, List.of(bot));
+    }
+
+    @Test
     void loverIsProtectedAgainstAllHostileActionsAndFavoredInMayorElection() {
         Candidate selfCandidate = new Candidate(ACTOR, "Self");
         List<Candidate> candidates = List.of(ALPHA, BETA, selfCandidate);
@@ -150,7 +221,7 @@ class BotPolicyTest {
                         ActionType.RAVEN
                 )) {
                     for (int i = 0; i < 20; i++) {
-                        Decision decision = policy.choose(GamePhase.NIGHT_ACTIONS, 2, ACTOR, Map.of(hostile, candidates));
+                        Decision decision = policy.choose(GamePhase.NIGHT_ACTIONS, 3, ACTOR, Map.of(hostile, candidates));
                         assertNotNull(decision);
                         assertEquals(List.of(BETA.id()), decision.targets(),
                                 behavior + " (vary=" + vary + ") ne doit jamais cibler son amoureux sur " + hostile);

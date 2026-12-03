@@ -96,7 +96,15 @@ public final class GameSession {
     public boolean join(UUID id,String name){
         Objects.requireNonNull(id);Objects.requireNonNull(name);
         Participant existing=participants.get(id);
-        if(existing!=null){existing.connected(true);existing.name(name);disconnected.remove(id);emit("reconnect",null,"player",name);return true;}
+        if(existing!=null){
+            existing.name(name);
+            if(!existing.connected()){
+                existing.connected(true);
+                disconnected.remove(id);
+                emit("reconnect",null,"player",name);
+            }
+            return true;
+        }
         if(phase()!=GamePhase.IDLE&&phase()!=GamePhase.LOBBY)return false;
         if(participants.size()>=24)return false;
         participants.put(id,new Participant(id,name));
@@ -111,10 +119,10 @@ public final class GameSession {
     }
     public boolean ready(UUID id,boolean value){Participant p=participants.get(id);if(phase()!=GamePhase.LOBBY||p==null)return false;p.ready(value);return true;}
     public void disconnect(UUID id){
-        Participant p=participants.get(id);if(p==null)return;
+        Participant p=participants.get(id);if(p==null||!p.connected())return;
         p.connected(false);
         if(phase()==GamePhase.LOBBY||phase()==GamePhase.IDLE){leaveLobby(id);return;}
-        if(active()&&p.alive()){disconnected.putIfAbsent(id,rules.reconnectGraceSeconds());emit("disconnect",null,"player",p.name());}
+        if(active()&&p.alive()){disconnected.put(id,rules.reconnectGraceSeconds());emit("disconnect",null,"player",p.name());}
     }
     public void start(Map<RoleId,Integer> counts){
         start(counts, Map.of());
@@ -154,12 +162,15 @@ public final class GameSession {
     public void tick(){
         if(phase()==GamePhase.PAUSED||phase()==GamePhase.IDLE||phase()==GamePhase.LOBBY)return;
         int prevReview=reviewSeconds;
-        if(active()){
+        if(active()&&!disconnected.isEmpty()){
             List<NightActionResolver.Death> abandoned=new ArrayList<>();
-            for(UUID id:new ArrayList<>(disconnected.keySet())){
-                int left=disconnected.get(id)-1;
-                if(left<=0){disconnected.remove(id);if(alive(id))abandoned.add(new NightActionResolver.Death(id,DeathCause.ABANDON));}
-                else disconnected.put(id,left);
+            var entries=disconnected.entrySet().iterator();
+            while(entries.hasNext()){
+                var entry=entries.next();
+                UUID id=entry.getKey();
+                int left=entry.getValue()-1;
+                if(left<=0){entries.remove();if(alive(id))abandoned.add(new NightActionResolver.Death(id,DeathCause.ABANDON));}
+                else entry.setValue(left);
             }
             if(!abandoned.isEmpty()){
                 GamePhase prevPhase=phase();
@@ -351,7 +362,8 @@ public final class GameSession {
         if(leaders.size()>1&&!electionRunoff){
             electionRunoff=true;votes=new VoteManager(livingIds(),leaders);enter(GamePhase.TIE_BREAK,rules.duration("tie-break"));return;
         }
-        List<UUID> choices=leaders.isEmpty()?livingIds():leaders;
+        List<UUID> choices=leaders.isEmpty()?List.copyOf(votes.candidates()):leaders;
+        if(choices.isEmpty())choices=livingIds();
         if(!choices.isEmpty()){
             mayor=deterministicChoice(choices);emit("mayor",null,"player",name(mayor));
         }
@@ -372,9 +384,14 @@ public final class GameSession {
         emit("vote-results",null,"totals",totals,"result",leaders.isEmpty()?"aucune cible":leaders);
     }
     private UUID deterministicChoice(List<UUID> choices){
-        List<UUID> sorted=choices.stream().sorted().toList();UUID selected=sorted.get(random.nextInt(sorted.size()));
-        auditTrail.add(new AuditRecord("deterministic-choice",selected,seed,revision));
-        emit("deterministic-choice",null,"player",name(selected));return selected;
+        List<UUID> sorted = choices.stream().sorted().toList();
+        // Keep the seeded sequence stable for later choices, even with one candidate.
+        UUID selected = sorted.get(random.nextInt(sorted.size()));
+        if (sorted.size() > 1) {
+            auditTrail.add(new AuditRecord("deterministic-choice", selected, seed, revision));
+            emit("deterministic-choice", null, "player", name(selected));
+        }
+        return selected;
     }
     private void timeout(){
         switch(phase()){
@@ -481,6 +498,7 @@ public final class GameSession {
         participants.values().removeIf(p->!p.connected());participants.values().forEach(Participant::reset);
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
+        auditTrail.clear();random.setSeed(seed);
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
     private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}

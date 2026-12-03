@@ -19,6 +19,15 @@ import java.util.UUID;
 
 /** A bot receives only its own events, public events and its legal action candidates. */
 public final class BotPolicy {
+    public enum Version {
+        V1, V2;
+
+        public static final Version CURRENT = V2;
+    }
+
+    private enum Temperament { PRUDENT, COOPERATIVE, BOLD }
+    private static final Temperament[] TEMPERAMENTS = Temperament.values();
+
     public record Candidate(UUID id, String name) {}
     public record Decision(ActionType action, List<UUID> targets) {}
 
@@ -26,6 +35,9 @@ public final class BotPolicy {
     private final Random random;
     private final int seat;
     private final boolean varyChoices;
+    private final Version version;
+    private final Temperament temperament;
+    private final Map<String, Integer> pressure = new HashMap<>();
     private final Map<String, RoleId> inspected = new HashMap<>();
     private final Set<String> pack = new HashSet<>();
     private final Map<String, String> packVotes = new LinkedHashMap<>();
@@ -34,6 +46,7 @@ public final class BotPolicy {
     private final Set<String> deadPlayers = new HashSet<>();
     private RoleId role;
     private String lover;
+    private String captain;
     private GamePhase observedPhase;
     private GamePhase lastVotePhase;
 
@@ -42,13 +55,81 @@ public final class BotPolicy {
     }
 
     public BotPolicy(BotBehavior behavior, long seed, int seat, boolean varyChoices) {
+        this(behavior, seed, seat, varyChoices, Version.CURRENT);
+    }
+
+    public BotPolicy(BotBehavior behavior, long seed, int seat, boolean varyChoices, Version version) {
         this.behavior = behavior;
         this.random = new Random(seed);
         this.seat = seat;
         this.varyChoices = varyChoices;
+        this.version = java.util.Objects.requireNonNull(version);
+        this.temperament = TEMPERAMENTS[Math.floorMod(seat - 1, TEMPERAMENTS.length)];
     }
 
-    public void observe(GameEvent event) {
+    /** Project an internal event onto the public observations available at the table. */
+    public static void observePublic(GameEvent event, boolean revealDeadRoles, Iterable<BotPolicy> bots) {
+        if (event.recipient() != null) return;
+        Map<String, String> values = event.values();
+        switch (event.key()) {
+            case "vote-results" -> {
+                Map<String, Integer> totals = null;
+                for (BotPolicy bot : bots) {
+                    if (bot.version != Version.V2 || bot.behavior != BotBehavior.STRATEGIC
+                            || bot.observedPhase != GamePhase.DAY_VOTE) continue;
+                    if (totals == null) totals = parsePublishedTotals(values.getOrDefault("totals", ""));
+                    bot.rememberScrutiny(totals);
+                }
+            }
+            case "phase" -> {
+                String phase = values.get("phase");
+                if (phase != null) publish(new GameEvent("phase", null, Map.of("phase", phase)), bots);
+            }
+            case "death" -> {
+                String player = values.get("player");
+                if (!validPlayerName(player)) return;
+                String role = revealDeadRoles ? values.get("role") : null;
+                publish(new GameEvent("death", null, role == null ? Map.of("player", player)
+                        : Map.of("player", player, "role", role)), bots);
+            }
+            case "mayor", "raven", "return-lobby" -> publish(event, bots);
+            default -> { }
+        }
+    }
+
+    private static void publish(GameEvent event, Iterable<BotPolicy> bots) {
+        for (BotPolicy bot : bots) bot.observe(event);
+    }
+
+    private static Map<String, Integer> parsePublishedTotals(String text) {
+        Map<String, Integer> totals = new HashMap<>();
+        for (String entry : text.split(" · ")) {
+            int separator = entry.lastIndexOf(" : ");
+            if (separator <= 0) continue;
+            try {
+                int votes = Integer.parseInt(entry.substring(separator + 3));
+                if (votes > 0 && votes <= 26) totals.put(entry.substring(0, separator), votes);
+            } catch (NumberFormatException ignored) {
+                // Ignore an unrecognized display entry.
+            }
+        }
+        return totals;
+    }
+
+    private void rememberScrutiny(Map<String, Integer> totals) {
+        pressure.replaceAll((name, previous) -> previous / 2);
+        int total = totals.values().stream().mapToInt(Integer::intValue).sum();
+        if (total == 0) return;
+        totals.forEach((name, votes) -> {
+            if (!deadPlayers.contains(name)) pressure.merge(name, 24 * votes / total, Integer::sum);
+        });
+    }
+
+    public void observePrivate(UUID actor, GameEvent event) {
+        if (actor != null && actor.equals(event.recipient())) observe(event);
+    }
+
+    void observe(GameEvent event) {
         if (event == null || event.key() == null) return;
         Map<String, String> values = event.values();
         switch (event.key()) {
@@ -70,6 +151,7 @@ public final class BotPolicy {
                 }
             }
             case "lovers" -> lover = values.get("partner");
+            case "mayor" -> captain = values.get("player");
             case "selection", "pack-changed" -> {
                 String voter = values.get("voter");
                 String target = values.get("target");
@@ -86,7 +168,7 @@ public final class BotPolicy {
                 if (voter != null) packVotes.remove(voter);
             }
             case "vote" -> {
-                if (!isMayorVote(observedPhase)) {
+                if (version == Version.V1 && !isMayorVote(observedPhase)) {
                     String voter = values.get("voter");
                     String target = values.get("target");
                     if (voter != null) {
@@ -111,9 +193,12 @@ public final class BotPolicy {
                 String dead = values.get("player");
                 if (validPlayerName(dead)) {
                     deadPlayers.add(dead);
+                    pressure.remove(dead);
+                    if (dead.equals(captain)) captain = null;
                     packVotes.remove(dead);
                     packVotes.values().removeIf(dead::equals);
-                    dayBallots.remove(dead);
+                    String deadVoterTarget = dayBallots.remove(dead);
+                    if (deadVoterTarget != null) decrementPublicVote(deadVoterTarget);
                     dayBallots.values().removeIf(dead::equals);
                     publicVotes.remove(dead);
                 }
@@ -193,7 +278,8 @@ public final class BotPolicy {
             boolean loved = candidate.name().equals(lover);
             boolean knownAlly = knownAlly(candidate);
             if (self || loved || knownAlly) continue;
-            if (enemy(candidate) || publicVotes.getOrDefault(candidate.name(), 0) > 0 || night >= 2) {
+            int reserveUntil = version == Version.V2 && temperament == Temperament.PRUDENT ? 3 : 2;
+            if (enemy(candidate) || suspicion(candidate) > 0 || night >= reserveUntil) {
                 return true;
             }
         }
@@ -215,7 +301,7 @@ public final class BotPolicy {
     }
 
     private Candidate strategic(List<Candidate> candidates, UUID actor, GamePhase phase, ActionType action) {
-        if (action == ActionType.CUPID) return standard(candidates, actor, phase, action);
+        if (version == Version.V1 && action == ActionType.CUPID) return standard(candidates, actor, phase, action);
         List<Candidate> pool = candidates;
         if (lover != null && isHostile(phase, action)) {
             List<Candidate> nonLover = candidates.stream().filter(candidate -> !candidate.name().equals(lover)).toList();
@@ -226,15 +312,54 @@ public final class BotPolicy {
         int tied = 0;
         for (Candidate candidate : pool) {
             int next = score(candidate, actor, phase, action);
+            if (version == Version.V2) next += strategicAdjustment(candidate, actor, phase, action) + random.nextInt(3);
             if (next > score) {
                 best = candidate;
                 score = next;
                 tied = 1;
-            } else if (varyChoices && next == score && random.nextInt(++tied) == 0) {
+            } else if ((version == Version.V2 || varyChoices) && next == score && random.nextInt(++tied) == 0) {
                 best = candidate;
             }
         }
         return best;
+    }
+
+    private int strategicAdjustment(Candidate candidate, UUID actor, GamePhase phase, ActionType action) {
+        int suspicion = Math.min(12, suspicion(candidate));
+        boolean listedAsCaptain = candidate.name().equals(captain);
+        boolean wolf = role != null && role.isWolf();
+        boolean self = candidate.id().equals(actor);
+        boolean ally = knownAlly(candidate);
+        int herd = switch (temperament) {
+            case PRUDENT -> suspicion / 2;
+            case COOPERATIVE -> suspicion;
+            case BOLD -> suspicion > 3 ? 3 : suspicion;
+        };
+        return switch (action) {
+            case CUPID -> self ? -10 : 0;
+            case INSPECT -> inspected.containsKey(candidate.name()) ? -20 : herd + (listedAsCaptain ? 3 : 0);
+            case PROTECT, SUCCESSOR -> (listedAsCaptain ? 3 : 0) - herd / 2;
+            case HEAL -> -herd / 2;
+            case POISON, SHOOT, RAVEN -> ally ? 0 : herd;
+            case WHITE_KILL -> (listedAsCaptain ? 5 : 0) + (12 - suspicion) / 3;
+            case PACK_VOTE -> (listedAsCaptain ? 4 : 0) + (12 - suspicion) / 3;
+            case VOTE -> {
+                if (isMayorVote(phase)) yield -herd / 3;
+                if (role == RoleId.JESTER && self && lover == null) yield herd;
+                if (wolf && ally && !candidate.name().equals(lover)
+                        && phase == GamePhase.DAY_VOTE && pressure.getOrDefault(candidate.name(), 0) >= 9
+                        && temperament == Temperament.BOLD) {
+                    // Distance the pack from a partner who drew a clear majority at an earlier ballot.
+                    yield 29;
+                }
+                yield ally ? 0 : herd;
+            }
+        };
+    }
+
+    private int suspicion(Candidate candidate) {
+        String name = candidate.name();
+        return publicVotes.getOrDefault(name, 0) + (version == Version.V2 ? pressure.getOrDefault(name, 0) : 0);
     }
 
     private int score(Candidate candidate, UUID actor, GamePhase phase, ActionType action) {
@@ -363,5 +488,7 @@ public final class BotPolicy {
         dayBallots.clear();
         publicVotes.clear();
         deadPlayers.clear();
+        pressure.clear();
+        captain = null;
     }
 }

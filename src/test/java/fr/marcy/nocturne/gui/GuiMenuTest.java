@@ -3,11 +3,15 @@ package fr.marcy.nocturne.gui;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.presentation.TextLayout;
+import fr.marcy.nocturne.role.RoleId;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,6 +119,69 @@ class GuiMenuTest {
         assertEquals("Victoire du Village", GameController.outcomeName("VILLAGE"));
         assertEquals("Victoire de la meute", GameController.outcomeName("WOLVES"));
         assertEquals("Égalité", GameController.outcomeName("DRAW"));
+    }
+
+    @Test
+    void journalOnlyShowsPotionsForTheWitchAndRemembersTheLover() {
+        GameSession session = new GameSession(GameRules.defaults(), 18L);
+        UUID actor = UUID.randomUUID(), partner = UUID.randomUUID();
+        session.join(actor, "Aube");
+        session.join(partner, "Minuit");
+        var player = session.participants().get(actor);
+        player.assign(RoleId.VILLAGER);
+        player.link(partner);
+        assertEquals(List.of("Votre rôle", "Vous êtes vivant.", "Votre partenaire : Minuit"),
+                PlayerMenu.roleLore(session, player, "Votre rôle"));
+
+        player.assign(RoleId.WITCH);
+        player.consumeLife();
+        var lore = PlayerMenu.roleLore(session, player, "Votre rôle");
+        assertTrue(lore.contains("Potion de vie : épuisée"));
+        assertTrue(lore.contains("Potion de mort : disponible"));
+    }
+
+    @Test
+    void theJournalListsPackNamesOnlyForWolvesAndOmitsTheWhiteWolfsIdentity() {
+        GameSession game = new GameSession(GameRules.defaults(), 8L);
+        UUID ordinary = new UUID(0, 1), white = new UUID(0, 2), outsider = new UUID(0, 3);
+        game.join(ordinary, "Astre");
+        game.join(white, "Neige");
+        game.join(outsider, "Lanterne");
+        var participants = game.participants();
+        participants.get(ordinary).assign(RoleId.WEREWOLF);
+        participants.get(white).assign(RoleId.WHITE_WOLF);
+        participants.get(outsider).assign(RoleId.SEER);
+        assertEquals(List.of("Vous êtes vivant.", "Votre meute : Neige"),
+                PlayerMenu.roleLore(game, participants.get(ordinary), "Description").subList(1, 3));
+        assertEquals(List.of("Description", "Vous êtes vivant."),
+                PlayerMenu.roleLore(game, participants.get(outsider), "Description"));
+    }
+
+    @Test
+    void journalTimerIsPrivateAtNightAndPublicAtTheElection() {
+        GameSession game = new GameSession(GameRules.acceleratedDefaults(), 12L);
+        UUID wolf = new UUID(0, 1), villager = new UUID(0, 2);
+        for (int i = 1; i <= 6; i++) {
+            UUID id = new UUID(0, i);
+            game.join(id, "Habitant " + i);
+            game.ready(id, true);
+        }
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5), Map.of(wolf, RoleId.WEREWOLF));
+        game.tick();
+        var waiting = PlayerMenu.statusLore(game, villager, "La nuit tombe");
+        game.tick();
+        assertEquals(GamePhase.NIGHT_ACTIONS, game.phase());
+        assertEquals(waiting, PlayerMenu.statusLore(game, villager, "Pouvoirs nocturnes"));
+        assertTrue(PlayerMenu.statusLore(game, wolf, "Pouvoirs nocturnes").stream()
+                .anyMatch(text -> text.startsWith("Temps restant")));
+        game.pause();
+        assertFalse(PlayerMenu.statusLore(game, wolf, "Partie en pause").stream()
+                .anyMatch(text -> text.startsWith("Temps restant")));
+        game.resume();
+        for (int tick = 0; tick < 10 && game.phase() != GamePhase.MAYOR_ELECTION; tick++) game.tick();
+        assertEquals(GamePhase.MAYOR_ELECTION, game.phase());
+        assertTrue(PlayerMenu.statusLore(game, villager, "Élection du Capitaine").stream()
+                .anyMatch(text -> text.startsWith("Temps restant")));
     }
 
     private static void withMockServer(Runnable test) throws Exception {

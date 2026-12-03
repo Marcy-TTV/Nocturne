@@ -4,7 +4,7 @@ Environnement réellement utilisé : Oracle JDK **25.0.5.0.3**, Gradle **9.8.2**
 Les archives et le wrapper Gradle ont été vérifiés avec leurs SHA-256 officiels. L'archive Oracle versionnée utilisée par `tools/setup-cloud.sh` a été téléchargée intégralement et vérifiée ; son SHA-256 correspond au JDK installé.
 
 ```sh
-cd /workspace/Loup-Garou-Marcy
+cd /workspace/Nocturne
 bash tools/setup-cloud.sh
 ```
 

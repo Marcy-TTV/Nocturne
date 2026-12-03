@@ -1,5 +1,65 @@
 # État de validation
 
+## Évolution des stratégies et de l’expérience
+
+La campagne autonome a terminé naturellement **100 000 parties sur 100 000**, sans exception ni dépassement des limites, en **105,806 s** sur deux threads. Les 190 groupes contiennent chacun 526 ou 527 parties, de 6 à 24 joueurs, avec des compositions équilibrées et aléatoires, les quatre comportements courants et le comportement stratégique historique. La graine de départ est `20261203`. Les résultats globaux comptent 36 866 victoires du Village, 52 844 de la Meute, 8 991 du Loup Blanc, 561 des Amoureux et 738 matchs nuls. La moyenne est de 853,4 secondes virtuelles, avec un maximum de 2 628 secondes.
+
+| Indicateur, 20 000 parties stratégiques par version | V1 | V2 |
+| --- | ---: | ---: |
+| Village | 48,46 % | 17,09 % |
+| Meute | 43,62 % | 63,77 % |
+| Loup Blanc | 7,30 % | 15,76 % |
+| Amoureux | 0,09 % | 2,39 % |
+| Match nul | 0,55 % | 1,01 % |
+| Durée virtuelle moyenne | 850,3 s | 785,6 s |
+
+Dans 21 des 38 groupes stratégiques V2, la Meute dépasse le seuil d’attention de 65 %. Le cas le plus marqué est la composition équilibrée à 17 joueurs, avec **472 victoires de la Meute sur 526**, contre 264 sur 526 en V1. Les groupes appariés partagent des graines, et tous les sièges d’une partie emploient la même politique. Le contraste mesure la sensibilité du résultat aux comportements simulés. Il ne justifie à lui seul ni une modification des règles ni un classement de la force des stratégies en face-à-face. Les parties avec débat humain et les parties à politiques mixtes restent à étudier.
+
+Le test d’invariants rejoue **264 parties moteur**, de 3 à 24 joueurs. Il vérifie les phases, les votes, les actions acceptées et refusées, les événements privés, les déconnexions et reconnexions, et l’isolation des parties successives. Le stockage des rapports est aussi testé avec une panne d’écriture et des écritures en attente pour le même identifiant.
+
+La compilation finale et les suites passent avec Java 25, Gradle 9.8.2 et l’API Paper verrouillée. La suite Java passe de **189 à 204 tests**, dont **149** vérifiables avec le moteur seul. Les **9 tests Node** passent. Zéro échec et zéro test ignoré.
+
+Pour isoler le coût de la trace, cinq lots appariés de 500 parties stratégiques V2 à 24 joueurs ont été mesurés sous Java 25 après échauffement. Désactiver la trace fait passer le temps CPU médian du thread de **2,0831 à 1,9315 ms par partie** (−7,3 %) et les allocations de **2 621,71 à 2 127,79 Kio par partie** (−18,8 %). Les issues et temps virtuels concordent pour les mêmes graines. Le laboratoire interactif continue de produire sa trace complète.
+
+Les vérifications Paper de l’ancienne campagne restent historiques. Le rendu des titres, des sons, des menus et des hologrammes de cette évolution doit être vérifié dans le client officiel. Les comptes à rebours privés sont masqués dans l’interface commune. La durée totale de la nuit peut encore donner des indices puisque les tours sans action sont sautés.
+
+Les commandes et les fichiers de résultats sont décrits dans [LABORATOIRE.md](LABORATOIRE.md).
+
+## Préparation de la mise en production
+
+L’instance de recette a été préparée dans `/workspace/scratch/nocturne-paper-242`, hors du dépôt. Elle est configurée pour Paper **26.3 build 242**, Java 25, `127.0.0.1:25576`, 30 connexions et un pont de bots local avec 24 profils. Le JAR Nocturne est placé dans son dossier `plugins/`. L’EULA a été acceptée pour cette instance.
+
+| Niveau | Vérifications de ce cycle |
+| --- | --- |
+| Tests unitaires et moteur autonome | Règles, égalités, reconnexions, partie successive, lot de votes, replays anciens et nouveaux, retour des joueurs après un refus de téléportation simulé avec l’API Bukkit |
+| Intégration de composants | Lecture et écriture YAML réelles, pont HTTP local et lanceur Node. Le serveur HTTP de test du lanceur modélise le pont. |
+| Intégration Paper et clients Minecraft | **Bloquée**. Le proxy a refusé le téléchargement officiel sur `fill-data.papermc.io` avec HTTP 403. L’ajout de ce domaine et des domaines de démarrage Mojang n’a pas été approuvé. Il n’y a eu ni lancement de Paper ni mesure TPS, MSPT, mémoire ou CPU de Paper dans ce cycle. |
+| Validation humaine | Vérifier la durée et la lisibilité réelles des titres, le rendu des menus et du pack, les sons, ainsi que l’expérience de reconnexion depuis le client officiel. |
+
+`./gradlew --offline clean build engineTest` et `pnpm test` ont réussi. La suite Java passe de 186 à **189 tests**, dont **139** dans la suite autonome. Les campagnes de 1 000 et 10 000 parties de 6 à 24 joueurs ont été réexécutées. Les **9 tests Node** passent. Aucun échec et aucun test ignoré. La copie du JAR dans `plugins/` est identique à l’artefact compilé.
+
+Les votes mettent à jour les compteurs immédiatement et déclenchent au plus une sérialisation groupée après cinq battements de l’horloge serveur. Une victoire, une récompense individuelle ou l’arrêt propre force la sauvegarde des votes en attente. Un arrêt brutal peut perdre le lot non encore écrit. Sur un fichier synthétique de 182 878 caractères (1 000 joueurs et 1 000 parties), la médiane de 25 lots sous Java 25 est de **393 ms CPU pour 24 sérialisations**, contre **27,7 ms pour une**. Ce microbenchmark mesure la sérialisation YAML seule.
+
+Les nouveaux rapports écrivent `format-version: 2` et enregistrent la version de la stratégie des bots. Les rapports sans version et ceux au format 1 utilisent la stratégie `V1`. Si leurs anciens réglages omettent le mode accéléré, des durées incompatibles avec le mode normal permettent de le retrouver. Lorsque les durées conviennent aux deux modes, le mode normal reste le choix historique. Un format ou une version de stratégie inconnus sont signalés dans les logs et le fichier reste intact. Le rejeu applique la stratégie enregistrée et utilise le moteur et les scénarios du binaire courant.
+
+Pour reprendre la recette, vérifier le SHA-256 officiel du serveur Paper avant le démarrage (`fc704a4510a2744bab90a6770336b202038e60333e37f24af8027ee948935d20`). Démarrer depuis le dossier isolé avec `java -Xms512m -Xmx2g -Dnocturne.localOfflineBots=true -Dnocturne.acceleratedTest=true -jar paper.jar --nogui`, puis lancer `node tools/connected-bots/nocturne-bots.cjs --local /workspace/scratch/nocturne-paper-242/bots.local.json` depuis le dépôt. Préparer l’arène en administrateur et lancer successivement les formats classique et 24 bots avec administrateur spectateur. Relever TPS et MSPT avec `spark tps`, le RSS et le CPU du processus Java à intervalles réguliers, et le tas avec `jcmd <pid> GC.heap_info`, au repos puis pendant une partie. Arrêter le processus de bots avant le lancement puis en pleine partie et vérifier la libération du lobby. Faire une tentative de départ avec un écouteur de test qui annule le déplacement vers un siège, puis vérifier la remise en place des joueurs et la réussite d’une nouvelle tentative.
+
+## Stabilisation du 3 décembre 2026
+
+Exécution sous Linux avec Java 25, Gradle 9.8.2 et l’API Paper 26.3 verrouillée. La référence correspond au commit `de9ffb8`. Tous les tests des deux exécutions ont passé, sans test ignoré.
+
+| Vérification | Référence | Après corrections |
+| --- | ---: | ---: |
+| Suite Java complète | 169 | 186 |
+| Suite autonome du moteur, incluse dans la suite Java | 135 | 139 |
+| Suite Node du client connecté | 8 | 9 |
+
+`./gradlew --offline clean build engineTest` a produit le JAR. Les campagnes de 1 000 et 10 000 parties couvrent les effectifs de 6 à 24 joueurs. Le rejeu d’un rapport YAML de 24 bots a reproduit le journal et les vainqueurs. Le pack a été régénéré à l’identique et son ZIP a passé le contrôle d’intégrité.
+
+Les mesures Java 25 ont porté sur le moteur autonome. Le scénario à 24 joueurs sans action passe de 166,38 à 150,17 octets alloués par pas de simulation en médiane sur trois JVM par version. Pour des lots de 100 rapports de 651 lignes, les médianes du CPU appelant de `saveLater` passent de 1,25–1,33 ms à 1–2 µs par rapport. La médiane du lot complet, écritures comprises, passe d’environ 141 à 185 ms.
+
+Les recettes Paper ci-dessous décrivent les campagnes précédentes. Ce cycle a utilisé l’API Paper pour compiler et tester le plugin. La recette en jeu reste à rejouer, notamment les reconnexions, les échecs de restauration et les cinématiques. Pendant cette recette, vérifier aussi qu’un objet tenu au curseur reste dans l’inventaire lors d’un `/nocturne join` et qu’un `/nocturne leave` dont la restauration échoue préserve l’inventaire en attente d’une nouvelle tentative.
+
 ## Synthèse de la validation locale (Paper 26.3 + Java 25)
 
 Le projet compile intégralement et produit `build/libs/Nocturne-1.0.0-dev.jar` avec **Java 25** (Temurin `25.0.5+8` dans `.tools/`) et **Gradle 9.8.2** contre **Paper API `26.3.build.242-stable`** verrouillée par Gradle dependency locking.
@@ -53,7 +113,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 .\gradlew.bat build engineTest --rerun-tasks --console=plain
 
 # Suite unitaire du lanceur Node.js
-& "C:\Users\ahmed\AppData\Local\Nocturne\runtime\node.exe" --test tools\connected-bots\client.test.cjs
+node --test tools\connected-bots\client.test.cjs
 ```
 
 Les rapports XML détaillés sont générés sous `build/test-results/test/` et `build/test-results/engineTest/`, et le plugin compilé sous `build/libs/Nocturne-1.0.0-dev.jar`.
@@ -69,3 +129,4 @@ Les rapports XML détaillés sont générés sous `build/test-results/test/` et 
 Avant une ouverture publique avec de vrais joueurs :
 1. Vérifier visuellement depuis un client Minecraft Java 26.3 officiel l'ouverture des Dialogs natifs (`AdminDialogs`), la lisibilité des menus et, si activé, le téléchargement HTTPS du pack de ressources.
 2. Ajuster `dedicated-auto-join` (`true` sur serveur dédié Nocturne, `false` sur serveur multi-modes) et conserver `connected-bots.enabled: false` en production.
+3. Sur le serveur de test, appliquer l’effet `minecraft:health_boost` à un joueur et remplir ses points de vie au-delà de 20 avant son entrée dans Nocturne. Retirer l’effet pendant la session, puis quitter Nocturne. Vérifier que l’effet et les points de vie d’origine sont restaurés.

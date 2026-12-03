@@ -12,6 +12,10 @@ L'administrateur prépare une composition de 6 à 24 rôles. Chaque joueur reço
 
 Le premier soir attribue les rôles, puis commence la nuit. Les tours des rôles absents, morts ou dépourvus de cible valide (par exemple le tour de meute lorsqu'il ne reste que des loups en duel, ou le Loup Blanc seul loup survivant) sont automatiquement sautés. Le Journal n'offre que les actions encore autorisées. Le compte à rebours est affiché sans message de chat chaque seconde. Le bouton de passage permet de renoncer à son action.
 
+Le Journal conserve votre identité et, si Cupidon vous a lié à quelqu’un, le nom de votre partenaire. La Sorcière y retrouve l’état de ses deux potions. Une reprise après pause continue le compte à rebours sans rejouer la cinématique de la phase.
+
+La barre commune indique que le village dort. Le délai d’un pouvoir nocturne ou d’une dernière volonté apparaît au-dessus de la barre d’inventaire de la personne qui peut agir. L’**Almanach des rôles**, dans les règles du Journal, permet de consulter les pouvoirs avant de se déclarer prêt.
+
 Ordre nocturne : **Cupidon** la première nuit, **Salvateur**, **Voyante**, **meute**, **Loup Blanc** les nuits paires, **Sorcière**, **Corbeau**, puis résolution à l'aube. Les attaques sont des intentions : une cible n'est éliminée qu'à la résolution, après protection et sauvetage. Les morts, le chagrin des Amoureux, le Chasseur et la succession du Capitaine sont résolus avant la victoire.
 
 Au premier jour, une élection désigne le Capitaine s'il reste au moins trois vivants. Viennent ensuite la discussion et le vote du village. Le cycle recommence jusqu'à un résultat final. Une pause administrative suspend les compteurs ; une reprise conserve le temps restant.
@@ -55,12 +59,12 @@ La résolution complète des morts précède l'évaluation :
 4. La meute ordinaire gagne si au moins un Loup loyal survit, qu'aucun Blanc ni couple d'Amoureux de camps opposés ne conteste la victoire, et que les Loups loyaux vivants sont au moins aussi nombreux que les membres loyaux du Village vivants.
 5. La partie continue sinon ; l'absence de survivants conduit à une égalité.
 
-Les neutres et les Amoureux de camps opposés ne comptent pas dans le seuil des camps loyaux. La victoire déjà acquise d'un Bouffon est distinguée des vainqueurs du camp final. Le récapitulatif révèle les rôles à la fin, puis le lobby est réinitialisé.
+Les neutres et les Amoureux de camps opposés ne comptent pas dans le seuil des camps loyaux. La victoire déjà acquise d’un Bouffon est distinguée des vainqueurs du camp final. La chronique révèle les rôles à la fin. Elle reste accessible dans le Journal jusqu’au retour au lobby.
 
 ## Morts, chat et connexions
 
 Les morts passent spectateurs, ne votent plus et n'utilisent plus leurs pouvoirs ordinaires. Les messages des spectateurs restent séparés des vivants. La meute dispose d'un canal privé pendant son tour ; les autres vivants ne parlent pas publiquement pendant la nuit. Le chat du plugin ne contrôle ni les conversations Discord ni les autres logiciels.
 
-Une déconnexion (ou `/nocturne leave` en cours de partie) conserve rôle et place pendant le délai configuré, 60 secondes par défaut. La partie poursuit ses phases ; revenir à temps (ou exécuter `/nocturne join`) restitue la même identité. Si la partie s'achève pendant l'absence d'un joueur mort ou vivant, sa reconnexion restaure proprement son `GameMode` et son inventaire d'origine sans le laisser bloqué en spectateur. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l'abandon entraîne l'élimination sans tir du Chasseur.
+Une déconnexion (ou `/nocturne leave` en cours de partie) conserve rôle et place pendant le délai configuré, 60 secondes par défaut. La partie poursuit ses phases. En revenant à temps (ou avec `/nocturne join`), vous retrouvez la même identité, rappelée dans un message privé. Si la partie s'achève pendant l'absence d'un joueur mort ou vivant, sa reconnexion restaure son `GameMode` et son inventaire d'origine. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l'abandon entraîne l'élimination sans tir du Chasseur.
 
 Une coupure serveur ne reprend pas la nuit en cours. Le prochain démarrage doit ouvrir un lobby propre ; les statistiques déjà validées sont conservées. Le statut des vérifications de ces parcours figure dans [VALIDATION.md](docs/VALIDATION.md).

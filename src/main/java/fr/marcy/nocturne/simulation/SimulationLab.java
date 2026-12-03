@@ -5,11 +5,15 @@ import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GameEvent;
+import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.gui.PlayerMenu;
 import fr.marcy.nocturne.presentation.MessageService;
+import fr.marcy.nocturne.presentation.PhaseAnnouncements;
+import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.simulation.engine.BotPolicy.Version;
 import fr.marcy.nocturne.simulation.engine.SimulationRun;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset;
 import fr.marcy.nocturne.simulation.report.ReportStore;
@@ -39,7 +43,11 @@ import org.bukkit.scheduler.BukkitTask;
 public final class SimulationLab implements AutoCloseable {
     public static final String PERMISSION = "nocturne.admin";
     private static final int MAX_NIGHTS = 40;
-    private record Job(SimulationPreset preset, Scenario scenario, long seed) {}
+    private record Job(SimulationPreset preset, Scenario scenario, long seed, Version botPolicyVersion) {
+        Job(SimulationPreset preset, Scenario scenario, long seed) {
+            this(preset, scenario, seed, Version.CURRENT);
+        }
+    }
     private final JavaPlugin plugin;
     private final GameController real;
     private final ConfigService configuration;
@@ -128,7 +136,7 @@ public final class SimulationLab implements AutoCloseable {
         if (scenario == null && report.preset().human()) {
             throw new IllegalArgumentException("Une simulation avec joueur se relance depuis son preset. Les décisions humaines ne sont pas rejouées automatiquement.");
         }
-        begin(player, List.of(new Job(report.preset(), scenario, report.seed())));
+        begin(player, List.of(new Job(report.preset(), scenario, report.seed(), report.botPolicyVersion())));
     }
 
     private void checkStart(Player player) {
@@ -174,7 +182,7 @@ public final class SimulationLab implements AutoCloseable {
                 throw new IllegalStateException("Le joueur humain ne peut plus entrer dans la simulation.");
             }
             run = new SimulationRun(preset.rules(), job.seed(), preset.roleCounts(job.seed()),
-                    human == null ? null : owner, human == null ? null : human.getName(), preset.behavior());
+                    human == null ? null : owner, human == null ? null : human.getName(), preset.behavior(), job.botPolicyVersion());
             if (batchPaused) run.pause();
             if (human != null) {
                 practice = new Practice(run, human);
@@ -354,7 +362,7 @@ public final class SimulationLab implements AutoCloseable {
                         List<String> actions, List<String> assertions, List<String> errors) {
         SimulationReport report = new SimulationReport(UUID.randomUUID(), item.preset(),
                 item.scenario() == null ? null : item.scenario().id(), item.seed(), status, start, Instant.now(),
-                outcome, config, actions, assertions, errors);
+                outcome, config, actions, assertions, errors, item.botPolicyVersion());
         if (status != Status.NOT_RUN || latest == null) latest = report;
         UUID recipient = owner;
         long batch = batchNumber;
@@ -395,8 +403,12 @@ public final class SimulationLab implements AutoCloseable {
         if (practice == null || !practice.valid(practice.player)) return;
         Player player = practice.player;
         GameSession game = run.session();
-        player.sendActionBar(messages.status("Simulation · " + GameController.phaseName(game.phase()),
-                game.remainingSeconds()).color(NamedTextColor.GOLD));
+        GamePhase publicPhase = PhaseStatus.publicPhase(game.phase());
+        String phaseLabel = "Simulation · " + GameController.phaseName(publicPhase);
+        Component status = PhaseStatus.playerCountdown(game, owner)
+                ? messages.status(phaseLabel, game.remainingSeconds()) : Component.text(phaseLabel);
+        player.sendActionBar(status.color(NamedTextColor.GOLD));
+        practice.announcements.observe(game.night(), events);
         for (GameEvent event : events) {
             if (event.recipient() != null && !event.recipient().equals(owner)) continue;
             if (event.key().equals("role")) {
@@ -407,7 +419,7 @@ public final class SimulationLab implements AutoCloseable {
             } else if (!event.key().equals("phase") && !event.key().equals("return-lobby")) {
                 if (event.key().equals("vote") && event.recipient() == null && !configuration.bool("public-vote", true)) continue;
                 if (event.key().equals("death") && !configuration.bool("reveal-dead-roles", true)) {
-                    messages.send(player, "death.announced", event.values());
+                    messages.send(player, "death.announced", Map.of("player", event.values().getOrDefault("player", "")));
                     continue;
                 }
                 Map<String, String> values = new LinkedHashMap<>(event.values());
@@ -419,7 +431,8 @@ public final class SimulationLab implements AutoCloseable {
                 if (event.key().equals("game-end") && game.result() != null) {
                     String outcome = game.result().outcome().name().toLowerCase(Locale.ROOT).replace('_', '-');
                     boolean won = game.result().winners().contains(owner) || game.result().individualWinners().contains(owner);
-                    messages.title(player, "end." + outcome, won ? "end.you-won" : "end.you-lost", Map.of());
+                    messages.cinematic(player, "end." + outcome, "end.practice", Map.of(), game.remainingSeconds());
+                    messages.send(player, "events.game-end", Map.of("result", GameController.outcomeName(game.result().outcome().name())));
                     practice.sound(won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_BELL_USE, 0.7f, 1f);
                 } else {
                     messages.send(player, "events." + event.key(), values);
@@ -430,23 +443,35 @@ public final class SimulationLab implements AutoCloseable {
         ActionToken token = game.token();
         if (token.equals(presented)) return;
         presented = token;
-        switch (game.phase()) {
+        switch (publicPhase) {
             case NIGHT_TRANSITION -> {
-                messages.title(player, "night.title", "night.subtitle", Map.of("night", game.night()));
-                practice.sound(Sound.AMBIENT_CAVE, 0.3f, 0.8f);
+                if (practice.announcements.firstAnnouncement(publicPhase)) {
+                    messages.cinematic(player, "night.title", "night.subtitle", Map.of("night", game.night()), game.remainingSeconds());
+                    practice.sound(Sound.AMBIENT_CAVE, 0.3f, 0.8f);
+                }
             }
             case DAWN -> {
-                messages.title(player, "dawn.title", "dawn.subtitle", Map.of());
-                practice.sound(Sound.BLOCK_BELL_USE, 0.6f, 1f);
+                if (practice.announcements.firstAnnouncement(publicPhase)) {
+                    messages.cinematic(player, "dawn.title", "dawn.subtitle", Map.of(), game.remainingSeconds());
+                    practice.sound(Sound.BLOCK_BELL_USE, 0.6f, 1f);
+                }
             }
-            case DAY_VOTE -> messages.title(player, "vote.title", "vote.subtitle", Map.of());
+            case DAY_VOTE -> {
+                if (practice.announcements.firstAnnouncement(publicPhase)) {
+                    messages.cinematic(player, "vote.title", "vote.subtitle", Map.of(), game.remainingSeconds());
+                }
+            }
             default -> { }
         }
         boolean atPracticeMenu = practice.isViewing();
         boolean available = !game.availableActions(owner).isEmpty();
+        boolean repeatPrivatePhase = publicPhase == practice.presentedPhase && PhaseStatus.privateWindow(game.phase());
+        boolean wasActing = practice.wasActing;
+        practice.presentedPhase = publicPhase;
+        practice.wasActing = available;
         if (atPracticeMenu) {
             if (available) practice.menu.actions(player);
-            else practice.menu.open(player);
+            else if (!repeatPrivatePhase || wasActing) practice.menu.open(player);
         } else if (available && job.preset().interactive() && player.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
             practice.menu.actions(player);
         }
@@ -463,7 +488,10 @@ public final class SimulationLab implements AutoCloseable {
         private final SimulationRun game;
         private final Player player;
         private final PlayerMenu menu = new PlayerMenu(this);
+        private final PhaseAnnouncements announcements = new PhaseAnnouncements();
         private GuiMenu view;
+        private GamePhase presentedPhase;
+        private boolean wasActing;
 
         private Practice(SimulationRun game, Player player) { this.game = game; this.player = player; }
         private boolean valid(Player viewer) {

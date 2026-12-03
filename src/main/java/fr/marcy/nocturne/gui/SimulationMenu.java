@@ -217,7 +217,7 @@ public final class SimulationMenu implements AutoCloseable {
             lore.add(switch (policy) {
                 case RANDOM -> "Choisit une action et une cible parmi les possibilités légales.";
                 case STANDARD -> "Suit des priorités simples selon son rôle.";
-                case STRATEGIC -> "Tient compte des rôles révélés, de sa meute ou de son lien.";
+                case STRATEGIC -> "Mémorise les scrutins publics et combine soupçons, alliances et pouvoirs.";
                 case SCRIPTED -> "Suit un ordre de choix déterministe et reproductible.";
             });
             if (preset.behavior() == policy) lore.add("✓ Comportement sélectionné");

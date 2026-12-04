@@ -230,6 +230,7 @@ public final class AdminMenu {
             config.set("resource-pack.enabled", !config.bool("resource-pack.enabled", false)); config.saveConfig(); presentation(player);
         }));
         toggle(menu, player, 16, "resource-pack.required", "Exclure en cas de refus du pack", false, () -> presentation(player));
+        number(menu, player, 22, "soundtrack-volume", "Volume de la bande-son", 75, 0, 100, () -> presentation(player));
         menu.open(player);
     }
 

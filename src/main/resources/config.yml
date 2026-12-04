@@ -18,6 +18,7 @@ reveal-dead-roles: true
 night-tactics: false
 tribunal: false
 sounds: true
+soundtrack-volume: 75
 effects-intensity: 1
 resource-pack:
   enabled: false

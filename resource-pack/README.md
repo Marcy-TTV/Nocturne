@@ -1,9 +1,6 @@
 # Pack facultatif de Nocturne
 
-Les douze icônes de ce dossier sont originales et générées exclusivement par
-`tools/build-resource-pack.py`, sans texture téléchargée ni ressource du plugin
-de référence. Les sprites sont en PNG RGBA de 32 × 32 pixels ; `pack.png` présente
-les douze motifs. Le jeu utilise les objets vanilla quand le pack est désactivé.
+Les cartes de rôle en PNG RGBA de 48 × 48, les icônes et la bande-son proviennent du code source de Nocturne. Les effets et morceaux sont synthétisés localement et encodés en Ogg Vorbis. Le jeu utilise les objets et les sons de Minecraft quand le pack est désactivé.
 
 ## Construction
 
@@ -12,6 +9,10 @@ Depuis la racine du dépôt :
 ```sh
 python3 tools/build-resource-pack.py
 ```
+
+Les pistes produites sont livrées sous `assets/nocturne/sounds/score/`. Pour recomposer les fichiers après une modification de la partition, exécutez `python3 tools/build-nocturne-audio.py --encoder ffmpeg` avant la construction du ZIP. FFmpeg sert uniquement à l’encodage.
+
+Le menu d’administration **Ambiance et effets** règle le volume de la bande-son. Le **Journal** donne à chaque joueur un niveau de volume personnel.
 
 Le script produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte
 dans `build/distributions/Nocturne-resource-pack.zip.sha1`. Les entrées du ZIP et

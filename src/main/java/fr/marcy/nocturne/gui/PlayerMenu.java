@@ -84,6 +84,17 @@ public final class PlayerMenu {
             controller.config().set(path, !controller.config().bool(path, true));
             controller.config().saveConfig(); open(player);
         });
+        if (!controller.practice()) {
+            String volumeKey = "personal." + player.getUniqueId() + ".soundtrack-volume";
+            int volume = Math.clamp(controller.config().integer(volumeKey, 100), 0, 100);
+            menu.button(24, Material.JUKEBOX, "Bande-son · " + volume + " %",
+                    List.of("Cliquez pour régler le volume de la musique du pack."), e -> {
+                        int next = volume > 70 ? 70 : volume > 40 ? 40 : volume > 0 ? 0 : 100;
+                        controller.config().set(volumeKey, next);
+                        controller.config().saveConfig();
+                        open(player);
+                    });
+        }
         menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
         menu.open(player);
     }

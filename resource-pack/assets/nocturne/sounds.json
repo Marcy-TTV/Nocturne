@@ -1,0 +1,186 @@
+{
+  "score.theme": {
+    "sounds": [
+      {
+        "name": "nocturne:score/theme",
+        "stream": true
+      }
+    ]
+  },
+  "score.night": {
+    "sounds": [
+      {
+        "name": "nocturne:score/night",
+        "stream": true
+      }
+    ]
+  },
+  "score.dawn": {
+    "sounds": [
+      {
+        "name": "nocturne:score/dawn",
+        "stream": true
+      }
+    ]
+  },
+  "score.election": {
+    "sounds": [
+      {
+        "name": "nocturne:score/election",
+        "stream": false
+      }
+    ]
+  },
+  "score.discussion": {
+    "sounds": [
+      {
+        "name": "nocturne:score/discussion",
+        "stream": true
+      }
+    ]
+  },
+  "score.tribunal": {
+    "sounds": [
+      {
+        "name": "nocturne:score/tribunal",
+        "stream": true
+      }
+    ]
+  },
+  "score.village": {
+    "sounds": [
+      {
+        "name": "nocturne:score/village",
+        "stream": true
+      }
+    ]
+  },
+  "score.wolves": {
+    "sounds": [
+      {
+        "name": "nocturne:score/wolves",
+        "stream": true
+      }
+    ]
+  },
+  "score.white_wolf": {
+    "sounds": [
+      {
+        "name": "nocturne:score/white_wolf",
+        "stream": true
+      }
+    ]
+  },
+  "score.lovers": {
+    "sounds": [
+      {
+        "name": "nocturne:score/lovers",
+        "stream": true
+      }
+    ]
+  },
+  "score.draw": {
+    "sounds": [
+      {
+        "name": "nocturne:score/draw",
+        "stream": true
+      }
+    ]
+  },
+  "score.night_air": {
+    "sounds": [
+      {
+        "name": "nocturne:score/night_air",
+        "stream": true
+      }
+    ]
+  },
+  "score.village_air": {
+    "sounds": [
+      {
+        "name": "nocturne:score/village_air",
+        "stream": true
+      }
+    ]
+  },
+  "score.vote": {
+    "sounds": [
+      {
+        "name": "nocturne:score/vote",
+        "stream": true
+      }
+    ]
+  },
+  "score.vote_pulse": {
+    "sounds": [
+      {
+        "name": "nocturne:score/vote_pulse",
+        "stream": false
+      }
+    ]
+  },
+  "score.role_reveal": {
+    "sounds": [
+      {
+        "name": "nocturne:score/role_reveal",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_guard": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_guard",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_seer": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_seer",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_witch": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_witch",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_wolf": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_wolf",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_lovers": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_lovers",
+        "stream": false
+      }
+    ]
+  },
+  "score.power_raven": {
+    "sounds": [
+      {
+        "name": "nocturne:score/power_raven",
+        "stream": false
+      }
+    ]
+  },
+  "score.death": {
+    "sounds": [
+      {
+        "name": "nocturne:score/death",
+        "stream": false
+      }
+    ]
+  }
+}

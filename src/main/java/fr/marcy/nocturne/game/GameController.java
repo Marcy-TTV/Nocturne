@@ -9,6 +9,7 @@ import fr.marcy.nocturne.player.PlayerSnapshot;
 import fr.marcy.nocturne.player.SnapshotStore;
 import fr.marcy.nocturne.presentation.ArenaAtmosphere;
 import fr.marcy.nocturne.presentation.ArenaAtmosphere.Scene;
+import fr.marcy.nocturne.presentation.ArenaSoundtrack;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
@@ -38,6 +39,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -48,11 +50,13 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** All world changes and rules advancement occur on Paper's primary thread. */
 public final class GameController implements PlayerMenu.Context {
+    private static final UUID RESOURCE_PACK_ID = UUID.fromString("ab3c7022-73f4-4a27-9fe5-cf55a8cafba9");
     private final JavaPlugin plugin;
     private final ConfigService config;
     private final MessageService messages;
     private final ArenaManager arena;
     private final ArenaAtmosphere atmosphere;
+    private final ArenaSoundtrack soundtrack;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
     private final PlayerMenu menu;
@@ -63,6 +67,7 @@ public final class GameController implements PlayerMenu.Context {
     private final java.util.Set<UUID> packLoaded = new java.util.HashSet<>();
     public boolean packLoaded(Player player) { return packLoaded.contains(player.getUniqueId()); }
     public void packLoaded(Player player, boolean loaded) { if (loaded) packLoaded.add(player.getUniqueId()); else packLoaded.remove(player.getUniqueId()); }
+    public boolean isNocturnePack(UUID id) { return RESOURCE_PACK_ID.equals(id); }
     private final Map<UUID, Location> seats = new HashMap<>();
     private final Map<UUID, TextDisplay> displays = new HashMap<>();
     private TextDisplay captainBadge;
@@ -95,7 +100,8 @@ public final class GameController implements PlayerMenu.Context {
 
     public GameController(JavaPlugin plugin, ConfigService config, MessageService messages, ArenaManager arena, StatsService stats) {
         this.plugin = plugin; this.config = config; this.messages = messages; this.arena = arena; this.stats = stats;
-        this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound,
+        this.soundtrack = new ArenaSoundtrack(config, this::packLoaded);
+        this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound, soundtrack,
                 () -> config.integer("effects-intensity", 1));
         this.snapshotStore = new SnapshotStore(plugin,config);
         this.journalKey = new NamespacedKey(plugin, "journal"); this.menu = new PlayerMenu(this);
@@ -104,7 +110,7 @@ public final class GameController implements PlayerMenu.Context {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
             session.tick(); flush(); stats.tick(); updateClock(); updatePrivateClocks(); updateHolograms(); updateCaptainBadge();
-            atmosphere.ambient();
+            atmosphere.ambient(session.remainingSeconds());
         }, 20L, 20L);
     }
     private GameSession createSession() {
@@ -235,6 +241,7 @@ public final class GameController implements PlayerMenu.Context {
         return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(journalKey, PersistentDataType.BYTE);
     }
     public void quit(Player player) {
+        soundtrack.stop(player);
         messages.clearTitles(player);
         clearPrivateClock(player);
         packLoaded.remove(player.getUniqueId());
@@ -482,7 +489,12 @@ public final class GameController implements PlayerMenu.Context {
                 Player player = Bukkit.getPlayer(event.recipient()); Participant p = session.participants().get(event.recipient());
                 if (player != null && managed(player.getUniqueId()) && p != null) {
                     messages.revealRole(player, p.role());
-                    sound(player,Sound.BLOCK_AMETHYST_BLOCK_CHIME,0.7f,0.8f);
+                    playPrivateCue(player, p.role().isWolf() ? "power_wolf" : "role_reveal",
+                            Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 0.8f);
+                    if (p.role().isWolf() && config.integer("effects-intensity", 1) > 0) {
+                        player.spawnParticle(Particle.ASH, player.getLocation().add(0, 0.85, 0),
+                                14, 0.45, 0.45, 0.45, 0.01);
+                    }
                 } continue;
             }
             if (event.key().equals("death")) {
@@ -491,7 +503,7 @@ public final class GameController implements PlayerMenu.Context {
                     if (!viewingConnectedAdminMenu(dead)) dead.closeInventory();
                     dead.setGameMode(GameMode.SPECTATOR);
                     messages.cinematic(dead,"death.title","death.subtitle",Map.of(),3);
-                    sound(dead, Sound.BLOCK_SOUL_SAND_BREAK, 0.45f, 0.75f);
+                    playPrivateCue(dead, "death", Sound.BLOCK_SOUL_SAND_BREAK, 0.45f, 0.75f);
                     if (config.integer("effects-intensity",1) > 0) dead.getWorld().spawnParticle(Particle.SOUL,dead.getLocation().add(0,1,0),8,0.3,0.3,0.3,0.02);
                 }
                 updateVisibility();
@@ -517,6 +529,7 @@ public final class GameController implements PlayerMenu.Context {
                     case "WOLVES" -> Scene.WOLVES;
                     case "WHITE_WOLF" -> Scene.WHITE_WOLF;
                     case "LOVERS" -> Scene.LOVERS;
+                    case "DRAW", "FORCED" -> Scene.DRAW;
                     default -> Scene.VERDICT;
                 }, session.remainingSeconds());
                 for (Player player : audience()) {
@@ -541,9 +554,15 @@ public final class GameController implements PlayerMenu.Context {
                 Player player = Bukkit.getPlayer(event.recipient());
                 if (player != null && managed(player.getUniqueId())) {
                     messages.send(player,"events." + event.key(),values);
-                    if (event.key().equals("guard-intercepted") || event.key().equals("raven-warning")) {
-                        sound(player, Sound.BLOCK_NOTE_BLOCK_HARP, 0.45f, 0.8f);
-                    }
+                    String cue = switch (event.key()) {
+                        case "guard-intercepted" -> "power_guard";
+                        case "raven-warning", "raven-marked" -> "power_raven";
+                        case "inspect" -> "power_seer";
+                        case "lovers" -> "power_lovers";
+                        case "potion-life", "potion-death", "witch-warded" -> "power_witch";
+                        default -> null;
+                    };
+                    if (cue != null) playPrivateCue(player, cue, Sound.BLOCK_NOTE_BLOCK_HARP, 0.38f, 0.8f);
                     if (event.key().equals("selection") || event.key().startsWith("pack-")) menu.refreshPackVote(player);
                 }
             } else for (Player player : audience()) messages.send(player,"events." + event.key(),values);
@@ -580,6 +599,9 @@ public final class GameController implements PlayerMenu.Context {
                     && (!samePrivatePhase || privateClockViewers.contains(player.getUniqueId())
                         || !session.availableActions(player.getUniqueId()).isEmpty())) player.closeInventory();
         }
+        if (phase == GamePhase.ROLE_REVEAL && announcements.firstAnnouncement(GamePhase.ROLE_REVEAL)) {
+            atmosphere.play(Scene.INTRO, session.remainingSeconds());
+        }
         if (publicPhase == GamePhase.NIGHT_TRANSITION && announcements.firstAnnouncement(GamePhase.NIGHT_TRANSITION)) {
             tieAnnounced = false;
             setArenaTime(18000);
@@ -610,7 +632,7 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         if (phase == GamePhase.DAY_NOMINATION && announcements.firstAnnouncement(GamePhase.DAY_NOMINATION)) {
-            atmosphere.play(Scene.DISCUSSION, session.remainingSeconds());
+            atmosphere.play(Scene.TRIBUNAL, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player, "tribunal.title", "tribunal.subtitle", Map.of(), session.remainingSeconds());
             }
@@ -731,13 +753,19 @@ public final class GameController implements PlayerMenu.Context {
     public void sound(Player player, Sound sound, float volume, float pitch) {
         if (config.bool("sounds",true) && config.bool("personal." + player.getUniqueId() + ".sounds",true)) player.playSound(player.getLocation(),sound,volume,pitch);
     }
+    private void playPrivateCue(Player player, String clip, Sound fallback, float volume, float pitch) {
+        if (soundtrack.supported(player)) soundtrack.play(player, clip, SoundCategory.PLAYERS, volume);
+        else sound(player, fallback, volume, pitch);
+    }
     private void offerPack(Player player) {
         if (!config.bool("resource-pack.enabled",false)) return;
         String url = config.config().getString("resource-pack.url",""); String hash = config.config().getString("resource-pack.sha1","");
         if (!url.startsWith("https://") || !hash.matches("[0-9a-fA-F]{40}")) return;
-        player.setResourcePack(url,java.util.HexFormat.of().parseHex(hash));
+        player.setResourcePack(RESOURCE_PACK_ID, url, java.util.HexFormat.of().parseHex(hash),
+                Component.text("Ambiances et illustrations de Nocturne"), false);
     }
     public boolean restore(Player player) {
+        soundtrack.stop(player);
         UUID id = player.getUniqueId();
         boolean restored = true;
         if (snapshots.containsKey(id) || snapshotStore.has(id)) {

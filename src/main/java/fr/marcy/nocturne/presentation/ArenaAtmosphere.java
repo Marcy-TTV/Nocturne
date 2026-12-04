@@ -10,6 +10,7 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -21,6 +22,8 @@ public final class ArenaAtmosphere {
 
     public enum Scene {
         LOBBY(0xE9BC73),
+        INTRO(0xDDC486, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f),
+                note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.75f)),
         NIGHT(0x91A8ED, note(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
                 note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f),
                 note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.50f)),
@@ -31,6 +34,8 @@ public final class ArenaAtmosphere {
                 note(Sound.BLOCK_NOTE_BLOCK_BELL, 1.12f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f)),
         DISCUSSION(0x79DCC6, note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f),
                 note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.19f)),
+        TRIBUNAL(0xDFC191, note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f),
+                note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.92f), note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.75f)),
         VOTE(0xFF815D, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.71f),
                 note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.84f),
                 note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f)),
@@ -41,7 +46,9 @@ public final class ArenaAtmosphere {
         WHITE_WOLF(0xCFEDF5, note(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.41f),
                 note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.94f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f)),
         LOVERS(0xE6A2DD, note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.19f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.41f));
+                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.19f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.41f)),
+        DRAW(0xA5AFC7, note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.73f),
+                note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.67f));
 
         private final Color color;
         private final List<Note> notes;
@@ -49,6 +56,14 @@ public final class ArenaAtmosphere {
         Scene(int rgb, Note... notes) {
             this.color = Color.fromRGB(rgb);
             this.notes = List.of(notes);
+        }
+
+        String score() {
+            return switch (this) {
+                case INTRO -> "theme";
+                case VERDICT -> "village";
+                default -> name().toLowerCase(java.util.Locale.ROOT);
+            };
         }
     }
 
@@ -61,19 +76,22 @@ public final class ArenaAtmosphere {
     private final ArenaManager arena;
     private final Supplier<? extends Collection<? extends Player>> audience;
     private final PlayerSound sound;
+    private final ArenaSoundtrack soundtrack;
     private final IntSupplier intensity;
     private Scene scene = Scene.LOBBY;
     private BukkitTask cue;
     private int pulse;
     private boolean paused;
+    private boolean votePulse;
 
     public ArenaAtmosphere(JavaPlugin plugin, ArenaManager arena,
                            Supplier<? extends Collection<? extends Player>> audience,
-                           PlayerSound sound, IntSupplier intensity) {
+                           PlayerSound sound, ArenaSoundtrack soundtrack, IntSupplier intensity) {
         this.plugin = plugin;
         this.arena = arena;
         this.audience = audience;
         this.sound = sound;
+        this.soundtrack = soundtrack;
         this.intensity = intensity;
     }
 
@@ -81,8 +99,14 @@ public final class ArenaAtmosphere {
 
     public void play(Scene next, int phaseSeconds) {
         cancelCue();
+        soundtrack.publicTransition();
         scene = next;
         pulse = 0;
+        votePulse = false;
+        Location center = arena.center();
+        if (center != null && next != Scene.LOBBY) for (Player player : audience.get()) {
+            if (nearby(player, center)) soundtrack.play(player, next.score(), SoundCategory.MUSIC, 0.72f);
+        }
         int beats = Math.min(scene.notes.size(), 1 + (Math.max(1, phaseSeconds) * 20 - 1) / BEAT_TICKS);
         if (beats == 0) return;
         playBeat(next, 0);
@@ -103,7 +127,7 @@ public final class ArenaAtmosphere {
         boolean observatory = ArenaManager.OBSERVATORY_NAME.equals(center.getWorld().getName());
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
-            sound.play(player, note.instrument(), 0.55f, note.pitch());
+            if (!soundtrack.supported(player)) sound.play(player, note.instrument(), 0.55f, note.pitch());
             if (!generated || effects == 0) continue;
             double radius = switch (active) {
                 case NIGHT -> 12.5 - 2.8 * beat;
@@ -117,11 +141,19 @@ public final class ArenaAtmosphere {
         }
     }
 
-    public void ambient() {
+    public void ambient(int remainingSeconds) {
+        soundtrack.applyPreferences();
         if (paused) return;
         pulse++;
-        if (pulse % 3 != 0 || !arena.generatedMap()) return;
         Location center = arena.center();
+        if (center == null) return;
+        if (scene == Scene.VOTE && remainingSeconds <= 8 && remainingSeconds > 0 && !votePulse) {
+            votePulse = true;
+            for (Player player : audience.get()) {
+                if (nearby(player, center)) soundtrack.play(player, "vote_pulse", SoundCategory.AMBIENT, 0.62f);
+            }
+        }
+        if (pulse % 3 != 0 || !arena.generatedMap()) return;
         boolean observatory = ArenaManager.OBSERVATORY_NAME.equals(center.getWorld().getName());
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         for (Player player : audience.get()) {
@@ -130,8 +162,12 @@ public final class ArenaAtmosphere {
                 ring(player, center, scene.color, observatory ? 7.4 : 5.5, observatory ? 13.25 : 1.45,
                         pulse * 0.16, 8 * effects, 1.10f);
             }
-            if (scene == Scene.NIGHT && pulse % 15 == 0) {
-                sound.play(player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.18f, 0.50f);
+            if (pulse % 15 == 0 && (scene == Scene.NIGHT || scene == Scene.LOBBY || scene == Scene.DISCUSSION)) {
+                if (soundtrack.supported(player)) {
+                    soundtrack.play(player, scene == Scene.NIGHT ? "night_air" : "village_air", SoundCategory.AMBIENT, 0.46f);
+                } else if (scene == Scene.NIGHT) {
+                    sound.play(player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.18f, 0.50f);
+                }
             }
         }
     }
@@ -151,12 +187,14 @@ public final class ArenaAtmosphere {
     }
 
     public void paused(boolean value) {
+        if (value && !paused) soundtrack.stopAll();
         paused = value;
         if (value) cancelCue();
     }
 
     public void reset() {
         cancelCue();
+        soundtrack.stopAll();
         scene = Scene.LOBBY;
         pulse = 0;
         paused = false;

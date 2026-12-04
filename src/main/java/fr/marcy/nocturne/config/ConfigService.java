@@ -82,6 +82,7 @@ public final class ConfigService implements AutoCloseable {
         clamp("maximum-players", 6, 24, 24);
         clamp("reconnect-grace-seconds", 5, 600, 60);
         clamp("effects-intensity", 0, 3, 1);
+        clamp("soundtrack-volume", 0, 100, 75);
         validateTimers();
         String url = config().getString("resource-pack.url", "");
         String sha1 = config().getString("resource-pack.sha1", "");

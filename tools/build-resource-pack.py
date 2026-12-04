@@ -189,7 +189,37 @@ def power() -> Canvas:
 
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def role_card(name: str, glyph: Canvas) -> Canvas:
+    """Draw a stained-glass role card, keeping the original glyph readable at inventory scale."""
+    accents = {
+        "villager": ("gold", "goldlight"), "werewolf": ("red", "redlight"),
+        "white_wolf": ("blue", "silver"), "seer": ("purple", "violet"),
+        "witch": ("purple", "pink"), "guard": ("greendark", "green"),
+        "hunter": ("brown", "gold"), "cupid": ("purple", "pink"),
+        "raven": ("blue", "violet"), "jester": ("red", "goldlight"),
+    }
+    pane, trim = accents[name]
+    art = Canvas(48, 48)
+    art.polygon([(10, 3), (37, 3), (42, 8), (42, 40), (37, 45), (10, 45), (5, 40), (5, 8)], "ink")
+    art.rect(7, 8, 34, 32, "shade")
+    art.polygon([(24, 5), (39, 12), (39, 36), (24, 42), (8, 36), (8, 12)], pane)
+    art.polygon([(24, 9), (35, 15), (35, 34), (24, 38), (12, 34), (12, 15)], "ink")
+    for corner in (9, 37):
+        art.rect(corner, 10, 2, 2, trim)
+        art.rect(corner, 36, 2, 2, trim)
+    art.line(11, 5, 36, 5, trim)
+    art.line(11, 43, 36, 43, trim)
+    for y in range(16):
+        for x in range(16):
+            pixel = glyph.pixels[y][x]
+            if pixel[3]:
+                for dy in range(2):
+                    for dx in range(2):
+                        art.pixels[7 + y * 2 + dy][8 + x * 2 + dx] = pixel
+    return art
 
 
 def main() -> None:
@@ -199,11 +229,15 @@ def main() -> None:
         "white_wolf": wolf(True), "jester": jester(), "vote": vote(), "power": power(),
     }
     write_json(PACK / "pack.mcmeta", {"pack": {
-        "description": "NOCTURNE | LOUP-GAROU — icônes originales facultatives",
+        "description": "NOCTURNE — Cartes gravées et bande-son originale",
         "min_format": [97, 1], "max_format": [97, 1],
     }})
     for name, art in icons.items():
-        art.png(PACK / "assets" / "nocturne" / "textures" / "item" / f"{name}.png", 2)
+        path = PACK / "assets" / "nocturne" / "textures" / "item" / f"{name}.png"
+        if name in {"vote", "power"}:
+            art.png(path, 2)
+        else:
+            role_card(name, art).png(path)
         write_json(PACK / "assets" / "nocturne" / "models" / "item" / f"{name}.json", {
             "parent": "minecraft:item/generated", "textures": {"layer0": f"nocturne:item/{name}"},
         })

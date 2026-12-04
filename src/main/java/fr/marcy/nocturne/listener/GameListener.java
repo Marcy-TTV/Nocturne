@@ -184,7 +184,7 @@ public final class GameListener implements Listener {
         return controller.managed(player.getUniqueId()) && (controller.seated(player.getUniqueId()) || controller.arena().world() != null && player.getWorld() == controller.arena().world());
     }
     @EventHandler public void packStatus(PlayerResourcePackStatusEvent event) {
-        if (!controller.managed(event.getPlayer().getUniqueId())) return;
+        if (!controller.isNocturnePack(event.getID()) || !controller.managed(event.getPlayer().getUniqueId())) return;
         String status = event.getStatus().name();
         controller.packLoaded(event.getPlayer(),status.equals("SUCCESSFULLY_LOADED"));
         if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.config().bool("resource-pack.required",false)) {

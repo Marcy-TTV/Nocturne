@@ -171,6 +171,8 @@ public final class PlayerMenu {
         award(player, menu, 4, Material.LANTERN, Distinction.VILLAGE, me);
         award(player, menu, 5, Material.AMETHYST_SHARD, Distinction.WOLVES, me);
         award(player, menu, 6, Material.ENDER_EYE, Distinction.DESTINY, me);
+        menu.button(7, Material.SPYGLASS, "Statistiques par rôle",
+                List.of("Consultez vos parties terminées et vos victoires."), e -> roleStats(player, stats));
         var history = stats.recentGames(id);
         for (int i = 0; i < history.size(); i++) {
             var entry = history.get(i);
@@ -184,6 +186,22 @@ public final class PlayerMenu {
         }
         if (history.isEmpty()) menu.button(13, Material.PAPER, "Aucune partie récente", List.of(), null);
         menu.button(31, Material.ARROW, "Journal", List.of(), e -> open(player));
+        menu.open(player);
+    }
+
+    private void roleStats(Player player, StatsService stats) {
+        var menu = controller.inventory(36, "Vos statistiques par rôle");
+        var totals = stats.roleStats(player.getUniqueId());
+        var roles = RoleId.values();
+        for (int index = 0; index < roles.length; index++) {
+            RoleId role = roles[index];
+            var result = totals.getOrDefault(role, new StatsService.RoleStats(0, 0));
+            var icon = GuiMenu.item(RolePresentation.icon(role), controller.messages().roleName(role),
+                    List.of("Parties terminées · " + result.played(), "Victoires · " + result.wins()));
+            menu.button(10 + index / 5 * 9 + index % 5,
+                    illustratedItem(player, icon, role.name().toLowerCase(java.util.Locale.ROOT)), null);
+        }
+        menu.button(31, Material.ARROW, "Livre des nuits", List.of(), e -> dossier(player));
         menu.open(player);
     }
 

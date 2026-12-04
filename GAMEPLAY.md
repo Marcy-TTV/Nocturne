@@ -53,6 +53,8 @@ La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver l
 
 Dans le **Livre des nuits**, ouvrez la chronique d’une partie jouée et choisissez **Revoir les annonces**. Les scènes reprennent les événements publics enregistrés. Vous pouvez suivre la lecture automatique, mettre en pause ou choisir une annonce dans la frise.
 
+Le **Livre des nuits** indique aussi vos parties terminées et vos victoires pour chaque rôle. Le détail des anciennes parties est repris à partir de vos archives encore disponibles.
+
 Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
 
 Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Ouvrez une partie récente pour relire sa chronique publique dans l’ordre des événements. Cliquez sur une distinction débloquée pour l’afficher dans le chat public du village. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.

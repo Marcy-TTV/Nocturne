@@ -9,6 +9,7 @@ import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.role.RoleId;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StatsServiceTest {
     @Test
-    void personalHistoryContainsOnlyCompletedGamesAndKeepsLegacyCounters() {
+    void personalHistoryContainsOnlyCompletedGamesAndKeepsLegacyCounters() throws InvalidConfigurationException {
         var yaml = new YamlConfiguration();
         var saves = new ArrayList<Integer>();
         var stats = new StatsService(yaml, () -> saves.add(1));
@@ -31,6 +32,12 @@ class StatsServiceTest {
         assertEquals(4, stats.personal(viewer, "Villageois0").played());
         assertNull(stats.activeTitle(viewer, "Villageois0", "COPPER"));
         assertTrue(stats.recentGames(viewer).isEmpty());
+        assertTrue(stats.roleStats(viewer).isEmpty());
+        yaml.set("players." + viewer + ".recent", List.of(Map.of(
+                "finished-at", "2026-01-01T20:40:00Z", "role", "RAVEN", "outcome", "VILLAGE",
+                "won", true, "nights", 3)));
+        assertEquals(Map.of(RoleId.RAVEN, new StatsService.RoleStats(1, 1)), stats.roleStats(viewer));
+        assertFalse(yaml.contains("players." + viewer + ".by-role"));
         session.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
         for (int tick = 0; tick < 500 && session.phase() != GamePhase.DAY_VOTE; tick++) session.tick();
         assertEquals(GamePhase.DAY_VOTE, session.phase());
@@ -47,8 +54,11 @@ class StatsServiceTest {
         var entry = stats.recentGames(viewer).getFirst();
         assertEquals(session.participants().get(viewer).role(), entry.role());
         assertEquals(session.result().winners().contains(viewer), entry.won());
-        assertEquals(1, stats.recentGames(viewer).size());
+        assertEquals(2, stats.recentGames(viewer).size());
         assertTrue(stats.recentGames(UUID.randomUUID()).isEmpty());
+        assertEquals(Map.of(RoleId.RAVEN, new StatsService.RoleStats(1, 1),
+                entry.role(), new StatsService.RoleStats(1, entry.won() ? 1 : 0)), stats.roleStats(viewer));
+        assertTrue(stats.roleStats(UUID.randomUUID()).isEmpty());
         assertEquals(session.sessionId(), entry.match());
         var replay = stats.replay(viewer, entry.match());
         assertTrue(replay.stream().anyMatch(row -> row.key().equals("death.announced")));
@@ -60,6 +70,9 @@ class StatsServiceTest {
                 Map.of("night", 1, "key", "death.announced", "values", Map.of("player", "Habitant", "role", "WEREWOLF"))));
         assertEquals(Map.of("player", "Habitant"), stats.replay(viewer, entry.match()).getFirst().values());
         assertEquals(1, stats.replay(viewer, entry.match()).size());
+        var reloaded = new YamlConfiguration();
+        reloaded.loadFromString(yaml.saveToString());
+        assertEquals(stats.roleStats(viewer), new StatsService(reloaded, () -> fail("Lecture seule")).roleStats(viewer));
         assertEquals(List.of(1), saves);
     }
 

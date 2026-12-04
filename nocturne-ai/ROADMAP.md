@@ -15,7 +15,7 @@ Statuts : À vérifier | Prêt | En cours | Bloqué | Implémenté, recette en a
 | N06 | Arènes, outils de configuration, ambiance du village | N01 pour recette, N02 | En cours |
 | N07 | Profondeur stratégique, compositions et modes optionnels | N02 | En cours |
 | N08 | Spectateurs, replays humains et confidentialité | N02 | En cours |
-| N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | À vérifier |
+| N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | En cours |
 | N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | À vérifier |
 | N11 | Durcissement, performances, sécurité et validation finale | continu; final après intégration | À vérifier |
 | N12 | Recette de publication et livraison locale | N01–N11 selon périmètre retenu | À vérifier |

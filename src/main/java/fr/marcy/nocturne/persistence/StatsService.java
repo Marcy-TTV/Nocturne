@@ -10,7 +10,9 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -34,6 +36,7 @@ public final class StatsService {
             long votes,
             boolean onlineInLobby) {}
     public record RecentGame(Instant finishedAt, RoleId role, GameResult.Outcome outcome, boolean won, int nights, UUID match) {}
+    public record RoleStats(long played, long wins) {}
     public enum Distinction {
         COPPER("Cercle de cuivre", 5, "parties terminées"),
         VILLAGE("Gardien du Val", 3, "victoires du Village"),
@@ -124,6 +127,7 @@ public final class StatsService {
             if (teamWin && result.outcome() == GameResult.Outcome.WOLVES) increment(id, "wolf-wins");
             if (!awarded && (individualWin || teamWin && (result.outcome() == GameResult.Outcome.WHITE_WOLF || result.outcome() == GameResult.Outcome.LOVERS))) increment(id, "individual-wins");
             if (participant.role() != null) {
+                recordRole(id, participant.role(), teamWin || individualWin);
                 String recent = "players." + id + ".recent";
                 var history = new ArrayList<Map<?, ?>>();
                 history.add(Map.of("finished-at", finishedAt, "role", participant.role().name(),
@@ -144,6 +148,43 @@ public final class StatsService {
         stats.set("games." + session.sessionId() + ".outcome", result.outcome().name());
         rememberChronicle(session);
         save();
+    }
+
+    public Map<RoleId, RoleStats> roleStats(UUID player) {
+        String path = roleStatsPath(player);
+        var totals = new EnumMap<RoleId, RoleStats>(RoleId.class);
+        if (stats.isConfigurationSection(path)) {
+            for (RoleId role : RoleId.values()) {
+                String entry = path + "." + role.name();
+                long played = Math.max(0, stats.getLong(entry + ".played"));
+                if (played == 0) continue;
+                totals.put(role, new RoleStats(played, Math.clamp(stats.getLong(entry + ".wins"), 0, played)));
+            }
+        } else {
+            for (RecentGame game : recentGames(player)) {
+                totals.merge(game.role(), new RoleStats(1, game.won() ? 1 : 0),
+                        (older, recent) -> new RoleStats(older.played() + recent.played(), older.wins() + recent.wins()));
+            }
+        }
+        return Collections.unmodifiableMap(totals);
+    }
+
+    private void recordRole(UUID player, RoleId role, boolean won) {
+        String path = roleStatsPath(player);
+        if (!stats.isConfigurationSection(path)) {
+            // Seed once from the retained history before appending the just-completed match.
+            roleStats(player).forEach((known, totals) -> {
+                String entry = path + "." + known.name();
+                stats.set(entry + ".played", totals.played());
+                stats.set(entry + ".wins", totals.wins());
+            });
+        }
+        increment(player, "by-role." + role.name() + ".played");
+        if (won) increment(player, "by-role." + role.name() + ".wins");
+    }
+
+    private static String roleStatsPath(UUID player) {
+        return "players." + player + ".by-role";
     }
 
     private void rememberChronicle(GameSession session) {

@@ -24,6 +24,26 @@ class GameSessionTest {
         GameSession s=lobby(8);s.ready(s.participants().keySet().iterator().next(),false);assertThrows(IllegalArgumentException.class,()->s.start(new RoleAssignmentService().preset(8)));
         assertEquals(GamePhase.LOBBY,s.phase());
     }
+    @Test void theDawnFollowsPublicNightDeathsAndTheHuntersLastShot() {
+        var game = lobby(8);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.HUNTER, 1, RoleId.VILLAGER, 5));
+        UUID hunter = role(game, RoleId.HUNTER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        pack(game, hunter);
+        phase(game, GamePhase.DEATH_RESOLUTION);
+        var resolution = game.drainEvents();
+        assertTrue(game.nightHidden());
+        assertTrue(resolution.stream().anyMatch(event -> event.key().equals("death")
+                && event.recipient() == null && hunter.toString().equals(event.values().get("uuid"))));
+        assertFalse(resolution.stream().anyMatch(event -> "DAWN".equals(event.values().get("phase"))));
+        assertTrue(action(game, hunter, ActionType.SHOOT, wolf));
+        assertEquals(GamePhase.DAWN, game.phase());
+        assertFalse(game.nightHidden());
+        var aftermath = game.drainEvents().stream()
+                .filter(event -> event.key().equals("death") || "DAWN".equals(event.values().get("phase"))).toList();
+        assertEquals(List.of("death", "phase"), aftermath.stream().map(GameEvent::key).toList());
+        assertEquals(wolf.toString(), aftermath.getFirst().values().get("uuid"));
+    }
     @Test void exactAssignmentAndSecretEvents(){
         GameSession s=game(8);assertEquals(8,s.participants().size());assertEquals(2,s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).count());
         var events=s.drainEvents();assertEquals(8,events.stream().filter(e->e.key().equals("role")&&e.recipient()!=null).count());assertTrue(events.stream().filter(e->Set.of("role","pack").contains(e.key())).allMatch(e->e.recipient()!=null));

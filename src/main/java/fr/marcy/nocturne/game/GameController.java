@@ -578,7 +578,11 @@ public final class GameController implements PlayerMenu.Context {
         for (GameEvent event : events) {
             if (connectedTest()) observe(connectedTestEvents, event);
             if (event.key().equals("return-lobby")) { resetLobby(); return; }
-            if (event.key().equals("phase")) { phaseChanged(); continue; }
+            if (event.key().equals("phase")) {
+                // A dawn title follows the public deaths, including when resolution and dawn share a tick.
+                if (session.phase() != GamePhase.DAWN || "DAWN".equals(event.values().get("phase"))) phaseChanged();
+                continue;
+            }
             if (event.key().equals("role")) {
                 Player player = Bukkit.getPlayer(event.recipient()); Participant p = session.participants().get(event.recipient());
                 if (player != null && managed(player.getUniqueId()) && p != null) {
@@ -721,10 +725,15 @@ public final class GameController implements PlayerMenu.Context {
         }
         if (phase == GamePhase.DAWN && announcements.firstAnnouncement(GamePhase.DAWN)) {
             setArenaTime(1000);
-            atmosphere.play(Scene.DAWN, session.remainingSeconds());
+            var victims = announcements.dawnVictims();
+            atmosphere.dawn(session.remainingSeconds(),
+                    victims.stream().map(victim -> seat(victim.id())).filter(Objects::nonNull).toList());
+            String names = String.join(", ", victims.stream().map(PhaseAnnouncements.DawnVictim::name).toList());
             for (Player player : viewers) {
-                messages.cinematic(player,"dawn.title","dawn.subtitle",Map.of(),session.remainingSeconds());
-                if (announcements.peacefulDawn()) messages.send(player, "dawn.peaceful");
+                messages.cinematic(player, "dawn.title", victims.isEmpty() ? "dawn.subtitle" : "dawn.vacant-seats",
+                        Map.of(), session.remainingSeconds());
+                if (victims.isEmpty()) messages.send(player, "dawn.peaceful");
+                else messages.send(player, "dawn.victims", Map.of("players", names));
             }
         }
         if (phase == GamePhase.MAYOR_ELECTION || phase == GamePhase.DAY_VOTE) tieAnnounced = false;

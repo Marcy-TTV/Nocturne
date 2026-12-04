@@ -117,6 +117,14 @@ public final class ArenaAtmosphere {
     private static Note note(Sound sound, float pitch) { return new Note(sound, pitch); }
 
     public void play(Scene next, int phaseSeconds) {
+        play(next, phaseSeconds, List.of());
+    }
+
+    public void dawn(int phaseSeconds, List<Location> vacantSeats) {
+        play(Scene.DAWN, phaseSeconds, vacantSeats);
+    }
+
+    private void play(Scene next, int phaseSeconds, List<Location> vacantSeats) {
         cancelCue();
         soundtrack.publicTransition();
         scene = next;
@@ -128,15 +136,15 @@ public final class ArenaAtmosphere {
         }
         int beats = Math.min(scene.notes.size(), 1 + (Math.max(1, phaseSeconds) * 20 - 1) / BEAT_TICKS);
         if (beats == 0) return;
-        playBeat(next, 0);
+        playBeat(next, 0, vacantSeats);
         int[] beat = {1};
         cue = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (beat[0] >= beats) cancelCue();
-            else playBeat(next, beat[0]++);
+            else playBeat(next, beat[0]++, vacantSeats);
         }, BEAT_TICKS, BEAT_TICKS);
     }
 
-    private void playBeat(Scene active, int beat) {
+    private void playBeat(Scene active, int beat, List<Location> vacantSeats) {
         Location center = arena.center();
         if (center == null) return;
         var note = active.notes.get(beat);
@@ -164,6 +172,11 @@ public final class ArenaAtmosphere {
             ring(player, center, active.color, radius, 0.8 + beat * 0.45, beat * 0.35, 12 * effects, 1.25f);
             if (observatory) ring(player, center, active.color, 6.5, 12 + beat * 0.55,
                     -beat * 0.6, 8 * effects, 1.45f);
+            for (Location seat : vacantSeats) {
+                if (seat.getWorld() != center.getWorld()) continue;
+                player.spawnParticle(Particle.SOUL, seat.getX(), seat.getY() + 0.45 + beat * 0.6, seat.getZ(),
+                        3 * effects, 0.28, 0.12, 0.28, 0.015);
+            }
         }
     }
 

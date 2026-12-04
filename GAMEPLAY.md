@@ -51,6 +51,8 @@ Avec le **Tribunal**, activable dans **Administration → Distribution des rôle
 
 La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver les décès annoncés, les Capitaines et les décisions du Tribunal. Le bouton de filtre affiche tous les événements, les décès ou le conseil et les scrutins. Les mêmes filtres sont disponibles dans les chroniques archivées.
 
+Dans le **Livre des nuits**, ouvrez la chronique d’une partie jouée et choisissez **Revoir les annonces**. Les scènes reprennent les événements publics enregistrés. Vous pouvez suivre la lecture automatique, mettre en pause ou choisir une annonce dans la frise.
+
 Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
 
 Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Ouvrez une partie récente pour relire sa chronique publique dans l’ordre des événements. Cliquez sur une distinction débloquée pour l’afficher dans le chat public du village. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.
@@ -70,6 +72,8 @@ Le **Plan du Val** dans le Journal affiche la direction et la distance d’un li
 Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Le panorama spectateur montre les remparts depuis les airs, avec un envol de lueurs et sa propre musique.
 
 Au début de la partie, votre carte apparaît brièvement devant vous pendant la révélation. Seul son destinataire la voit. Le texte privé reste disponible avec le mouvement réduit.
+
+À l’aube, le village nomme les victimes annoncées pendant la nuit. Dans les arènes générées, des lueurs s’élèvent de leurs sièges. La scène respecte le mouvement réduit et la durée de l’aube.
 
 Huit secondes avant la fin, les cloches du conseil retentissent et des lueurs convergent vers la place. Le rappel s’affiche aussi dans le chat.
 

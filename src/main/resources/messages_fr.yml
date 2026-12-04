@@ -53,6 +53,8 @@ night:
 dawn:
   title: '<color:#E5B95B><bold>L’AUBE SE LÈVE</bold></color>'
   subtitle: '<color:#FFD185>La lumière revient sur les sièges.</color>'
+  vacant-seats: '<color:#A6BAE8>Le village compte les sièges vides.</color>'
+  victims: '<color:#A6BAE8>Le village fait l’appel. Manquent à l’aube <players>.</color>'
   peaceful: '<color:#68B887>Au lever du jour, personne ne manque à l’appel.</color>'
 discussion:
   title: '<color:#E5B95B><bold>LA PLACE DU VILLAGE</bold></color>'

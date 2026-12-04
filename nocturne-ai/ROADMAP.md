@@ -14,7 +14,7 @@ Statuts : À vérifier | Prêt | En cours | Bloqué | Implémenté, recette en a
 | N05 | Cinématiques et présentation des phases | N02, N03 | En cours |
 | N06 | Arènes, outils de configuration, ambiance du village | N01 pour recette, N02 | En cours |
 | N07 | Profondeur stratégique, compositions et modes optionnels | N02 | En cours |
-| N08 | Spectateurs, replays humains et confidentialité | N02 | À vérifier |
+| N08 | Spectateurs, replays humains et confidentialité | N02 | En cours |
 | N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | À vérifier |
 | N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | À vérifier |
 | N11 | Durcissement, performances, sécurité et validation finale | continu; final après intégration | À vérifier |
@@ -31,3 +31,5 @@ Livrer d'abord une partie classique exceptionnelle, puis élargir la rejouabilit
 L’Observatoire, ses 24 sièges et ses scènes publiques sont livrés dans le JAR. La génération, la bascule de carte et les paquets de la première nuit ont été vérifiés sur Paper. Le réglage artistique dans le client officiel reste à faire. Voir [STATE.md](STATE.md).
 
 N00 validé sur le commit `1362688` de la branche locale `nocturne/v8-reprise`. N01 a validé le démarrage de Paper, la partie classique, le lancement à 24 bots, l’interruption sur perte du processus de bots et le redémarrage. La fin naturelle à 24 bots, les autres cas de panne sur Paper et la recette client officiel restent à vérifier. Les mesures figurent dans [VALIDATION.md](../docs/VALIDATION.md). Le point de reprise figure dans [STATE.md](STATE.md).
+
+La présentation de l’aube suit la résolution des morts et cite les victimes annoncées. Les archives personnelles permettent aussi de rejouer les annonces publiques sous forme de scènes dans le Journal. L’affichage en client officiel reste à vérifier.

@@ -432,7 +432,6 @@ public final class GameSession {
             return;
         }
         turn=null;
-        enter(GamePhase.DAWN,rules.duration("dawn"));
         if(rules.nightTactics()) {
             for (var entry : lastProtection.entrySet()) {
                 UUID guard = entry.getKey();

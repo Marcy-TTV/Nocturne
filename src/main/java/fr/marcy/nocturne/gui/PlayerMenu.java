@@ -224,7 +224,7 @@ public final class PlayerMenu {
         if (controller.session() != game) return;
         chroniclePage(player, "Chronique publique", game.chronicle(), page, filter, "Plus récent", "Plus ancien",
                 "La chronique commence", (next, selection) -> publicChronicle(player, game, next, selection),
-                "Journal", () -> open(player));
+                "Journal", () -> open(player), null);
     }
 
     private void replayChronicle(Player player, UUID match, int page, ChronicleFilter filter) {
@@ -233,13 +233,28 @@ public final class PlayerMenu {
         var history = stats.replay(player.getUniqueId(), match);
         chroniclePage(player, "Chronique archivée", history, page, filter, "Page précédente", "Page suivante",
                 "Cette chronique a expiré.", (next, selection) -> replayChronicle(player, match, next, selection),
-                "Livre des nuits", () -> dossier(player));
+                "Livre des nuits", () -> dossier(player),
+                () -> openChronicleReplay(player, match, page, filter));
+    }
+
+    private void openChronicleReplay(Player player, UUID match, int page, ChronicleFilter filter) {
+        var stats = controller.stats();
+        if (stats == null) return;
+        var history = stats.replay(player.getUniqueId(), match);
+        var game = controller.session();
+        var token = game.token();
+        if (history.isEmpty()) {
+            replayChronicle(player, match, page, filter);
+            return;
+        }
+        ChronicleReplay.open(controller, player, history, () -> controller.current(game, token),
+                () -> replayChronicle(player, match, page, filter));
     }
 
     private void chroniclePage(Player player, String title, List<GameSession.ChronicleEntry> history, int page,
                                ChronicleFilter filter, String previous, String next, String empty,
                                java.util.function.BiConsumer<Integer, ChronicleFilter> turnPage,
-                               String backLabel, Runnable back) {
+                               String backLabel, Runnable back, Runnable replay) {
         var menu = controller.inventory(27, title);
         var entries = history.stream().filter(filter::includes).toList();
         int currentPage = Math.clamp(page, 0, Math.max(0, (entries.size() - 1) / CLUES_PER_PAGE));
@@ -275,6 +290,10 @@ public final class PlayerMenu {
         };
         menu.button(22, filter.icon, filter.label, List.of("Afficher " + nextFilter.label.toLowerCase(java.util.Locale.ROOT)),
                 e -> turnPage.accept(0, nextFilter));
+        if (replay != null && !history.isEmpty()) {
+            menu.button(24, Material.SPYGLASS, "Revoir les annonces",
+                    List.of("Mise en scène des événements publics archivés."), e -> replay.run());
+        }
         menu.button(26, Material.ARROW, backLabel, List.of(), e -> back.run());
         menu.open(player);
     }

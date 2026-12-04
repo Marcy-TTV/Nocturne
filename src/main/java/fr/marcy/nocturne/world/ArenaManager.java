@@ -2,6 +2,7 @@ package fr.marcy.nocturne.world;
 
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.presentation.VillagePanorama.Shot;
+import fr.marcy.nocturne.presentation.VillagePanorama.View;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
@@ -191,19 +192,20 @@ public final class ArenaManager implements AutoCloseable {
 
     public List<Shot> panorama() {
         if (!villageMap() || !ready()) return List.of();
-        var shots = new ArrayList<>(List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, "moon"),
-                shot(16.5, 83, 4.5, 40.5, 77, 0.5, "cathedral"),
-                shot(-22.5, 82, 19.5, -38.5, 67, 4.5, "crypt")));
+        var shots = new ArrayList<>(List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, View.MOON),
+                shot(16.5, 83, 4.5, 40.5, 77, 0.5, View.CATHEDRAL),
+                shot(-22.5, 82, 19.5, -38.5, 67, 4.5, View.CRYPT)));
         if (FORTIFIED_VILLAGE_NAME.equals(selectedWorld.getName())) {
-            shots.add(shot(0.5, 89, 37.5, 0.5, 76, 56.5, "rampart"));
+            shots.add(shot(0.5, 89, 37.5, 0.5, 80, 56.5, View.RAMPART));
         }
         return List.copyOf(shots);
     }
 
-    private Shot shot(double x, double y, double z, double lookX, double lookY, double lookZ, String key) {
-        Location view = new Location(selectedWorld, x, y, z);
-        view.setDirection(new org.bukkit.util.Vector(lookX - x, lookY - y, lookZ - z));
-        return new Shot(view, "panorama." + key + ".title", "panorama." + key + ".subtitle");
+    private Shot shot(double x, double y, double z, double lookX, double lookY, double lookZ, View view) {
+        Location camera = new Location(selectedWorld, x, y, z);
+        Location focus = new Location(selectedWorld, lookX, lookY, lookZ);
+        camera.setDirection(focus.toVector().subtract(camera.toVector()));
+        return new Shot(camera, focus, view);
     }
     private record SavedArena(String name, boolean generated, List<Map<?, ?>> positions) {}
 

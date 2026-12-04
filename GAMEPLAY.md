@@ -67,7 +67,7 @@ Pendant ce débat, tapez `~ votre message` pour chuchoter aux autres vivants à 
 
 Le **Plan du Val** dans le Journal affiche la direction et la distance d’un lieu choisi pendant le débat. Le repère reste individuel et disparaît à l’arrivée ou quand le débat se ferme.
 
-Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Les remparts figurent dans le Plan du Val et dans le panorama spectateur.
+Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Le panorama spectateur montre les remparts depuis les airs, avec un envol de lueurs et sa propre musique.
 
 Huit secondes avant la fin, les cloches du conseil retentissent et des lueurs convergent vers la place. Le rappel s’affiche aussi dans le chat.
 

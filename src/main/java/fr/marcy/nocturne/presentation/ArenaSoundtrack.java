@@ -82,6 +82,14 @@ public final class ArenaSoundtrack {
         stop(player, track.effect(), SoundCategory.PLAYERS);
     }
 
+    void stopEffect(Player player, String clip) {
+        UUID id = player.getUniqueId();
+        var track = playing.get(id);
+        if (track == null || !key(clip).equals(track.effect())) return;
+        stop(player, track.effect(), SoundCategory.PLAYERS);
+        playing.put(id, new Tracks(track.music(), track.bed(), null, track.volume()));
+    }
+
     public void stopAll() {
         for (UUID id : java.util.List.copyOf(playing.keySet())) {
             Player player = Bukkit.getPlayer(id);

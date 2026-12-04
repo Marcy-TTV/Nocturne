@@ -190,5 +190,13 @@
         "stream": false
       }
     ]
+  },
+  "score.rampart_flight": {
+    "sounds": [
+      {
+        "name": "nocturne:score/rampart_flight",
+        "stream": false
+      }
+    ]
   }
 }

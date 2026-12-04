@@ -127,6 +127,10 @@ def texture(track: Score, key: str) -> None:
             track.tone(start + 0.013, 1.7, note + 19, "bell", 0.13, -pan)
             track.tone(start + 0.24, 1.6, note, "bell", 0.07, -pan)
         track.chord(0.8, 2.7, (38, 45, 53), 0.027)
+    elif key == "rampart_flight":
+        track.wind(0.58, 419, dusk=False)
+        track.chord(0.12, 2.0, (38, 45, 52), 0.063)
+        track.melody(0.12, ((0.0, 57, 1.1), (0.42, 62, 0.98), (0.86, 65, 1.18)), gain=0.28)
     elif key.startswith("vote"):
         track.chord(0.05, track.seconds - 0.1, (34, 41, 49), 0.05)
         time, beat = 0.12, 0
@@ -154,7 +158,7 @@ def main() -> None:
         "tribunal": 4.1, "village": 7.0, "wolves": 7.1, "white_wolf": 6.9, "lovers": 7.0, "draw": 4.3,
         "night_air": 13.8, "village_air": 12.5, "vote": 5.1, "vote_pulse": 2.1, "role_reveal": 1.65,
         "power_guard": 1.2, "power_seer": 1.24, "power_witch": 1.25, "power_wolf": 1.40,
-        "power_lovers": 1.28, "power_raven": 1.18, "death": 2.8, "council_call": 3.6,
+        "power_lovers": 1.28, "power_raven": 1.18, "death": 2.8, "council_call": 3.6, "rampart_flight": 2.25,
     }
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--encoder", default="ffmpeg")
@@ -167,7 +171,9 @@ def main() -> None:
         for key in selected:
             seconds = clips[key]
             track = Score(seconds)
-            if key.startswith(("power_", "vote")) or key in {"night_air", "village_air", "role_reveal", "death", "council_call"}:
+            if key.startswith(("power_", "vote")) or key in {
+                "night_air", "village_air", "role_reveal", "death", "council_call", "rampart_flight",
+            }:
                 texture(track, key)
             else:
                 theme(track, key)

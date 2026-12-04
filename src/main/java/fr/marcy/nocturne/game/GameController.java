@@ -110,7 +110,8 @@ public final class GameController implements PlayerMenu.Context {
         this.plugin = plugin; this.config = config; this.messages = messages; this.arena = arena; this.stats = stats;
         this.messages.reducedMotion(this::reducedMotion);
         this.soundtrack = new ArenaSoundtrack(config, this::packLoaded);
-        this.panorama = new VillagePanorama(plugin, messages);
+        this.panorama = new VillagePanorama(plugin, messages, soundtrack, this::sound,
+                () -> config.integer("effects-intensity", 1));
         this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound, soundtrack,
                 () -> config.integer("effects-intensity", 1), this::reducedMotion);
         this.snapshotStore = new SnapshotStore(plugin,config);

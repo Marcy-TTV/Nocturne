@@ -27,6 +27,8 @@ Les éléments de cette référence initiale sont historiques. Les preuves Windo
 
 ## Mission active
 
+- 2026-12-04 — V9, direction artistique N03/N06. Base `e93c213` préservée sur la branche V8. [Dossier illustré](../docs/v9/direction-artistique.html) livré dans `codex/nocturne-v9-direction-artistique` avec 19 cartes étudiées, cinq références et trois concepts. Les Lisières de Cendre comptent 24 sièges, trois lieux de discussion et une galerie. Exports 1.21.11 et relecture Litematica validés. Quatre destinations accessibles. Le contrôle strict d’éclairage échoue sur 268 surfaces et signale quatre cellules isolées. Monde solo isolé `Nocturne-V9-Lisieres-02` chargé dans Java 26.3 avec trois captures F2. Limites observées : terrain plat et rambarde dans le cadre. Prochaine étape : attendre l’approbation artistique avant d’engager la version définitive.
+
 - ID : N07 puis N06/N03/N05 selon les fonctions livrées. Le propriétaire autorise l’enchaînement des tranches dans la session et des commits locaux sur la branche existante, avec vérifications ciblées.
 - HEAD 1362688, branche `nocturne/v8-reprise`. Index vide. Import du kit et fichiers Codex non suivis. Modifications Codex suivies : lanceur `tools/connected-bots/start-local.ps1`, README et rapport de validation.
 - Tranche 1 : le lanceur Windows utilise Java 25 dans `.tools` ou `JAVA_HOME`. Le défaut initial a été reproduit. Cinq cas isolés validés (deux sources Java 25, repli après Java 27 local, Java 27 seul, absence de Java). `Lancer-serveur-test.bat` testé dans le dossier réel jusqu’au refus de l’EULA, code 0, aucun `eula.txt` ni démarrage. La marque ZIP a été retirée uniquement du script PowerShell contrôlé.

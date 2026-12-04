@@ -49,7 +49,7 @@ L’administration peut activer **Interactions nocturnes** dans **Distribution d
 
 Avec le **Tribunal**, activable dans **Administration → Distribution des rôles**, un vote secret précède le scrutin à partir de quatre vivants. Les deux cibles les plus désignées et les ex æquo sont finalistes. S’il manque une deuxième cible désignée, tous les vivants restent éligibles. La personne marquée par le Corbeau rejoint les finalistes et reçoit ses deux voix au scrutin décisif. Les nominations se font dans le Journal.
 
-La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver les décès annoncés, les Capitaines et les décisions du Tribunal.
+La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver les décès annoncés, les Capitaines et les décisions du Tribunal. Le bouton de filtre affiche tous les événements, les décès ou le conseil et les scrutins. Les mêmes filtres sont disponibles dans les chroniques archivées.
 
 Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
 

@@ -94,7 +94,7 @@ public final class PlayerMenu {
         menu.button(16, Material.BOOK, "Règles et tutoriel", List.of("Apprendre à jouer sans commande"), e -> rules(player));
         if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
-                e -> publicChronicle(player, game, 0));
+                e -> publicChronicle(player, game, 0, ChronicleFilter.ALL));
         if (controller.canExploreVillage(player)) {
             var plan = GuiMenu.item(Material.MAP, "Plan du Val",
                     List.of(lobby ? "Visitez les lieux avant le début de la partie." : "Choisissez un repère à rejoindre à pied."));
@@ -180,7 +180,7 @@ public final class PlayerMenu {
                     entry.won() ? "Vous avez gagné." : "Partie terminée.", entry.nights() + " nuit(s)"));
             if (entry.match() != null) lore.add("Cliquez pour relire la chronique.");
             menu.button(9 + i, RolePresentation.icon(entry.role()), controller.messages().roleName(entry.role()), lore,
-                    entry.match() == null ? null : e -> replayChronicle(player, entry.match(), 0));
+                    entry.match() == null ? null : e -> replayChronicle(player, entry.match(), 0, ChronicleFilter.ALL));
         }
         if (history.isEmpty()) menu.button(13, Material.PAPER, "Aucune partie récente", List.of(), null);
         menu.button(31, Material.ARROW, "Journal", List.of(), e -> open(player));
@@ -199,28 +199,54 @@ public final class PlayerMenu {
             dossier(player);
         } : null);
     }
-    private void publicChronicle(Player player, GameSession game, int page) {
+    enum ChronicleFilter {
+        ALL("Tous les événements", Material.BOOK),
+        DEATHS("Décès annoncés", Material.SOUL_LANTERN),
+        COUNCIL("Conseil et scrutins", Material.BELL);
+
+        final String label;
+        final Material icon;
+
+        ChronicleFilter(String label, Material icon) {
+            this.label = label;
+            this.icon = icon;
+        }
+
+        boolean includes(GameSession.ChronicleEntry entry) {
+            return switch (this) {
+                case ALL -> true;
+                case DEATHS -> entry.key().equals("death.announced");
+                case COUNCIL -> !entry.key().equals("death.announced") && !entry.key().equals("events.individual");
+            };
+        }
+    }
+    private void publicChronicle(Player player, GameSession game, int page, ChronicleFilter filter) {
         if (controller.session() != game) return;
-        chroniclePage(player, "Chronique publique", game.chronicle(), page, "Plus récent", "Plus ancien",
-                "La chronique commence", next -> publicChronicle(player, game, next), "Journal", () -> open(player));
+        chroniclePage(player, "Chronique publique", game.chronicle(), page, filter, "Plus récent", "Plus ancien",
+                "La chronique commence", (next, selection) -> publicChronicle(player, game, next, selection),
+                "Journal", () -> open(player));
     }
 
-    private void replayChronicle(Player player, UUID match, int page) {
+    private void replayChronicle(Player player, UUID match, int page, ChronicleFilter filter) {
         StatsService stats = controller.stats();
         if (stats == null) return;
         var history = stats.replay(player.getUniqueId(), match);
-        chroniclePage(player, "Chronique archivée", history, page, "Page précédente", "Page suivante",
-                "Cette chronique a expiré.", next -> replayChronicle(player, match, next), "Livre des nuits", () -> dossier(player));
+        chroniclePage(player, "Chronique archivée", history, page, filter, "Page précédente", "Page suivante",
+                "Cette chronique a expiré.", (next, selection) -> replayChronicle(player, match, next, selection),
+                "Livre des nuits", () -> dossier(player));
     }
 
     private void chroniclePage(Player player, String title, List<GameSession.ChronicleEntry> history, int page,
-                               String previous, String next, String empty, java.util.function.IntConsumer turnPage,
+                               ChronicleFilter filter, String previous, String next, String empty,
+                               java.util.function.BiConsumer<Integer, ChronicleFilter> turnPage,
                                String backLabel, Runnable back) {
         var menu = controller.inventory(27, title);
-        int first = page * CLUES_PER_PAGE;
-        int end = Math.min(first + CLUES_PER_PAGE, history.size());
+        var entries = history.stream().filter(filter::includes).toList();
+        int currentPage = Math.clamp(page, 0, Math.max(0, (entries.size() - 1) / CLUES_PER_PAGE));
+        int first = currentPage * CLUES_PER_PAGE;
+        int end = Math.min(first + CLUES_PER_PAGE, entries.size());
         for (int index = first; index < end; index++) {
-            var entry = history.get(index);
+            var entry = entries.get(index);
             var icon = switch (entry.key()) {
                 case "death.announced" -> Material.SOUL_LANTERN;
                 case "events.mayor" -> Material.BELL;
@@ -229,11 +255,26 @@ public final class PlayerMenu {
             };
             var text = controller.messages().text(entry.key(), entry.values());
             var plain = PlainTextComponentSerializer.plainText().serialize(text);
-            menu.button(index - first, icon, "Cycle " + entry.night(), List.of(plain), null);
+            String heading = switch (entry.key()) {
+                case "death.announced" -> "Décès";
+                case "events.raven" -> "Présage";
+                case "events.mayor" -> "Capitaine";
+                case "events.tribunal-open", "events.tribunal-finalists" -> "Tribunal";
+                case "chronicle.vote-result" -> "Scrutin";
+                default -> "Annonce";
+            };
+            menu.button(index - first, icon, heading + " · cycle " + entry.night(), List.of(plain), null);
         }
-        if (history.isEmpty()) menu.button(13, Material.PAPER, empty, List.of(), null);
-        if (page > 0) menu.button(21, Material.ARROW, previous, List.of(), e -> turnPage.accept(page - 1));
-        if (end < history.size()) menu.button(23, Material.ARROW, next, List.of(), e -> turnPage.accept(page + 1));
+        if (entries.isEmpty()) menu.button(13, Material.PAPER, history.isEmpty() ? empty : "Aucune entrée dans ce filtre", List.of(), null);
+        if (currentPage > 0) menu.button(21, Material.ARROW, previous, List.of(), e -> turnPage.accept(currentPage - 1, filter));
+        if (end < entries.size()) menu.button(23, Material.ARROW, next, List.of(), e -> turnPage.accept(currentPage + 1, filter));
+        ChronicleFilter nextFilter = switch (filter) {
+            case ALL -> ChronicleFilter.DEATHS;
+            case DEATHS -> ChronicleFilter.COUNCIL;
+            case COUNCIL -> ChronicleFilter.ALL;
+        };
+        menu.button(22, filter.icon, filter.label, List.of("Afficher " + nextFilter.label.toLowerCase(java.util.Locale.ROOT)),
+                e -> turnPage.accept(0, nextFilter));
         menu.button(26, Material.ARROW, backLabel, List.of(), e -> back.run());
         menu.open(player);
     }

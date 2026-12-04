@@ -50,7 +50,8 @@ Le plugin conserve une présentation vanilla quand le pack n’a pas été accep
 Les modèles sont nommés `nocturne:villager`, `nocturne:werewolf`, `nocturne:seer`,
 `nocturne:witch`, `nocturne:guard`, `nocturne:hunter`, `nocturne:cupid`,
 `nocturne:raven`, `nocturne:white_wolf`, `nocturne:jester`, `nocturne:vote` et
-`nocturne:power`. Chaque fichier `assets/nocturne/items/*.json` pointe vers un
+`nocturne:power`. Les menus utilisent aussi `nocturne:val_map`, `nocturne:fort_map` et
+`nocturne:tribunal_seal`. Chaque fichier `assets/nocturne/items/*.json` pointe vers un
 modèle d’objet `minecraft:item/generated`. Aucune texture ni définition d’objet
 vanilla n’est remplacée globalement. L’attribution du composant `item_model` doit
 être réservée aux joueurs dont le client a confirmé le chargement du pack, afin

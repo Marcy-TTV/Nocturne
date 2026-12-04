@@ -22,7 +22,9 @@ import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 /** Player interactions never require a command. Every action reaches the rules validator. */
 public final class PlayerMenu {
@@ -93,9 +95,12 @@ public final class PlayerMenu {
         if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
                 e -> publicChronicle(player, game, 0));
-        if (controller.canExploreVillage(player)) menu.button(lobby ? 18 : 21, Material.MAP, "Plan du Val",
-                List.of(lobby ? "Visitez les lieux avant le début de la partie." : "Choisissez un repère à rejoindre à pied."),
-                e -> villageMap(player));
+        if (controller.canExploreVillage(player)) {
+            var plan = GuiMenu.item(Material.MAP, "Plan du Val",
+                    List.of(lobby ? "Visitez les lieux avant le début de la partie." : "Choisissez un repère à rejoindre à pied."));
+            String model = controller.landmarks().contains(Landmark.RAMPART) ? "fort_map" : "val_map";
+            menu.button(lobby ? 18 : 21, illustratedItem(player, plan, model), e -> villageMap(player));
+        }
         if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Tour du Val",
                 List.of("Survolez la place, la cathédrale et les cryptes.", "Déplacez-vous pour reprendre la main."),
                 e -> controller.visitPanorama(player));
@@ -297,10 +302,15 @@ public final class PlayerMenu {
         return lore;
     }
 
-    private org.bukkit.inventory.ItemStack roleItem(Player player, Participant participant, List<String> lore) {
-        var item = GuiMenu.item(RolePresentation.icon(participant.role()),controller.messages().roleName(participant.role()),lore);
+    private ItemStack roleItem(Player player, Participant participant, List<String> lore) {
+        var item = GuiMenu.item(RolePresentation.icon(participant.role()), controller.messages().roleName(participant.role()), lore);
+        return illustratedItem(player, item, participant.role().name().toLowerCase(java.util.Locale.ROOT));
+    }
+    private ItemStack illustratedItem(Player player, ItemStack item, String model) {
         if (controller.packLoaded(player)) {
-            var meta = item.getItemMeta(); meta.setItemModel(new org.bukkit.NamespacedKey("nocturne",participant.role().name().toLowerCase(java.util.Locale.ROOT))); item.setItemMeta(meta);
+            var meta = item.getItemMeta();
+            meta.setItemModel(new NamespacedKey("nocturne", model));
+            item.setItemMeta(meta);
         }
         return item;
     }
@@ -387,14 +397,10 @@ public final class PlayerMenu {
         int slot = 9;
         for (ActionType action : available) {
             List<String> lore = actionLore(game, action);
+            String model = action == ActionType.VOTE && game.phase() == GamePhase.DAY_NOMINATION ? "tribunal_seal"
+                    : action == ActionType.VOTE || action == ActionType.PACK_VOTE ? "vote" : "power";
             var item = GuiMenu.item(icon(action), actionLabel(game, action), lore);
-            if (controller.packLoaded(player)) {
-                var meta = item.getItemMeta();
-                meta.setItemModel(new org.bukkit.NamespacedKey("nocturne",
-                        (action == ActionType.VOTE || action == ActionType.PACK_VOTE) ? "vote" : "power"));
-                item.setItemMeta(meta);
-            }
-            menu.button(slot, item, e -> {
+            menu.button(slot, illustratedItem(player, item, model), e -> {
                     if (!controller.current(game, token)) return;
                     if (action.targetCount() == 0) confirm(player, game, token, action, List.of());
                     else targets(player, game, token, action, List.of());
@@ -402,9 +408,10 @@ public final class PlayerMenu {
             menu.botControl(action.name(), slot++);
         }
         if (game.phase() == GamePhase.DAY_DEFENSE) {
-            menu.button(13, Material.BELL, "Plaidoiries du Tribunal", List.of(game.canPlead(player.getUniqueId())
+            var seal = GuiMenu.item(Material.BELL, "Plaidoiries du Tribunal", List.of(game.canPlead(player.getUniqueId())
                     ? "Vous avez la parole dans le chat du village." : "Les finalistes ont la parole.",
-                    "Le scrutin s’ouvre après les plaidoiries."), null);
+                    "Le scrutin s’ouvre après les plaidoiries."));
+            menu.button(13, illustratedItem(player, seal, "tribunal_seal"), null);
         } else if (available.isEmpty()) menu.button(13, Material.CLOCK, "Aucune action pour le moment", List.of("Le jeu vous préviendra à votre tour."), null);
         else if (!available.contains(ActionType.REPRIEVE)) menu.button(22, Material.GRAY_DYE, "Passer mon tour", List.of(available.contains(ActionType.VOTE) || available.contains(ActionType.PACK_VOTE)
                 ? "S’abstenir pour ce scrutin." : "Valider sans utiliser de pouvoir."), e -> {

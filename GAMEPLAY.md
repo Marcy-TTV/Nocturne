@@ -69,6 +69,8 @@ Le **Plan du Val** dans le Journal affiche la direction et la distance d’un li
 
 Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Le panorama spectateur montre les remparts depuis les airs, avec un envol de lueurs et sa propre musique.
 
+Au début de la partie, votre carte apparaît brièvement devant vous pendant la révélation. Seul son destinataire la voit. Le texte privé reste disponible avec le mouvement réduit.
+
 Huit secondes avant la fin, les cloches du conseil retentissent et des lueurs convergent vers la place. Le rappel s’affiche aussi dans le chat.
 
 Les **Veillées du Val** font alterner des journées ordinaires et des événements annoncés à l’ouverture du débat. Aux **Chandelles**, le scrutin garde les voix secrètes jusqu’à la clôture. Sous la **Grâce du village**, une condamnation requiert les bulletins d’au moins un tiers des vivants. Les voix du Corbeau modifient le classement sans compter dans ce quorum. Le **Tempo express** raccourcit les temps forts depuis le menu de distribution.

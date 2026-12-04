@@ -13,6 +13,7 @@ import fr.marcy.nocturne.presentation.ArenaSoundtrack;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
+import fr.marcy.nocturne.presentation.RoleRevealStage;
 import fr.marcy.nocturne.presentation.VillagePanorama;
 import fr.marcy.nocturne.presentation.VillageWaypoint;
 import fr.marcy.nocturne.presentation.LocalResourcePack;
@@ -61,6 +62,7 @@ public final class GameController implements PlayerMenu.Context {
     private final ArenaAtmosphere atmosphere;
     private final ArenaSoundtrack soundtrack;
     private final VillagePanorama panorama;
+    private final RoleRevealStage roleRevealStage;
     private LocalResourcePack localPack;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
@@ -112,6 +114,7 @@ public final class GameController implements PlayerMenu.Context {
         this.soundtrack = new ArenaSoundtrack(config, this::packLoaded);
         this.panorama = new VillagePanorama(plugin, messages, soundtrack, this::sound,
                 () -> config.integer("effects-intensity", 1));
+        this.roleRevealStage = new RoleRevealStage(plugin);
         this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound, soundtrack,
                 () -> config.integer("effects-intensity", 1), this::reducedMotion);
         this.snapshotStore = new SnapshotStore(plugin,config);
@@ -321,6 +324,7 @@ public final class GameController implements PlayerMenu.Context {
         return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(journalKey, PersistentDataType.BYTE);
     }
     public void quit(Player player) {
+        roleRevealStage.stop(player.getUniqueId());
         clearLandmark(player);
         panorama.stop(player, false);
         soundtrack.stop(player);
@@ -491,6 +495,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        roleRevealStage.clear();
         clearVillageWaypoints();
         panorama.stopAll(true);
         atmosphere.reset();
@@ -580,6 +585,10 @@ public final class GameController implements PlayerMenu.Context {
                     messages.revealRole(player, p.role());
                     playPrivateCue(player, p.role().isWolf() ? "power_wolf" : "role_reveal",
                             Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 0.8f);
+                    if (session.phase() == GamePhase.ROLE_REVEAL && player.getWorld() == arena.world()
+                            && !reducedMotion(player) && config.integer("effects-intensity", 1) > 0) {
+                        roleRevealStage.play(player, p.role(), packLoaded(player), session.remainingSeconds());
+                    }
                     if (p.role().isWolf() && !reducedMotion(player) && config.integer("effects-intensity", 1) > 0) {
                         player.spawnParticle(Particle.ASH, player.getLocation().add(0, 0.85, 0),
                                 14, 0.45, 0.45, 0.45, 0.01);
@@ -682,6 +691,7 @@ public final class GameController implements PlayerMenu.Context {
         panorama.stopAll(true);
         presentedToken = session.token();
         GamePhase phase = session.phase();
+        if (phase != GamePhase.ROLE_REVEAL) roleRevealStage.clear();
         atmosphere.paused(phase == GamePhase.PAUSED);
         GamePhase publicPhase = PhaseStatus.publicPhase(phase);
         boolean privateWindow = PhaseStatus.privateWindow(phase);
@@ -934,6 +944,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        roleRevealStage.clear();
         atmosphere.reset();
         panorama.stopAll(false);
         stats.flushVotes();

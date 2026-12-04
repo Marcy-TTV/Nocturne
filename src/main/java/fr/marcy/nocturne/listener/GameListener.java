@@ -188,7 +188,7 @@ public final class GameListener implements Listener {
         if (!controller.isNocturnePack(event.getID()) || !controller.managed(event.getPlayer().getUniqueId())) return;
         String status = event.getStatus().name();
         controller.packLoaded(event.getPlayer(),status.equals("SUCCESSFULLY_LOADED"));
-        if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.config().bool("resource-pack.required",false)) {
+        if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.requiresPack()) {
             event.getPlayer().kick(Component.text("Ce serveur demande le pack Nocturne. Activez les packs du serveur pour revenir."));
         }
     }

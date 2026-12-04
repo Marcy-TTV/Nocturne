@@ -7,14 +7,14 @@ Les cartes de rôle en PNG RGBA de 48 × 48, les icônes et la bande-son provien
 Depuis la racine du dépôt :
 
 ```sh
-python3 tools/build-resource-pack.py
+./gradlew resourcePackZip
 ```
 
 Les pistes produites sont livrées sous `assets/nocturne/sounds/score/`. Pour recomposer les fichiers après une modification de la partition, exécutez `python3 tools/build-nocturne-audio.py --encoder ffmpeg` avant la construction du ZIP. FFmpeg sert uniquement à l’encodage.
 
 Le menu d’administration **Ambiance et effets** règle le volume de la bande-son. Le **Journal** donne à chaque joueur un niveau de volume personnel.
 
-Le script produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte
+Le build produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte
 dans `build/distributions/Nocturne-resource-pack.zip.sha1`. Les entrées du ZIP et
 leurs dates sont fixes, afin que deux exécutions produisent les mêmes octets.
 Le format déclaré est exactement `min_format: [97, 1]` et `max_format: [97, 1]`,
@@ -22,6 +22,8 @@ conformément à la cible demandée. Le chargement par un client Minecraft 26.3 
 pas été vérifié dans cet environnement.
 
 ## Hébergement et activation
+
+Sur l’instance isolée de `Lancer-serveur-test.bat`, le plugin propose le pack intégré au JAR sur `127.0.0.1`. Le réglage `resource-pack.local-test: false` désactive cette offre locale.
 
 Hébergez le **ZIP** sur une URL HTTPS publique qui retourne directement le fichier,
 sans page de connexion, mot de passe, page HTML ou lien temporaire. Un chemin local

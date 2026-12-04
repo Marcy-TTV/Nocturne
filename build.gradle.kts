@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins { java }
 
 group = "fr.marcy"
@@ -31,8 +33,22 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
 }
 tasks.withType<Test>().configureEach { useJUnitPlatform(); testLogging { events("passed", "failed", "skipped") } }
+val resourcePackZip by tasks.registering(Zip::class) {
+    from("resource-pack") { exclude("README.md") }
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    archiveFileName.set("Nocturne-resource-pack.zip")
+    isReproducibleFileOrder = true
+    isPreserveFileTimestamps = false
+    val digestFile = layout.buildDirectory.file("distributions/Nocturne-resource-pack.zip.sha1")
+    outputs.file(digestFile)
+    doLast {
+        val digest = MessageDigest.getInstance("SHA-1").digest(archiveFile.get().asFile.readBytes())
+        digestFile.get().asFile.writeText(digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + "\n")
+    }
+}
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
+    from(resourcePackZip.flatMap { it.archiveFile }) { into("pack") }
 }
 tasks.jar { archiveFileName.set("Nocturne-${project.version}.jar") }
 dependencyLocking { lockAllConfigurations() }

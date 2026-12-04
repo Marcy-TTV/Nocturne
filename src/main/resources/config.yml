@@ -24,6 +24,7 @@ soundtrack-volume: 75
 effects-intensity: 1
 resource-pack:
   enabled: false
+  local-test: true
   url: ''
   sha1: ''
   required: false

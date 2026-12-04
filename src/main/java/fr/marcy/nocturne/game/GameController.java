@@ -14,6 +14,7 @@ import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.presentation.VillagePanorama;
+import fr.marcy.nocturne.presentation.LocalResourcePack;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.world.ArenaManager;
 import java.util.ArrayList;
@@ -59,6 +60,7 @@ public final class GameController implements PlayerMenu.Context {
     private final ArenaAtmosphere atmosphere;
     private final ArenaSoundtrack soundtrack;
     private final VillagePanorama panorama;
+    private LocalResourcePack localPack;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
     private final PlayerMenu menu;
@@ -70,6 +72,7 @@ public final class GameController implements PlayerMenu.Context {
     public boolean packLoaded(Player player) { return packLoaded.contains(player.getUniqueId()); }
     public void packLoaded(Player player, boolean loaded) { if (loaded) packLoaded.add(player.getUniqueId()); else packLoaded.remove(player.getUniqueId()); }
     public boolean isNocturnePack(UUID id) { return RESOURCE_PACK_ID.equals(id); }
+    public void localPack(LocalResourcePack pack) { this.localPack = pack; }
     private final Map<UUID, Location> seats = new HashMap<>();
     private final Map<UUID, TextDisplay> displays = new HashMap<>();
     private TextDisplay captainBadge;
@@ -805,11 +808,19 @@ public final class GameController implements PlayerMenu.Context {
         else sound(player, fallback, volume, pitch);
     }
     private void offerPack(Player player) {
-        if (!config.bool("resource-pack.enabled",false)) return;
-        String url = config.config().getString("resource-pack.url",""); String hash = config.config().getString("resource-pack.sha1","");
-        if (!url.startsWith("https://") || !hash.matches("[0-9a-fA-F]{40}")) return;
-        player.setResourcePack(RESOURCE_PACK_ID, url, java.util.HexFormat.of().parseHex(hash),
-                Component.text("Ambiances et illustrations de Nocturne"), false);
+        String url = config.config().getString("resource-pack.url", "");
+        String hash = config.config().getString("resource-pack.sha1", "");
+        Component description = Component.text("Ambiances et illustrations de Nocturne");
+        if (config.bool("resource-pack.enabled", false) && url.startsWith("https://") && hash.matches("[a-fA-F0-9]{40}")) {
+            player.setResourcePack(RESOURCE_PACK_ID, url, java.util.HexFormat.of().parseHex(hash), description, false);
+        } else if (localPack != null) {
+            player.setResourcePack(RESOURCE_PACK_ID, localPack.url(), localPack.digest(), description, false);
+        }
+    }
+    public boolean requiresPack() {
+        return config.bool("resource-pack.enabled", false) && config.bool("resource-pack.required", false)
+                && config.config().getString("resource-pack.url", "").startsWith("https://")
+                && config.config().getString("resource-pack.sha1", "").matches("[a-fA-F0-9]{40}");
     }
     public boolean restore(Player player) {
         panorama.stop(player, false);

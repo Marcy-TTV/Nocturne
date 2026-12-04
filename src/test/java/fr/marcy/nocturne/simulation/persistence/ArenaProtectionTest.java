@@ -2,12 +2,41 @@ package fr.marcy.nocturne.world;
 
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.ArrayDeque;
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.GameMode;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ArenaProtectionTest {
+    @Test void theVillageConnectsItsInteriorsWithoutChangingTheSeatRing() {
+        var blocks = VillageLayout.blocks();
+        var visited = new HashSet<ObservatoryLayout.Seat>();
+        var queue = new ArrayDeque<ObservatoryLayout.Seat>();
+        queue.add(new ObservatoryLayout.Seat(0, 0));
+        for (var point = queue.poll(); point != null; point = queue.poll()) {
+            if (!visited.add(point)) continue;
+            for (var direction : List.of(new ObservatoryLayout.Seat(1, 0), new ObservatoryLayout.Seat(-1, 0),
+                    new ObservatoryLayout.Seat(0, 1), new ObservatoryLayout.Seat(0, -1))) {
+                var next = new ObservatoryLayout.Seat(point.x() + direction.x(), point.z() + direction.z());
+                int x = next.x(), z = next.z(), y = ArenaProtection.FLOOR;
+                if (!visited.contains(next) && blocks.containsKey(new ArenaProtection.Cell(x, y, z))
+                        && !blocks.containsKey(new ArenaProtection.Cell(x, y + 1, z))
+                        && !blocks.containsKey(new ArenaProtection.Cell(x, y + 2, z))) {
+                    queue.add(next);
+                }
+            }
+        }
+        for (var target : List.of(new ObservatoryLayout.Seat(40, 0), new ObservatoryLayout.Seat(0, -35),
+                new ObservatoryLayout.Seat(-41, 0), new ObservatoryLayout.Seat(-44, 12),
+                new ObservatoryLayout.Seat(-11, 34), new ObservatoryLayout.Seat(12, 34))) {
+            assertTrue(visited.contains(target), () -> "Accès obstrué : " + target);
+        }
+        for (int i = 0; i < ObservatoryLayout.SEATS; i++) assertTrue(visited.contains(ObservatoryLayout.seat(i)));
+        assertTrue(blocks.keySet().stream().allMatch(cell -> ArenaProtection.inside(cell.x(), cell.z(), VillageLayout.RADIUS)));
+        assertTrue(blocks.values().stream().noneMatch(ArenaManager::isHazard));
+    }
     @Test void observatorySeatsAndSquareStayClearUnderTheMonuments() {
         var blocks = ObservatoryLayout.blocks();
         int floor = ObservatoryLayout.FLOOR;

@@ -25,11 +25,13 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Dedicated, bounded arena generation. Existing worlds are never regenerated. */
 public final class ArenaManager implements AutoCloseable {
     public static final String WORLD_NAME = "nocturne_arena";
     public static final String OBSERVATORY_NAME = "nocturne_observatoire";
+    public static final String VILLAGE_NAME = "nocturne_val_de_la_lune";
     private static final int BASE_Y = ArenaProtection.FLOOR;
     private static final NamespacedKey WORLD_KEY = NamespacedKey.minecraft(WORLD_NAME);
     private static final long WORLD_SEED = 0x4E4F435455524E45L;
@@ -90,7 +92,7 @@ public final class ArenaManager implements AutoCloseable {
     }
 
     private static boolean dedicatedName(String name) {
-        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name);
+        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name) || VILLAGE_NAME.equals(name);
     }
 
     private static boolean dedicatedWorldExists(String name) {
@@ -122,7 +124,27 @@ public final class ArenaManager implements AutoCloseable {
     public boolean generatedMap() {
         return selectedWorld != null && dedicatedName(selectedWorld.getName()) && config.arenas().getBoolean("generated");
     }
-    public String alternateWorld() { return config.arenas().getString("alternate.world"); }
+    private record SavedArena(String name, boolean generated, List<Map<?, ?>> positions) {}
+
+    public List<String> archivedWorlds() { return archives().keySet().stream().toList(); }
+
+    private Map<String, SavedArena> archives() {
+        var maps = new LinkedHashMap<String, SavedArena>();
+        var section = config.arenas().getConfigurationSection("archives");
+        if (section != null) for (String index : section.getKeys(false)) {
+            var entry = section.getConfigurationSection(index);
+            if (entry == null) continue;
+            String name = entry.getString("world");
+            if (name != null && !name.isBlank()) maps.put(name, new SavedArena(name, entry.getBoolean("generated"), entry.getMapList("spawns")));
+        }
+        var alternate = config.arenas().getConfigurationSection("alternate");
+        if (alternate != null) {
+            String name = alternate.getString("world");
+            if (name != null && !name.isBlank()) maps.putIfAbsent(name, new SavedArena(name,
+                    alternate.getBoolean("generated"), alternate.getMapList("spawns")));
+        }
+        return maps;
+    }
 
     public Location fallRecovery(Location to, org.bukkit.GameMode mode) {
         if (!generatedMap() || to.getWorld() != selectedWorld
@@ -183,17 +205,25 @@ public final class ArenaManager implements AutoCloseable {
 
     /** Completion is called on the server thread; null means success. */
     public void generate(Consumer<String> completion) {
+        generate(OBSERVATORY_NAME, ObservatoryLayout::blocks, completion);
+    }
+
+    public void generateVillage(Consumer<String> completion) {
+        generate(VILLAGE_NAME, VillageLayout::blocks, completion);
+    }
+
+    private void generate(String name, Supplier<Map<ArenaProtection.Cell, Material>> layout, Consumer<String> completion) {
         if (generating) { completion.accept("Une génération est déjà en cours."); return; }
-        if (OBSERVATORY_NAME.equals(alternateWorld())) { selectAlternate(completion); return; }
-        if (Bukkit.getWorld(OBSERVATORY_NAME) != null || dedicatedWorldExists(OBSERVATORY_NAME)) {
-            completion.accept(ready() && selectedWorld.getName().equals(OBSERVATORY_NAME)
-                    ? "L’Observatoire est déjà l’arène active."
-                    : "Un monde Observatoire existe déjà. Vérifiez sa configuration avant de le réutiliser.");
+        if (archives().containsKey(name)) { selectArchived(name, completion); return; }
+        if (Bukkit.getWorld(name) != null || dedicatedWorldExists(name)) {
+            completion.accept(selectedWorld != null && selectedWorld.getName().equals(name)
+                    ? "Cette carte est déjà active."
+                    : "Ce monde existe déjà. Vérifiez sa configuration avant de le réutiliser.");
             return;
         }
         generating = true;
         try {
-            World arena = WorldCreator.ofKey(NamespacedKey.minecraft(OBSERVATORY_NAME))
+            World arena = WorldCreator.ofKey(NamespacedKey.minecraft(name))
                     .seed(WORLD_SEED).generator(new EmptyGenerator()).createWorld();
             if (arena == null) throw new IllegalStateException("Création du monde refusée par le serveur.");
             arena.setSpawnLocation(0, BASE_Y + 1, 0);
@@ -202,13 +232,19 @@ public final class ArenaManager implements AutoCloseable {
             arena.setGameRule(GameRules.ADVANCE_WEATHER, false);
             arena.setGameRule(GameRules.SPAWN_MOBS, false);
             arena.setStorm(false); arena.setThundering(false);
-            var placements = ObservatoryLayout.blocks().entrySet().iterator();
+            var placements = layout.get().entrySet().iterator();
             generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 try {
                     for (int count = 0; count < 220 && placements.hasNext(); count++) {
                         var placement = placements.next();
                         var cell = placement.getKey();
-                        arena.getBlockAt(cell.x(), cell.y(), cell.z()).setType(placement.getValue(), false);
+                        var block = arena.getBlockAt(cell.x(), cell.y(), cell.z());
+                        Material material = placement.getValue();
+                        if (material == Material.SPRUCE_LEAVES) {
+                            var leaves = (org.bukkit.block.data.type.Leaves) material.createBlockData();
+                            leaves.setPersistent(true);
+                            block.setBlockData(leaves, false);
+                        } else block.setType(material, false);
                     }
                     if (placements.hasNext()) return;
                     generationTask.cancel(); generationTask = null;
@@ -236,21 +272,18 @@ public final class ArenaManager implements AutoCloseable {
         }
     }
 
-    public void selectAlternate(Consumer<String> completion) {
+    public void selectArchived(String name, Consumer<String> completion) {
         if (generating) { completion.accept("L’arène est en cours de préparation."); return; }
-        var alternate = config.arenas().getConfigurationSection("alternate");
+        var alternate = archives().get(name);
         if (alternate == null) { completion.accept("Aucune autre carte enregistrée."); return; }
-        String name = alternate.getString("world");
-        boolean generated = alternate.getBoolean("generated");
         var positions = new ArrayList<Location>();
         try {
-            if (name == null || name.isBlank()) throw new IllegalArgumentException("monde non renseigné");
-            World world = loadWorld(name, generated);
+            World world = loadWorld(alternate.name(), alternate.generated());
             if (world == null) throw new IllegalArgumentException("monde absent : " + name);
-            for (var map : alternate.getMapList("spawns")) {
+            for (var map : alternate.positions()) {
                 positions.add(readSpawn(map, world, positions));
             }
-            select(world, positions, generated);
+            select(world, positions, alternate.generated());
             completion.accept(null);
         } catch (RuntimeException error) {
             completion.accept("Impossible de changer de carte : " + error.getMessage());
@@ -258,12 +291,18 @@ public final class ArenaManager implements AutoCloseable {
     }
 
     private void select(World world, List<Location> positions, boolean generated) {
-        config.arenas().set("alternate", null);
-        if (selectedWorld != null) {
-            config.arenas().createSection("alternate", Map.of(
-                    "world", selectedWorld.getName(), "generated", generatedMap(),
-                    "spawns", serializeSpawns(spawns)));
+        var archive = archives();
+        archive.remove(world.getName());
+        if (selectedWorld != null && !selectedWorld.equals(world)) {
+            archive.put(selectedWorld.getName(), new SavedArena(selectedWorld.getName(), generatedMap(),
+                    new ArrayList<>(serializeSpawns(spawns))));
         }
+        config.arenas().set("alternate", null);
+        config.arenas().set("archives", null);
+        var section = config.arenas().createSection("archives");
+        int index = 0;
+        for (var saved : archive.values()) section.createSection(Integer.toString(index++), Map.of(
+                "world", saved.name(), "generated", saved.generated(), "spawns", saved.positions()));
         if (title != null) { title.remove(); title = null; }
         selectedWorld = world;
         spawns.clear();
@@ -288,7 +327,10 @@ public final class ArenaManager implements AutoCloseable {
 
     private void protect(World arena, List<Location> positions, BiConsumer<Boolean, String> completion) {
         generating = true;
-        Queue<ArenaProtection.Cell> cells = new ArrayDeque<>(ArenaProtection.cells());
+        boolean village = VILLAGE_NAME.equals(arena.getName());
+        int radius = village ? VillageLayout.RADIUS : ArenaProtection.RADIUS;
+        Queue<ArenaProtection.Cell> cells = new ArrayDeque<>(village
+                ? ArenaProtection.cells(radius, BASE_Y + 24) : ArenaProtection.cells());
         List<String> hazards = new ArrayList<>();
         generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             try {
@@ -303,7 +345,7 @@ public final class ArenaManager implements AutoCloseable {
                     Material type = block.getType();
                     if (canPlaceBarrier(type)) block.setType(Material.BARRIER, false);
                     else if (type != Material.BARRIER && (!type.isOccluding() || isHazard(type))) hazards.add(type + " " + cell);
-                    if (ArenaProtection.inside(cell.x(), cell.z())) {
+                    if (ArenaProtection.inside(cell.x(), cell.z(), radius)) {
                         for (int dy = 1; dy <= 2; dy++) {
                             var surface = block.getRelative(0, dy, 0);
                             Material material = surface.getType();
@@ -362,7 +404,9 @@ public final class ArenaManager implements AutoCloseable {
             entity.setBillboard(Display.Billboard.CENTER);
             entity.text(OBSERVATORY_NAME.equals(selectedWorld.getName())
                     ? Component.text("L’OBSERVATOIRE", net.kyori.adventure.text.format.NamedTextColor.GOLD)
-                    : Component.text("NOCTURNE | LOUP-GAROU"));
+                    : VILLAGE_NAME.equals(selectedWorld.getName())
+                            ? Component.text("LE VAL DE LA LUNE", net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                            : Component.text("NOCTURNE | LOUP-GAROU"));
             entity.setViewRange(0.8f);
             entity.setShadowed(true);
         });

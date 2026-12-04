@@ -68,7 +68,7 @@ Les paramètres généraux incluent le nombre minimal de participants, le délai
 
 ## Arène
 
-Dans **Arène → Ouvrir l’Observatoire**, confirmez la création du monde `nocturne_observatoire` et de ses 24 sièges. Une fois la génération terminée, utilisez **Visiter le centre**. **Basculer vers l’autre carte** retrouve la carte précédente et ses sièges. La création procède par lots et conserve le monde principal.
+Dans **Arène**, choisissez **Ouvrir le Val de la Lune** pour générer le grand village, ou **Ouvrir l’Observatoire** pour créer la carte compacte. Chacune comprend 24 sièges. Après la génération, utilisez **Visiter le centre**. Le menu affiche aussi les cartes archivées et restaure leurs sièges à la sélection. La création procède par lots dans des mondes dédiés.
 
 La nuit, l’aube, l’élection, le débat, le scrutin et le verdict ont chacun leur motif sonore et leur palette. Les motifs utilisent les sons de Minecraft. Les commandes existantes d’ambiance règlent les sons et l’intensité des particules.
 

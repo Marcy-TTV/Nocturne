@@ -248,11 +248,19 @@ public final class AdminMenu {
             if (!editable(player)) return;
             arena.generate(error -> { messages.send(player, Component.text(error == null ? "Arène terminée." : error)); if (player.isOnline()) arenas(player); });
         })));
-        String alternate = arena.alternateWorld();
-        if (alternate != null) {
-            menu.button(11, Material.MAP, "Basculer vers l’autre carte", List.of(alternate),
+        menu.button(20, Material.DEEPSLATE_BRICKS, "Ouvrir le Val de la Lune",
+                List.of("Grand village, cathédrale, manoir et cryptes.", "La génération conserve vos autres cartes."),
+                edit(player, () -> confirm(player, "Ouvrir le Val de la Lune ?", () ->
+                        arena.generateVillage(error -> {
+                            messages.send(player, Component.text(error == null ? "Le Val de la Lune est ouvert." : error));
+                            if (player.isOnline()) arenas(player);
+                        }))));
+        int slot = 27;
+        for (String alternative : arena.archivedWorlds()) {
+            if (slot > 35) break;
+            menu.button(slot++, Material.MAP, "Choisir " + arenaName(alternative), List.of("Retrouver les emplacements sauvegardés."),
                     edit(player, () -> confirm(player, "Changer d’arène ?", () ->
-                            arena.selectAlternate(error -> {
+                            arena.selectArchived(alternative, error -> {
                                 messages.send(player, Component.text(error == null ? "Carte active mise à jour." : error));
                                 if (player.isOnline()) arenas(player);
                             }))));
@@ -271,6 +279,14 @@ public final class AdminMenu {
             if (editable(player)) { arena.clearSpawns(); arenas(player); }
         })));
         menu.open(player);
+    }
+    private static String arenaName(String world) {
+        return switch (world) {
+            case ArenaManager.OBSERVATORY_NAME -> "l’Observatoire";
+            case ArenaManager.VILLAGE_NAME -> "le Val de la Lune";
+            case ArenaManager.WORLD_NAME -> "le village d’origine";
+            default -> world;
+        };
     }
     private void statistics(Player player) {
         GuiMenu menu = back(player, "Statistiques par participant");

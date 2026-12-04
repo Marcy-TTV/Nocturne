@@ -124,7 +124,7 @@ public final class ArenaAtmosphere {
         var note = active.notes.get(beat);
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         boolean generated = arena.generatedMap();
-        boolean observatory = ArenaManager.OBSERVATORY_NAME.equals(center.getWorld().getName());
+        boolean observatory = hasCrescent(center);
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
             if (!soundtrack.supported(player)) sound.play(player, note.instrument(), 0.55f, note.pitch());
@@ -154,7 +154,7 @@ public final class ArenaAtmosphere {
             }
         }
         if (pulse % 3 != 0 || !arena.generatedMap()) return;
-        boolean observatory = ArenaManager.OBSERVATORY_NAME.equals(center.getWorld().getName());
+        boolean observatory = hasCrescent(center);
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
@@ -174,6 +174,10 @@ public final class ArenaAtmosphere {
 
     private static boolean nearby(Player player, Location center) {
         return player.getWorld() == center.getWorld() && player.getLocation().distanceSquared(center) <= 48 * 48;
+    }
+    private static boolean hasCrescent(Location center) {
+        String world = center.getWorld().getName();
+        return ArenaManager.OBSERVATORY_NAME.equals(world) || ArenaManager.VILLAGE_NAME.equals(world);
     }
 
     private static void ring(Player player, Location center, Color color, double radius, double height,

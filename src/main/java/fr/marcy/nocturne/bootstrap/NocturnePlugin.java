@@ -41,12 +41,13 @@ public final class NocturnePlugin extends JavaPlugin {
             ArenaManager arena = new ArenaManager(this,configuration);
             StatsService stats = new StatsService(this,configuration);
             controller = new GameController(this,configuration,messages,arena,stats);
-            if (Boolean.getBoolean("nocturne.localOfflineBots") && "127.0.0.1".equals(Bukkit.getIp())
+            if ((Boolean.getBoolean("nocturne.localOfflineBots") || Boolean.getBoolean("nocturne.loopbackPack"))
+                    && "127.0.0.1".equals(Bukkit.getIp())
                     && configuration.bool("resource-pack.local-test", true)) {
                 try {
                     localPack = new fr.marcy.nocturne.presentation.LocalResourcePack(this);
                     controller.localPack(localPack);
-                    getLogger().info("Pack de test : " + localPack.url());
+                    getLogger().info("Pack local : " + localPack.url());
                 } catch (IOException error) {
                     getLogger().log(Level.WARNING, "Pack de test indisponible.", error);
                 }

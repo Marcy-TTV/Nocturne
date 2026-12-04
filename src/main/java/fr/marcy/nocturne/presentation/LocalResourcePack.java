@@ -9,7 +9,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Serves the bundled pack solely to the isolated local test client. */
+/** Serves the bundled pack to clients on the same computer. */
 public final class LocalResourcePack implements AutoCloseable {
     private static final String PATH = "/nocturne-resource-pack.zip";
     private final byte[] archive;

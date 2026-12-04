@@ -35,6 +35,7 @@ public final class ArenaManager implements AutoCloseable {
     public static final String OBSERVATORY_NAME = "nocturne_observatoire";
     public static final String VILLAGE_NAME = "nocturne_val_de_la_lune";
     public static final String FORTIFIED_VILLAGE_NAME = "nocturne_val_fortifie";
+    public static final String EPIC_VILLAGE_NAME = EpicVillageLayout.WORLD_NAME;
     private static final int BASE_Y = ArenaProtection.FLOOR;
     private static final NamespacedKey WORLD_KEY = NamespacedKey.minecraft(WORLD_NAME);
     private static final long WORLD_SEED = 0x4E4F435455524E45L;
@@ -56,8 +57,14 @@ public final class ArenaManager implements AutoCloseable {
         String worldName = config.arenas().getString("world", WORLD_NAME);
         try {
             selectedWorld = loadWorld(worldName, config.arenas().getBoolean("generated"));
+            if (EpicVillageLayout.WORLD_NAME.equals(worldName)) {
+                if (selectedWorld == null) throw new IllegalStateException("Copie Paper d’Epic Medieval Village absente.");
+                spawns.addAll(importedSpawns(selectedWorld));
+                return;
+            }
         } catch (RuntimeException error) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE, "Impossible de charger le village existant.", error);
+            if (EpicVillageLayout.WORLD_NAME.equals(worldName)) return;
         }
         for (Map<?, ?> map : config.arenas().getMapList("spawns")) {
             try {
@@ -90,12 +97,13 @@ public final class ArenaManager implements AutoCloseable {
         World world = Bukkit.getWorld(name);
         if (world != null || !dedicatedName(name) || !dedicatedWorldExists(name)) return world;
         var creator = WorldCreator.ofKey(NamespacedKey.minecraft(name));
-        if (generated) creator.seed(WORLD_SEED).generator(new EmptyGenerator());
+        if (generated && !EpicVillageLayout.WORLD_NAME.equals(name)) creator.seed(WORLD_SEED).generator(new EmptyGenerator());
         return creator.createWorld();
     }
 
     private static boolean dedicatedName(String name) {
-        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name) || isVillageWorld(name);
+        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name) || isVillageWorld(name)
+                || EpicVillageLayout.WORLD_NAME.equals(name);
     }
 
     private static boolean dedicatedWorldExists(String name) {
@@ -125,20 +133,42 @@ public final class ArenaManager implements AutoCloseable {
     public boolean generating() { return generating; }
     public World world() { return selectedWorld; }
     public boolean generatedMap() {
-        return selectedWorld != null && dedicatedName(selectedWorld.getName()) && config.arenas().getBoolean("generated");
+        return selectedWorld != null && !importedVillage() && dedicatedName(selectedWorld.getName())
+                && config.arenas().getBoolean("generated");
     }
+    public boolean importedVillage() {
+        return selectedWorld != null && EpicVillageLayout.WORLD_NAME.equals(selectedWorld.getName());
+    }
+    public boolean controlsTime() { return generatedMap() || importedVillage(); }
     public static boolean isVillageWorld(String name) {
         return VILLAGE_NAME.equals(name) || FORTIFIED_VILLAGE_NAME.equals(name);
     }
-    public boolean villageMap() { return generatedMap() && isVillageWorld(selectedWorld.getName()); }
+    public boolean villageMap() { return importedVillage() || generatedMap() && isVillageWorld(selectedWorld.getName()); }
+
+    private static List<Location> importedSpawns(World world) {
+        var positions = EpicVillageLayout.seats(world);
+        world.setGameRule(GameRules.ADVANCE_TIME, false);
+        world.setGameRule(GameRules.ADVANCE_WEATHER, false);
+        world.setGameRule(GameRules.SPAWN_MOBS, false);
+        world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
+        world.setStorm(false);
+        world.setThundering(false);
+        world.setTime(6000);
+        return positions;
+    }
+
+    public void verifySeats() {
+        if (importedVillage()) EpicVillageLayout.seats(selectedWorld);
+    }
     private static int villageRadius(String name) {
         return FORTIFIED_VILLAGE_NAME.equals(name) ? VillageLayout.FORTIFIED_RADIUS : VillageLayout.RADIUS;
     }
 
     public boolean allowsDebateWalk(Location destination) {
-        return villageMap() && destination.getWorld() == selectedWorld
-                && inDebateArea(destination.getBlockX(), destination.getY(), destination.getBlockZ(),
-                        villageRadius(selectedWorld.getName()));
+        if (!villageMap() || destination.getWorld() != selectedWorld) return false;
+        if (importedVillage()) return EpicVillageLayout.inDebateArea(destination);
+        return inDebateArea(destination.getBlockX(), destination.getY(), destination.getBlockZ(),
+                villageRadius(selectedWorld.getName()));
     }
 
     static boolean inDebateArea(int x, double y, int z, int radius) {
@@ -154,7 +184,14 @@ public final class ArenaManager implements AutoCloseable {
         CRYPT("Les cryptes", -32, 0, 90),
         BRIDGE("Le pont du hameau", 0, 25, 0),
         PINES("La forêt des pins", -23, -21, 135),
-        RAMPART("Les remparts", 0, 58, 180, VillageLayout.RAMPART_ELEVATION);
+        RAMPART("Les remparts", 0, 58, 180, VillageLayout.RAMPART_ELEVATION),
+        MILL("L’accueil au moulin", 107, -1297, -75, 129),
+        COUNCIL("Le conseil des champs", 132, -1283, 0, 127),
+        STANDS("Les gradins du sud", 132, -1268, 180, 127),
+        HEDGES("Les bancs des haies", 105, -1318, 30, 129),
+        MARKET("La place du marché", 138, -1335, 205, 130),
+        DAWN("Le carrefour de l’aube", 135, -1314, 180, 129),
+        VIGIL("Le chemin de veille", 143, -1354, 180, 130);
 
         public final String title;
         final int x;
@@ -177,12 +214,19 @@ public final class ArenaManager implements AutoCloseable {
 
     public List<Landmark> landmarks() {
         if (!villageMap()) return List.of();
-        return FORTIFIED_VILLAGE_NAME.equals(selectedWorld.getName()) ? List.of(Landmark.values())
+        if (importedVillage()) return List.of(Landmark.MILL, Landmark.COUNCIL, Landmark.STANDS,
+                Landmark.HEDGES, Landmark.MARKET, Landmark.DAWN, Landmark.VIGIL);
+        return FORTIFIED_VILLAGE_NAME.equals(selectedWorld.getName())
+                ? List.of(Landmark.SQUARE, Landmark.CATHEDRAL, Landmark.MANOR, Landmark.CRYPT, Landmark.BRIDGE, Landmark.PINES, Landmark.RAMPART)
                 : List.of(Landmark.SQUARE, Landmark.CATHEDRAL, Landmark.MANOR, Landmark.CRYPT, Landmark.BRIDGE, Landmark.PINES);
     }
 
     public Location landmark(Landmark landmark) {
         if (!ready() || !landmarks().contains(landmark)) return null;
+        if (importedVillage()) {
+            var point = EpicVillageLayout.point(selectedWorld, landmark.x, landmark.elevation, landmark.z, landmark.yaw);
+            return EpicVillageLayout.safeFeet(point) ? point : null;
+        }
         int y = BASE_Y + 1 + landmark.elevation;
         var feet = selectedWorld.getBlockAt(landmark.x, y, landmark.z);
         if (!feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable()
@@ -192,6 +236,7 @@ public final class ArenaManager implements AutoCloseable {
 
     public List<Shot> panorama() {
         if (!villageMap() || !ready()) return List.of();
+        if (importedVillage()) return EpicVillageLayout.panorama(selectedWorld);
         var shots = new ArrayList<>(List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, View.MOON),
                 shot(16.5, 83, 4.5, 40.5, 77, 0.5, View.CATHEDRAL),
                 shot(-22.5, 82, 19.5, -38.5, 67, 4.5, View.CRYPT)));
@@ -230,15 +275,21 @@ public final class ArenaManager implements AutoCloseable {
     }
 
     public Location fallRecovery(Location to, org.bukkit.GameMode mode) {
-        if (!generatedMap() || to.getWorld() != selectedWorld
-                || !needsFallRecovery(to.getY(), mode)) return null;
+        if (!controlsTime() || to.getWorld() != selectedWorld) return null;
+        int threshold = importedVillage() ? 120 : BASE_Y - 4;
+        if (!needsFallRecovery(to.getY(), mode, threshold)) return null;
         Location destination = center();
+        if (destination == null) return null;
         destination.setYaw(to.getYaw()); destination.setPitch(to.getPitch());
         return destination;
     }
 
     static boolean needsFallRecovery(double y, org.bukkit.GameMode mode) {
-        return y < BASE_Y - 4 && (mode == org.bukkit.GameMode.ADVENTURE || mode == org.bukkit.GameMode.SURVIVAL);
+        return needsFallRecovery(y, mode, BASE_Y - 4);
+    }
+
+    private static boolean needsFallRecovery(double y, org.bukkit.GameMode mode, int threshold) {
+        return y < threshold && (mode == org.bukkit.GameMode.ADVENTURE || mode == org.bukkit.GameMode.SURVIVAL);
     }
     public List<Location> spawns() { return spawns.stream().map(Location::clone).toList(); }
     public Location spawn(int index) {
@@ -247,6 +298,7 @@ public final class ArenaManager implements AutoCloseable {
     }
     public Location center() {
         if (selectedWorld == null) return null;
+        if (importedVillage()) return ready() ? EpicVillageLayout.council(selectedWorld) : null;
         if (generatedMap() || WORLD_NAME.equals(selectedWorld.getName())) return new Location(selectedWorld, 0.5, BASE_Y + 1, 0.5);
         if (spawns.isEmpty()) return selectedWorld.getSpawnLocation();
         double x = 0, y = 0, z = 0;
@@ -254,12 +306,20 @@ public final class ArenaManager implements AutoCloseable {
         return new Location(selectedWorld, x / spawns.size(), y / spawns.size(), z / spawns.size());
     }
     public Location lobbySpawn() {
+        if (importedVillage() && ready()) return EpicVillageLayout.welcome(selectedWorld);
         if (center() != null) return center();
         return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst().getSpawnLocation();
     }
 
+    public Location spectatorSpawn() {
+        if (importedVillage() && ready()) return EpicVillageLayout.stands(selectedWorld);
+        var center = center();
+        return center == null ? null : center.add(0, 4, 0);
+    }
+
     /** Adds/replaces an indexed custom spawn from the administrator's current position. */
     public void saveSpawn(int index, Location location) {
+        if (importedVillage()) throw new IllegalStateException("Les 24 sièges du village importé sont fixes.");
         if (generating) throw new IllegalStateException("L’arène est en cours de génération.");
         if (index < 0 || index >= 24 || index > spawns.size()) throw new IllegalArgumentException("Les emplacements doivent être ajoutés dans l’ordre, de 1 à 24.");
         if (location.getWorld() == null || !Double.isFinite(location.getX()) || !Double.isFinite(location.getY()) || !Double.isFinite(location.getZ())) {
@@ -280,6 +340,7 @@ public final class ArenaManager implements AutoCloseable {
     }
     public void addSpawn(Location location) { saveSpawn(spawns.size(), location); }
     public void clearSpawns() {
+        if (importedVillage()) throw new IllegalStateException("Les 24 sièges du village importé sont fixes.");
         if (generating) throw new IllegalStateException("La génération est en cours.");
         spawns.clear();
         if (title != null) { title.remove(); title = null; }
@@ -367,10 +428,12 @@ public final class ArenaManager implements AutoCloseable {
         try {
             World world = loadWorld(alternate.name(), alternate.generated());
             if (world == null) throw new IllegalArgumentException("monde absent : " + name);
-            for (var map : alternate.positions()) {
+            boolean imported = EpicVillageLayout.WORLD_NAME.equals(name);
+            if (imported) positions.addAll(importedSpawns(world));
+            else for (var map : alternate.positions()) {
                 positions.add(readSpawn(map, world, positions));
             }
-            select(world, positions, alternate.generated());
+            select(world, positions, !imported && alternate.generated());
             completion.accept(null);
         } catch (RuntimeException error) {
             completion.accept("Impossible de changer de carte : " + error.getMessage());

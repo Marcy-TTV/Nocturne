@@ -306,10 +306,9 @@ public final class GameController implements PlayerMenu.Context {
                 player.setGameMode(GameMode.ADVENTURE);
                 player.setCollidable(false);
             } else {
-                player.setGameMode(GameMode.SPECTATOR);
-                if (arena.center() != null) player.teleport(arena.center().clone().add(0,4,0));
+                placeSpectator(player);
             }
-            if (arena.world() != null && !arena.generatedMap()
+            if (arena.world() != null && !arena.controlsTime()
                     && player.getWorld() == arena.world()) player.setPlayerTime(nightHidden() ? 18000 : 1000, false);
         }
         if (arena.lobbySpawn() != null && lobby()) player.teleport(arena.lobbySpawn());
@@ -411,6 +410,13 @@ public final class GameController implements PlayerMenu.Context {
     private void requireArena(int size) {
         if (!arena.ready()) throw new IllegalStateException("Générez une arène ou configurez ses emplacements.");
         if (arena.spawns().size() < size) throw new IllegalStateException("Il n’y a pas assez d’emplacements dans l’arène.");
+        arena.verifySeats();
+    }
+
+    private void placeSpectator(Player player) {
+        player.setGameMode(GameMode.SPECTATOR);
+        var destination = arena.spectatorSpawn();
+        if (destination != null) player.teleport(destination);
     }
 
     private GameSession copyLobby(GameSession replacement, Collection<Participant> players) {
@@ -447,11 +453,10 @@ public final class GameController implements PlayerMenu.Context {
             player.setCollidable(false); player.setFireTicks(0); player.setFallDistance(0);
             for (var effect : new ArrayList<>(player.getActivePotionEffects())) player.removePotionEffect(effect.getType());
         }
-        if (spectator != null && managed(spectator.getUniqueId())) {
-            if (!viewingConnectedAdminMenu(spectator)) spectator.closeInventory();
-            spectator.setGameMode(GameMode.SPECTATOR);
-            Location center = arena.center();
-            if (center != null) spectator.teleport(center.clone().add(0,4,0));
+        for (Player observer : audience()) {
+            if (observer != spectator && (!arena.importedVillage() || seats.containsKey(observer.getUniqueId()))) continue;
+            if (!viewingConnectedAdminMenu(observer)) observer.closeInventory();
+            placeSpectator(observer);
         }
         for (Player player : audience()) messages.send(player, "game.started");
         flush();
@@ -512,7 +517,7 @@ public final class GameController implements PlayerMenu.Context {
         clearVillageWaypoints();
         panorama.stopAll(true);
         atmosphere.reset();
-        if (arena.generatedMap()) setArenaTime(6000);
+        if (arena.controlsTime()) setArenaTime(6000);
         announcements = new PhaseAnnouncements(); tieAnnounced = false;
         lastVoteTicks.clear();
         clearDisplays(); clearBadge(); seats.clear(); session.stop();
@@ -625,6 +630,7 @@ public final class GameController implements PlayerMenu.Context {
                             viewer.spawnParticle(Particle.SOUL, dead.getLocation().add(0, 1, 0), 8, 0.3, 0.3, 0.3, 0.02);
                         }
                     }
+                    if (arena.importedVillage()) placeSpectator(dead);
                 }
                 updateVisibility();
                 if ("ABANDON".equals(event.values().get("cause"))) {
@@ -863,7 +869,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void setArenaTime(long time) {
         if (arena.world() == null) return;
-        if (arena.generatedMap()) arena.world().setTime(time);
+        if (arena.controlsTime()) arena.world().setTime(time);
         else for (Player player : audience()) if (player.getWorld() == arena.world()) player.setPlayerTime(time,false);
     }
     private boolean nightHidden() {

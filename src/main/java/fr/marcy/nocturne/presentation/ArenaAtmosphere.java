@@ -123,7 +123,7 @@ public final class ArenaAtmosphere {
 
     public boolean canSeeFinale(Player player) {
         Location center = arena.center();
-        return center != null && arena.generatedMap() && intensity.getAsInt() > 0 && stageViewer(player, center);
+        return center != null && arena.controlsTime() && intensity.getAsInt() > 0 && stageViewer(player, center);
     }
 
     public static int finaleResultsDelay(Scene scene, int phaseSeconds) {
@@ -164,8 +164,13 @@ public final class ArenaAtmosphere {
         if (center == null) return;
         var note = active.notes.get(beat);
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
-        boolean generated = arena.generatedMap();
+        boolean staged = arena.controlsTime();
         boolean observatory = hasCrescent(center);
+        Location phaseLandmark = !arena.importedVillage() ? null : switch (active) {
+            case NIGHT -> arena.landmark(ArenaManager.Landmark.VIGIL);
+            case DAWN -> arena.landmark(ArenaManager.Landmark.DAWN);
+            default -> null;
+        };
         FinaleEmblem emblem = FinaleEmblem.forScene(active);
         var finaleDust = emblem == null ? null : new Particle.DustOptions(active.color, 1.35f + beat * 0.2f);
         var viewers = audience.get();
@@ -177,9 +182,12 @@ public final class ArenaAtmosphere {
                 if (stageViewer(player, center)) player.showEntity(plugin, display);
                 else player.hideEntity(plugin, display);
             }
+            if (phaseLandmark != null && effects > 0 && stageViewer(player, phaseLandmark)) {
+                ring(player, phaseLandmark, active.color, 1.25 + 0.25 * beat, 0.65, beat, 6, 0.85f);
+            }
             if (!nearby(player, center)) continue;
             if (!soundtrack.supported(player)) sound.play(player, note.instrument().get(), 0.55f, note.pitch());
-            if (!generated || effects == 0 || reducedMotion.test(player)) continue;
+            if (!staged || effects == 0 || reducedMotion.test(player)) continue;
             if (emblem != null) {
                 emblem.show(player, center, finaleDust, beat, effects);
                 continue;
@@ -251,12 +259,12 @@ public final class ArenaAtmosphere {
                 if (nearby(player, center)) soundtrack.play(player, "vote_pulse", SoundCategory.AMBIENT, 0.62f);
             }
         }
-        if (pulse % 3 != 0 || !arena.generatedMap()) return;
+        if (pulse % 3 != 0 || !arena.controlsTime()) return;
         boolean observatory = hasCrescent(center);
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
-            if (effects > 0 && !reducedMotion.test(player)) {
+            if (arena.generatedMap() && effects > 0 && !reducedMotion.test(player)) {
                 ring(player, center, scene.color, observatory ? 7.4 : 5.5, observatory ? 13.25 : 1.45,
                         pulse * 0.16, 8 * effects, 1.10f);
             }

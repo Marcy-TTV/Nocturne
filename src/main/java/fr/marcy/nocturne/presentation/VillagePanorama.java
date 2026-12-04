@@ -18,7 +18,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** A voluntary tour that gives control back to spectators when they move or crouch. */
 public final class VillagePanorama {
-    public enum View { MOON, CATHEDRAL, CRYPT, RAMPART }
+    public enum View { MOON, CATHEDRAL, CRYPT, RAMPART, MILL, COUNCIL, MARKET, STANDS }
     public record Shot(Location camera, Location focus, View view) {}
     private static final int FRAME_TICKS = 4;
     private static final int SHOT_TICKS = 48;

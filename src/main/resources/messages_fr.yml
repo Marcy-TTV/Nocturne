@@ -5,7 +5,7 @@ chronicle:
   vote-result: '<gray>À la clôture du scrutin : <result>.</gray>'
 panorama:
   landmark-title: '<color:#E5B95B><bold><place></bold></color>'
-  landmark-subtitle: '<gray>Explorez le Val avant la partie.</gray>'
+  landmark-subtitle: '<gray>Explorez le village avant la partie.</gray>'
   landmark-unavailable: '<gray>Ce chemin est actuellement bloqué.</gray>'
   waypoint: '<color:#FFD185><arrow> <place></color> <gray>· <blocks> blocs</gray>'
   waypoint-arrived: '<color:#79DCC6>◇ <place></color> <gray>· vous y êtes</gray>'
@@ -23,6 +23,18 @@ panorama:
   rampart:
     title: '<color:#E5B95B><bold>LES REMPARTS</bold></color>'
     subtitle: '<gray>Les tours veillent sur les poternes du sud.</gray>'
+  mill:
+    title: '<color:#E5B95B><bold>LE MOULIN</bold></color>'
+    subtitle: '<gray>Le chemin des champs mène au village.</gray>'
+  council:
+    title: '<color:#FFD185><bold>LE CONSEIL</bold></color>'
+    subtitle: '<gray>Vingt-quatre places se font face dans les champs.</gray>'
+  market:
+    title: '<color:#79DCC6><bold>LE MARCHÉ</bold></color>'
+    subtitle: '<gray>Les étals bordent la rue de la tour.</gray>'
+  stands:
+    title: '<color:#B4A7E8><bold>LES GRADINS</bold></color>'
+    subtitle: '<gray>Le conseil se tient au pied du chemin sud.</gray>'
 lobby:
   welcome: '<color:#E5B95B>Bienvenue à Nocturne.</color> <gray>Prenez la boussole et faites un clic droit pour ouvrir le Journal. Consultez les règles puis indiquez que vous êtes prêt.</gray>'
   spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Le Journal présente les règles et la chronique en fin de partie.</gray>'

@@ -4,6 +4,13 @@ Plugin Minecraft de déduction sociale automatisé en français pour serveur Pap
 
 Sur un serveur dédié (`dedicated-auto-join: true`, valeur par défaut), chaque joueur rejoint automatiquement le lobby à la connexion et interagit via son **Journal de Nocturne** (boussole), sans aucune commande requise. Sur un serveur multi-modes (`dedicated-auto-join: false`), les joueurs entrent et sortent librement via `/nocturne join` et `/nocturne leave` (ou `/lg join` / `/lg leave`). Les administrateurs (`nocturne.admin`) disposent de `/nocturne admin` pour configurer et superviser la partie, et de `/nocturne test` pour lancer les diagnostics du moteur ou des parties avec clients Minecraft automatisés.
 
+## Nocturne V9 sur Windows
+
+- **Visite et partie locale authentifiée** avec `Lancer-Nocturne-V9.bat`, sur `127.0.0.1:25592`.
+- **Essai en solo avec des clients de test**, dans une instance distincte, avec `Lancer-Nocturne-V9-Test.bat`, sur `127.0.0.1:25596`. Tapez `op VOTRE_PSEUDO` dans la console puis `/nocturne test` en jeu.
+
+Les deux lanceurs utilisent une copie de la sauvegarde approuvée de Lemon-Fox. Consultez les [coordonnées, conditions d’utilisation et instructions d’installation de l’arène](docs/v9/epic-medieval-village.md).
+
 ---
 
 ## Fonctionnalités Principales

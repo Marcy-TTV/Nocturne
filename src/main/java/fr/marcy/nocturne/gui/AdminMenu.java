@@ -417,14 +417,16 @@ public final class AdminMenu {
             if (arena.ready()) { player.closeInventory(); player.teleport(arena.center()); }
             else messages.send(player, Component.text("Aucune arène utilisable n'est configurée."));
         }));
-        menu.button(14, Material.OAK_SIGN, "Ajouter ma position comme emplacement", List.of("Carte personnalisée : regardez vers le centre.", arena.spawns().size() + " emplacements actuellement configurés."), edit(player, () -> {
-            if (arena.generating()) { messages.send(player, Component.text("La génération est en cours.")); return; }
-            try { arena.addSpawn(player.getLocation()); arenas(player); }
-            catch (IllegalArgumentException error) { messages.send(player, Component.text(error.getMessage())); }
-        }));
-        menu.button(16, Material.TNT, "Effacer les emplacements", List.of("Ne supprime aucun bloc."), edit(player, () -> confirm(player, "Effacer les emplacements ?", () -> {
-            if (editable(player)) { arena.clearSpawns(); arenas(player); }
-        })));
+        if (!arena.importedVillage()) {
+            menu.button(14, Material.OAK_SIGN, "Ajouter ma position comme emplacement", List.of("Carte personnalisée : regardez vers le centre.", arena.spawns().size() + " emplacements actuellement configurés."), edit(player, () -> {
+                if (arena.generating()) { messages.send(player, Component.text("La génération est en cours.")); return; }
+                try { arena.addSpawn(player.getLocation()); arenas(player); }
+                catch (IllegalArgumentException error) { messages.send(player, Component.text(error.getMessage())); }
+            }));
+            menu.button(16, Material.TNT, "Effacer les emplacements", List.of("Ne supprime aucun bloc."), edit(player, () -> confirm(player, "Effacer les emplacements ?", () -> {
+                if (editable(player)) { arena.clearSpawns(); arenas(player); }
+            })));
+        }
         menu.open(player);
     }
     private static String arenaName(String world) {
@@ -432,6 +434,7 @@ public final class AdminMenu {
             case ArenaManager.OBSERVATORY_NAME -> "l’Observatoire";
             case ArenaManager.VILLAGE_NAME -> "le Val de la Lune";
             case ArenaManager.FORTIFIED_VILLAGE_NAME -> "le Val fortifié";
+            case ArenaManager.EPIC_VILLAGE_NAME -> "Epic Medieval Village";
             case ArenaManager.WORLD_NAME -> "le village d’origine";
             default -> world;
         };

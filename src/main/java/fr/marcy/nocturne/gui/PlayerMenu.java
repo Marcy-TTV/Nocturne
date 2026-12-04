@@ -97,13 +97,14 @@ public final class PlayerMenu {
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
                 e -> publicChronicle(player, game, 0, ChronicleFilter.ALL));
         if (controller.canExploreVillage(player)) {
-            var plan = GuiMenu.item(Material.MAP, "Plan du Val",
+            boolean imported = controller.landmarks().contains(Landmark.MILL);
+            var plan = GuiMenu.item(Material.MAP, imported ? "Plan du village" : "Plan du Val",
                     List.of(lobby ? "Visitez les lieux avant le début de la partie." : "Choisissez un repère à rejoindre à pied."));
             String model = controller.landmarks().contains(Landmark.RAMPART) ? "fort_map" : "val_map";
-            menu.button(lobby ? 18 : 21, illustratedItem(player, plan, model), e -> villageMap(player));
+            menu.button(lobby ? 18 : 21, imported ? plan : illustratedItem(player, plan, model), e -> villageMap(player));
         }
-        if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Tour du Val",
-                List.of("Survolez la place, la cathédrale et les cryptes.", "Déplacez-vous pour reprendre la main."),
+        if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Panorama du village",
+                List.of("Survolez les principaux lieux.", "Déplacez-vous pour reprendre la main."),
                 e -> controller.visitPanorama(player));
         if (!controller.practice()) menu.button(22, Material.NOTE_BLOCK, "Préférences personnelles", List.of("Activer ou couper vos sons"), e -> {
             String path = "personal." + player.getUniqueId() + ".sounds";
@@ -135,7 +136,7 @@ public final class PlayerMenu {
 
     private void villageMap(Player player) {
         if (!controller.canExploreVillage(player)) return;
-        var menu = controller.inventory(27, "Plan du Val");
+        var menu = controller.inventory(27, controller.landmarks().contains(Landmark.MILL) ? "Plan du village" : "Plan du Val");
         boolean lobby = controller.lobby();
         int slot = 9;
         for (var landmark : controller.landmarks()) {
@@ -147,6 +148,13 @@ public final class PlayerMenu {
                 case BRIDGE -> Material.DARK_OAK_FENCE;
                 case PINES -> Material.SPRUCE_SAPLING;
                 case RAMPART -> Material.DEEPSLATE_BRICKS;
+                case MILL -> Material.WHEAT;
+                case COUNCIL -> Material.SPRUCE_STAIRS;
+                case STANDS -> Material.OAK_SLAB;
+                case HEDGES -> Material.OAK_LEAVES;
+                case MARKET -> Material.BARREL;
+                case DAWN -> Material.SUNFLOWER;
+                case VIGIL -> Material.LANTERN;
             };
             menu.button(slot++, item, landmark.title, List.of(lobby ? "Visiter ce lieu" : "Afficher la direction et la distance"), e -> {
                 if (controller.selectLandmark(player, landmark)) player.closeInventory();

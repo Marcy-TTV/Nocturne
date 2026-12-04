@@ -14,6 +14,7 @@ import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.presentation.VillagePanorama;
+import fr.marcy.nocturne.presentation.VillageWaypoint;
 import fr.marcy.nocturne.presentation.LocalResourcePack;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.world.ArenaManager;
@@ -74,6 +75,7 @@ public final class GameController implements PlayerMenu.Context {
     public boolean isNocturnePack(UUID id) { return RESOURCE_PACK_ID.equals(id); }
     public void localPack(LocalResourcePack pack) { this.localPack = pack; }
     private final Map<UUID, Location> seats = new HashMap<>();
+    private final Map<UUID, VillageWaypoint> waypoints = new HashMap<>();
     private final Map<UUID, TextDisplay> displays = new HashMap<>();
     private TextDisplay captainBadge;
     private UUID badgedMayor;
@@ -118,6 +120,7 @@ public final class GameController implements PlayerMenu.Context {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
             session.tick(); flush(); stats.tick(); updateClock(); updatePrivateClocks(); updateHolograms(); updateCaptainBadge();
+            updateVillageWaypoints();
             int remaining = session.remainingSeconds();
             boolean closingCouncil = debateOpen() && remaining > 0 && remaining <= ArenaAtmosphere.COUNCIL_CALL_SECONDS;
             atmosphere.ambient(remaining, closingCouncil);
@@ -164,18 +167,46 @@ public final class GameController implements PlayerMenu.Context {
         panorama.play(player, arena.panorama(), () -> current(game, token) && canVisitPanorama(player));
     }
     @Override public boolean canExploreVillage(Player player) {
-        return lobby() && managed(player.getUniqueId()) && arena.villageMap() && arena.ready();
+        return managed(player.getUniqueId()) && arena.villageMap() && arena.ready()
+                && (lobby() || seated(player.getUniqueId()) && canWalkDuringDebate(player.getLocation()));
     }
-    @Override public boolean visitLandmark(Player player, ArenaManager.Landmark landmark) {
+    @Override public boolean selectLandmark(Player player, ArenaManager.Landmark landmark) {
         if (!canExploreVillage(player)) return false;
         Location target = arena.landmark(landmark);
-        if (target == null || !player.teleport(target)) {
+        if (target == null || lobby() && !player.teleport(target)) {
             messages.send(player, "panorama.landmark-unavailable");
             return false;
         }
-        messages.cinematic(player, "panorama.landmark-title", "panorama.landmark-subtitle",
-                Map.of("place", landmark.title), 2);
+        if (lobby()) {
+            messages.cinematic(player, "panorama.landmark-title", "panorama.landmark-subtitle",
+                    Map.of("place", landmark.title), 2);
+        } else {
+            var waypoint = new VillageWaypoint(landmark, target);
+            if (waypoint.show(player, messages)) waypoints.remove(player.getUniqueId());
+            else waypoints.put(player.getUniqueId(), waypoint);
+        }
         return true;
+    }
+    @Override public void clearLandmark(Player player) {
+        if (waypoints.remove(player.getUniqueId()) != null && player.isOnline()) player.sendActionBar(Component.empty());
+    }
+    private void updateVillageWaypoints() {
+        waypoints.entrySet().removeIf(entry -> {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null || !player.isOnline()) return true;
+            if (!debateOpen() || !canExploreVillage(player)) {
+                player.sendActionBar(Component.empty());
+                return true;
+            }
+            return entry.getValue().show(player, messages);
+        });
+    }
+    private void clearVillageWaypoints() {
+        for (UUID id : waypoints.keySet()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline()) player.sendActionBar(Component.empty());
+        }
+        waypoints.clear();
     }
     public void connectedTestEvents(Consumer<GameEvent> observer) { connectedTestEvents = Objects.requireNonNull(observer); }
     public void connectedTestActions(Consumer<ConnectedAction> observer) { connectedTestActions = Objects.requireNonNull(observer); }
@@ -288,6 +319,7 @@ public final class GameController implements PlayerMenu.Context {
         return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(journalKey, PersistentDataType.BYTE);
     }
     public void quit(Player player) {
+        clearLandmark(player);
         panorama.stop(player, false);
         soundtrack.stop(player);
         messages.clearTitles(player);
@@ -457,6 +489,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        clearVillageWaypoints();
         panorama.stopAll(true);
         atmosphere.reset();
         if (arena.generatedMap()) setArenaTime(6000);
@@ -652,6 +685,7 @@ public final class GameController implements PlayerMenu.Context {
         boolean privateWindow = PhaseStatus.privateWindow(phase);
         boolean samePrivatePhase = privateWindow && presentedPhase == publicPhase;
         if (debateRoaming && presentedPhase == GamePhase.DAY_DISCUSSION && phase != GamePhase.DAY_DISCUSSION) {
+            clearVillageWaypoints();
             returnDebatersToSeats();
         }
         presentedPhase = publicPhase;
@@ -887,6 +921,7 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         if (restored) failedRestores.remove(id);
+        clearLandmark(player);
         clearPrivateClock(player);
         player.hideBossBar(clock); player.resetPlayerTime();
         for (Player other : Bukkit.getOnlinePlayers()) { player.showPlayer(plugin,other); other.showPlayer(plugin,player); }

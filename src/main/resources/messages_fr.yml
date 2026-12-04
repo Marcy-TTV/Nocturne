@@ -7,6 +7,8 @@ panorama:
   landmark-title: '<color:#E5B95B><bold><place></bold></color>'
   landmark-subtitle: '<gray>Explorez le Val avant la partie.</gray>'
   landmark-unavailable: '<gray>Ce chemin est actuellement bloqué.</gray>'
+  waypoint: '<color:#FFD185><arrow> <place></color> <gray>· <blocks> blocs</gray>'
+  waypoint-arrived: '<color:#79DCC6>◇ <place></color> <gray>· vous y êtes</gray>'
   moon:
     title: '<color:#FFD185><bold>LA PLACE</bold></color>'
     subtitle: '<gray>Le village se rassemble sous la lune de cuivre.</gray>'

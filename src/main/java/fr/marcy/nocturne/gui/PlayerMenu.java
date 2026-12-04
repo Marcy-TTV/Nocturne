@@ -44,7 +44,8 @@ public final class PlayerMenu {
         default boolean canVisitPanorama(Player player) { return false; }
         default void visitPanorama(Player player) { }
         default boolean canExploreVillage(Player player) { return false; }
-        default boolean visitLandmark(Player player, Landmark landmark) { return false; }
+        default boolean selectLandmark(Player player, Landmark landmark) { return false; }
+        default void clearLandmark(Player player) { }
         default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
         default void pass(Player player, ActionToken token) {
             session().pass(player.getUniqueId(), token);
@@ -91,8 +92,9 @@ public final class PlayerMenu {
         if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
                 e -> publicChronicle(player, game, 0));
-        else if (controller.canExploreVillage(player)) menu.button(18, Material.MAP, "Plan du Val",
-                List.of("Visitez les lieux avant le début de la partie."), e -> villageMap(player));
+        if (controller.canExploreVillage(player)) menu.button(lobby ? 18 : 21, Material.MAP, "Plan du Val",
+                List.of(lobby ? "Visitez les lieux avant le début de la partie." : "Choisissez un repère à rejoindre à pied."),
+                e -> villageMap(player));
         if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Tour du Val",
                 List.of("Survolez la place, la cathédrale et les cryptes.", "Déplacez-vous pour reprendre la main."),
                 e -> controller.visitPanorama(player));
@@ -127,6 +129,7 @@ public final class PlayerMenu {
     private void villageMap(Player player) {
         if (!controller.canExploreVillage(player)) return;
         var menu = controller.inventory(27, "Plan du Val de la Lune");
+        boolean lobby = controller.lobby();
         int slot = 9;
         for (var landmark : Landmark.values()) {
             Material item = switch (landmark) {
@@ -137,10 +140,14 @@ public final class PlayerMenu {
                 case BRIDGE -> Material.DARK_OAK_FENCE;
                 case PINES -> Material.SPRUCE_SAPLING;
             };
-            menu.button(slot++, item, landmark.title, List.of(), e -> {
-                if (controller.visitLandmark(player, landmark)) player.closeInventory();
+            menu.button(slot++, item, landmark.title, List.of(lobby ? "Visiter ce lieu" : "Afficher la direction et la distance"), e -> {
+                if (controller.selectLandmark(player, landmark)) player.closeInventory();
             });
         }
+        if (!lobby) menu.button(22, Material.COMPASS, "Effacer le repère", List.of(), e -> {
+            controller.clearLandmark(player);
+            player.closeInventory();
+        });
         menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player));
         menu.open(player);
     }

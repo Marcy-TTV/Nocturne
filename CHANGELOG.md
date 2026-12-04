@@ -7,6 +7,7 @@
 - Les profils de soirée et compositions mémorisées préparent la partie. Les Veillées du Val proposent le débat ouvert, le Tribunal, les plaidoiries et des pouvoirs optionnels. Le profil classique garde ses règles habituelles.
 - Les fins naturelles présentent un emblème et une musique propres au résultat sur les arènes intégrées. La relecture inclut l’issue publique. Un arrêt administratif préserve la confidentialité des cartes.
 - La reconnexion d’un vivant reprend son rôle après confirmation du retour au siège. Les statistiques comptent une seule fois les bulletins présents au dépouillement, y compris quand le dernier bulletin clôt un scrutin express.
+- Le pilote de bots lit les points de suspension des titres de menu, ce qui rétablit les clics automatisés de la meute et de l’élection du Capitaine.
 
 ## 1.0.0-dev — Stratégies de bots et expérience de jeu
 

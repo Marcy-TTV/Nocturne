@@ -16,7 +16,7 @@ Statuts : À vérifier | Prêt | En cours | Bloqué | Implémenté, recette en a
 | N07 | Profondeur stratégique, compositions et modes optionnels | N02 | Implémenté, recette en attente |
 | N08 | Spectateurs, replays humains et confidentialité | N02 | Implémenté, recette en attente |
 | N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | Implémenté, recette en attente |
-| N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | En cours |
+| N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | Validé |
 | N11 | Durcissement, performances, sécurité et validation finale | continu, final après intégration | Implémenté, recette en attente |
 | N12 | Recette de publication et livraison locale | N01–N11 selon périmètre retenu | Implémenté, recette en attente |
 
@@ -31,5 +31,5 @@ Livrer d'abord une partie classique exceptionnelle, puis élargir la rejouabilit
 - Les cartes intégrées et l’enchaînement des phases sont livrés. Les finales distinguent cinq issues et respectent le réglage de mouvement. L’aube suit la résolution des morts, et la relecture personnelle se termine sur l’issue publique.
 - Le moteur garde les règles classiques et prévoit des profils optionnels, des compositions sauvegardées et des décisions propres aux Veillées du Val. Le Journal réunit les ateliers de rôle et de vote, les chroniques et l’historique par rôle.
 - La campagne de N10 couvre 12 000 parties terminées naturellement sur le code livré, de 6 à 24 sièges, avec les durées normales ou accélérées. Les bots fournissent un comparatif reproductible pour les compositions et les stratégies.
-- Les clients de protocole ont joué deux parties successives complètes à six puis à 24. La validation N10 reste ouverte pour les décisions automatisées de meute et d’élection sur Paper. Les votes de jour à 24 ont été acceptés. [Recette Paper et protocole](../docs/VALIDATION.md#recette-paper-et-protocole-minecraft)
+- Avec le pilote corrigé, deux parties successives en composition standard ont atteint leur issue naturelle à six puis à 24 sur le même Paper. Les votes de meute, l’élection, le vote de jour et les pouvoirs nocturnes ont été exercés. Les deux parties ont fourni un bilan et libéré le lobby. [Recette Paper et protocole](../docs/VALIDATION.md#recette-paper-et-protocole-minecraft)
 - Le JAR et le pack sont produits localement. Le candidat et les preuves automatisées sont documentés dans le rapport, ainsi que les parcours qui demandent le client officiel. [Validation et recette manuelle](../docs/VALIDATION.md)

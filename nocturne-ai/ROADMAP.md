@@ -10,7 +10,7 @@ Statuts : À vérifier | Prêt | En cours | Bloqué | Implémenté, recette en a
 | N01 | Recette Paper locale, harness reproductible, protection des données | N00 | En cours |
 | N02 | Boucle classique fiable et confidentialité, parties successives | N00 | À vérifier |
 | N03 | Système visuel et sonore, pack de ressources et fallback | N00, N02 pour les phases | À vérifier |
-| N04 | Parcours joueur, menus, journal, tutoriel de rôle | N02, N03 pour les assets | À vérifier |
+| N04 | Parcours joueur, menus, journal, tutoriel de rôle | N02, N03 pour les assets | En cours |
 | N05 | Cinématiques et présentation des phases | N02, N03 | En cours |
 | N06 | Arènes, outils de configuration, ambiance du village | N01 pour recette, N02 | En cours |
 | N07 | Profondeur stratégique, compositions et modes optionnels | N02 | En cours |

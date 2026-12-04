@@ -412,6 +412,9 @@ public final class PlayerMenu {
         menu.button(19, Material.WRITTEN_BOOK, "Almanach des rôles", List.of("Consulter les dix rôles et leurs pouvoirs."), e -> roles(player));
         if (controller.lobby()) menu.button(21, Material.PAPER, "Atelier du vote",
                 List.of("Apprenez à poser, déplacer et retirer un bulletin."), e -> startVoteLesson(player));
+        if (controller.lobby() && !controller.practice()) menu.button(23, Material.SPYGLASS, "Atelier de nuit",
+                List.of("Essayez les pouvoirs de la Voyante, du Salvateur et de la Sorcière."),
+                e -> new NightWorkshop(controller, () -> rules(player)).open(player));
         menu.button(22, Material.ARROW, "Retour", List.of(), e -> open(player)); menu.open(player);
     }
     private void startVoteLesson(Player player) {

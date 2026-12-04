@@ -55,6 +55,8 @@ Dans le **Livre des nuits**, ouvrez la chronique d’une partie jouée et choisi
 
 Le **Livre des nuits** indique aussi vos parties terminées et vos victoires pour chaque rôle. Le détail des anciennes parties est repris à partir de vos archives encore disponibles.
 
+Au lobby, **Journal → Règles et tutoriel → Atelier de nuit** permet d’essayer la Voyante, le Salvateur et la Sorcière dans un village fictif. Choisissez une cible, confirmez le pouvoir ou passez votre tour pour voir le résultat de la nuit d’exercice.
+
 Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
 
 Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Ouvrez une partie récente pour relire sa chronique publique dans l’ordre des événements. Cliquez sur une distinction débloquée pour l’afficher dans le chat public du village. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.

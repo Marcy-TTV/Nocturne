@@ -7,18 +7,18 @@ Statuts : À vérifier | Prêt | En cours | Bloqué | Implémenté, recette en a
 | ID | Mission | Dépendances | Statut |
 |---|---|---|---|
 | N00 | Réconciliation du dépôt, instructions, baseline et reprise du travail Cloud | aucune | Validé |
-| N01 | Recette Paper locale, harness reproductible, protection des données | N00 | En cours |
-| N02 | Boucle classique fiable et confidentialité, parties successives | N00 | À vérifier |
-| N03 | Système visuel et sonore, pack de ressources et fallback | N00, N02 pour les phases | À vérifier |
-| N04 | Parcours joueur, menus, journal, tutoriel de rôle | N02, N03 pour les assets | En cours |
-| N05 | Cinématiques et présentation des phases | N02, N03 | En cours |
-| N06 | Arènes, outils de configuration, ambiance du village | N01 pour recette, N02 | En cours |
-| N07 | Profondeur stratégique, compositions et modes optionnels | N02 | En cours |
-| N08 | Spectateurs, replays humains et confidentialité | N02 | En cours |
-| N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | En cours |
-| N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | À vérifier |
-| N11 | Durcissement, performances, sécurité et validation finale | continu; final après intégration | À vérifier |
-| N12 | Recette de publication et livraison locale | N01–N11 selon périmètre retenu | À vérifier |
+| N01 | Recette Paper locale, harness reproductible, protection des données | N00 | Implémenté, recette en attente |
+| N02 | Boucle classique fiable et confidentialité, parties successives | N00 | Implémenté, recette en attente |
+| N03 | Système visuel et sonore, pack de ressources et fallback | N00, N02 pour les phases | Implémenté, recette en attente |
+| N04 | Parcours joueur, menus, journal, tutoriel de rôle | N02, N03 pour les assets | Implémenté, recette en attente |
+| N05 | Cinématiques et présentation des phases | N02, N03 | Implémenté, recette en attente |
+| N06 | Arènes, outils de configuration, ambiance du village | N01 pour recette, N02 | Implémenté, recette en attente |
+| N07 | Profondeur stratégique, compositions et modes optionnels | N02 | Implémenté, recette en attente |
+| N08 | Spectateurs, replays humains et confidentialité | N02 | Implémenté, recette en attente |
+| N09 | Progression cosmétique, statistiques, historique | N02, persistance validée | Implémenté, recette en attente |
+| N10 | Simulations, stratégies de bots et équilibrage | N02, N07 | En cours |
+| N11 | Durcissement, performances, sécurité et validation finale | continu, final après intégration | Implémenté, recette en attente |
+| N12 | Recette de publication et livraison locale | N01–N11 selon périmètre retenu | Implémenté, recette en attente |
 
 ## Stratégie
 
@@ -28,8 +28,8 @@ Livrer d'abord une partie classique exceptionnelle, puis élargir la rejouabilit
 
 ## Point d'avancement
 
-L’Observatoire, ses 24 sièges et ses scènes publiques sont livrés dans le JAR. La génération, la bascule de carte et les paquets de la première nuit ont été vérifiés sur Paper. Le réglage artistique dans le client officiel reste à faire. Voir [STATE.md](STATE.md).
-
-N00 validé sur le commit `1362688` de la branche locale `nocturne/v8-reprise`. N01 a validé le démarrage de Paper, la partie classique, le lancement à 24 bots, l’interruption sur perte du processus de bots et le redémarrage. La fin naturelle à 24 bots, les autres cas de panne sur Paper et la recette client officiel restent à vérifier. Les mesures figurent dans [VALIDATION.md](../docs/VALIDATION.md). Le point de reprise figure dans [STATE.md](STATE.md).
-
-La présentation de l’aube suit la résolution des morts et cite les victimes annoncées. Les archives personnelles permettent aussi de rejouer les annonces publiques sous forme de scènes dans le Journal. L’affichage en client officiel reste à vérifier.
+- Les cartes intégrées et l’enchaînement des phases sont livrés. Les finales distinguent cinq issues et respectent le réglage de mouvement. L’aube suit la résolution des morts, et la relecture personnelle se termine sur l’issue publique.
+- Le moteur garde les règles classiques et prévoit des profils optionnels, des compositions sauvegardées et des décisions propres aux Veillées du Val. Le Journal réunit les ateliers de rôle et de vote, les chroniques et l’historique par rôle.
+- La campagne de N10 couvre 12 000 parties terminées naturellement sur le code livré, de 6 à 24 sièges, avec les durées normales ou accélérées. Les bots fournissent un comparatif reproductible pour les compositions et les stratégies.
+- Les clients de protocole ont joué deux parties successives complètes à six puis à 24. La validation N10 reste ouverte pour les décisions automatisées de meute et d’élection sur Paper. Les votes de jour à 24 ont été acceptés. [Recette Paper et protocole](../docs/VALIDATION.md#recette-paper-et-protocole-minecraft)
+- Le JAR et le pack sont produits localement. Le candidat et les preuves automatisées sont documentés dans le rapport, ainsi que les parcours qui demandent le client officiel. [Validation et recette manuelle](../docs/VALIDATION.md)

@@ -1,5 +1,13 @@
 # Journal des changements
 
+## 1.0.0-dev — Nocturne V8
+
+- Le Val fortifié et l’Observatoire disposent de 24 places, d’une ambiance de phase et de pistes originales. Le Val propose un plan de visite. Les arènes intégrées conservent les anciennes cartes.
+- Le Journal propose les ateliers de vote et de nuit, les préférences de mouvement et de son, les chroniques publiques et leur relecture, des statistiques par rôle et des distinctions cosmétiques.
+- Les profils de soirée et compositions mémorisées préparent la partie. Les Veillées du Val proposent le débat ouvert, le Tribunal, les plaidoiries et des pouvoirs optionnels. Le profil classique garde ses règles habituelles.
+- Les fins naturelles présentent un emblème et une musique propres au résultat sur les arènes intégrées. La relecture inclut l’issue publique. Un arrêt administratif préserve la confidentialité des cartes.
+- La reconnexion d’un vivant reprend son rôle après confirmation du retour au siège. Les statistiques comptent une seule fois les bulletins présents au dépouillement, y compris quand le dernier bulletin clôt un scrutin express.
+
 ## 1.0.0-dev — Stratégies de bots et expérience de jeu
 
 - Le comportement stratégique combine les scrutins clos, les indices publics et les informations privées du rôle. Les tempéraments modifient la prise de risque et les choix restent reproductibles par graine.

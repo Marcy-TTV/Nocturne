@@ -12,12 +12,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArenaProtectionTest {
     @Test void openDebateIncludesTheVillageAndStopsAtItsHorizontalAndVerticalLimits() {
         int floor = ArenaProtection.FLOOR, radius = VillageLayout.RADIUS;
-        assertTrue(ArenaManager.inDebateArea(0, floor - 1, 0));
-        assertTrue(ArenaManager.inDebateArea(-radius, floor + 30, 0));
-        assertFalse(ArenaManager.inDebateArea(1, floor + 1, radius));
-        assertFalse(ArenaManager.inDebateArea(0, floor - 1.01, 0));
-        assertFalse(ArenaManager.inDebateArea(0, floor + 30.01, 0));
-        assertFalse(ArenaManager.inDebateArea(Integer.MAX_VALUE, floor, Integer.MIN_VALUE));
+        assertTrue(ArenaManager.inDebateArea(0, floor - 1, 0, radius));
+        assertTrue(ArenaManager.inDebateArea(-radius, floor + 30, 0, radius));
+        assertFalse(ArenaManager.inDebateArea(1, floor + 1, radius, radius));
+        assertFalse(ArenaManager.inDebateArea(0, floor - 1.01, 0, radius));
+        assertFalse(ArenaManager.inDebateArea(0, floor + 30.01, 0, radius));
+        assertFalse(ArenaManager.inDebateArea(Integer.MAX_VALUE, floor, Integer.MIN_VALUE, radius));
+        assertTrue(ArenaManager.inDebateArea(0, floor + 10, 60, VillageLayout.FORTIFIED_RADIUS));
     }
 
     @Test void theVillageConnectsItsInteriorsWithoutChangingTheSeatRing() {
@@ -45,10 +46,42 @@ class ArenaProtectionTest {
         }
         for (int i = 0; i < ObservatoryLayout.SEATS; i++) assertTrue(visited.contains(ObservatoryLayout.seat(i)));
         for (var landmark : ArenaManager.Landmark.values()) {
+            if (landmark.elevation != 0) continue;
             assertTrue(visited.contains(new ObservatoryLayout.Seat(landmark.x, landmark.z)), landmark.title);
         }
         assertTrue(blocks.keySet().stream().allMatch(cell -> ArenaProtection.inside(cell.x(), cell.z(), VillageLayout.RADIUS)));
         assertTrue(blocks.values().stream().noneMatch(ArenaManager::isHazard));
+    }
+
+    @Test void theFortifiedValKeepsTheSeatRingAndConnectsTheRampartAndBothPosterns() {
+        var blocks = VillageLayout.fortifiedBlocks();
+        var origin = VillageLayout.blocks();
+        int floor = ArenaProtection.FLOOR;
+        for (int i = 0; i < ObservatoryLayout.SEATS; i++) {
+            var seat = ObservatoryLayout.seat(i);
+            for (int y = floor; y <= floor + 2; y++) {
+                var cell = new ArenaProtection.Cell(seat.x(), y, seat.z());
+                assertEquals(origin.get(cell), blocks.get(cell));
+            }
+        }
+        for (int z = 30; z <= 58; z++) {
+            int rise = Math.clamp((z - 31) / 2, 0, VillageLayout.RAMPART_ELEVATION);
+            assertPathCell(blocks, 0, floor + rise, z);
+        }
+        for (int side : new int[]{-1, 1}) {
+            for (int z = 43; z <= 56; z++) assertPathCell(blocks, side * 17, floor, z);
+            for (int x = 0; x <= 17; x++) assertPathCell(blocks, side * x, floor, 56);
+            for (int x = 0; x <= 11; x++) assertPathCell(blocks, side * x, floor + VillageLayout.RAMPART_ELEVATION, 56);
+        }
+        assertTrue(blocks.keySet().stream().allMatch(cell -> ArenaProtection.inside(cell.x(), cell.z(), VillageLayout.FORTIFIED_RADIUS)));
+        assertTrue(blocks.values().stream().noneMatch(ArenaManager::isHazard));
+    }
+
+    private static void assertPathCell(java.util.Map<ArenaProtection.Cell, Material> blocks, int x, int floor, int z) {
+        var support = new ArenaProtection.Cell(x, floor, z);
+        assertTrue(blocks.containsKey(support), support::toString);
+        assertFalse(blocks.containsKey(new ArenaProtection.Cell(x, floor + 1, z)), support::toString);
+        assertFalse(blocks.containsKey(new ArenaProtection.Cell(x, floor + 2, z)), support::toString);
     }
     @Test void observatorySeatsAndSquareStayClearUnderTheMonuments() {
         var blocks = ObservatoryLayout.blocks();

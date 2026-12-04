@@ -9,6 +9,8 @@ panorama:
   landmark-unavailable: '<gray>Ce chemin est actuellement bloqué.</gray>'
   waypoint: '<color:#FFD185><arrow> <place></color> <gray>· <blocks> blocs</gray>'
   waypoint-arrived: '<color:#79DCC6>◇ <place></color> <gray>· vous y êtes</gray>'
+  waypoint-above: '<color:#FFD185><place></color> <gray>· en hauteur</gray>'
+  waypoint-below: '<color:#FFD185><place></color> <gray>· en contrebas</gray>'
   moon:
     title: '<color:#FFD185><bold>LA PLACE</bold></color>'
     subtitle: '<gray>Le village se rassemble sous la lune de cuivre.</gray>'
@@ -18,6 +20,9 @@ panorama:
   crypt:
     title: '<color:#79DCC6><bold>LES CRYPTES</bold></color>'
     subtitle: '<gray>Un second chemin se perd dans la pierre.</gray>'
+  rampart:
+    title: '<color:#E5B95B><bold>LES REMPARTS</bold></color>'
+    subtitle: '<gray>Les tours veillent sur les poternes du sud.</gray>'
 lobby:
   welcome: '<color:#E5B95B>Bienvenue à Nocturne.</color> <gray>Prenez la boussole et faites un clic droit pour ouvrir le Journal. Consultez les règles puis indiquez que vous êtes prêt.</gray>'
   spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Le Journal présente les règles et la chronique en fin de partie.</gray>'

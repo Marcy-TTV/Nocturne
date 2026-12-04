@@ -44,6 +44,7 @@ public final class PlayerMenu {
         default boolean canVisitPanorama(Player player) { return false; }
         default void visitPanorama(Player player) { }
         default boolean canExploreVillage(Player player) { return false; }
+        default List<Landmark> landmarks() { return List.of(); }
         default boolean selectLandmark(Player player, Landmark landmark) { return false; }
         default void clearLandmark(Player player) { }
         default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
@@ -128,10 +129,10 @@ public final class PlayerMenu {
 
     private void villageMap(Player player) {
         if (!controller.canExploreVillage(player)) return;
-        var menu = controller.inventory(27, "Plan du Val de la Lune");
+        var menu = controller.inventory(27, "Plan du Val");
         boolean lobby = controller.lobby();
         int slot = 9;
-        for (var landmark : Landmark.values()) {
+        for (var landmark : controller.landmarks()) {
             Material item = switch (landmark) {
                 case SQUARE -> Material.LODESTONE;
                 case CATHEDRAL -> Material.BELL;
@@ -139,6 +140,7 @@ public final class PlayerMenu {
                 case CRYPT -> Material.SOUL_LANTERN;
                 case BRIDGE -> Material.DARK_OAK_FENCE;
                 case PINES -> Material.SPRUCE_SAPLING;
+                case RAMPART -> Material.DEEPSLATE_BRICKS;
             };
             menu.button(slot++, item, landmark.title, List.of(lobby ? "Visiter ce lieu" : "Afficher la direction et la distance"), e -> {
                 if (controller.selectLandmark(player, landmark)) player.closeInventory();

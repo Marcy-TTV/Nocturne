@@ -7,28 +7,39 @@ import org.bukkit.Material;
 /** A deterministic district plan. Every listed block belongs to the dedicated village world. */
 final class VillageLayout {
     static final int RADIUS = 58;
+    static final int FORTIFIED_RADIUS = 66;
+    static final int RAMPART_ELEVATION = 9;
     private static final int FLOOR = ArenaProtection.FLOOR;
     private final Map<ArenaProtection.Cell, Material> blocks = new LinkedHashMap<>();
 
     private VillageLayout() {}
 
     static Map<ArenaProtection.Cell, Material> blocks() {
+        return blocks(false);
+    }
+
+    static Map<ArenaProtection.Cell, Material> fortifiedBlocks() {
+        return blocks(true);
+    }
+
+    private static Map<ArenaProtection.Cell, Material> blocks(boolean fortified) {
         var village = new VillageLayout();
-        village.terrain();
+        village.terrain(fortified ? FORTIFIED_RADIUS : RADIUS);
         village.blocks.putAll(ObservatoryLayout.blocks());
         village.cathedral();
         village.manor();
         village.cemetery();
         village.hamlet();
         village.pines();
+        if (fortified) village.fortifications();
         return village.blocks;
     }
 
-    private void terrain() {
-        for (int x = -RADIUS; x <= RADIUS; x++) {
-            for (int z = -RADIUS; z <= RADIUS; z++) {
+    private void terrain(int radius) {
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
                 int distance = x * x + z * z;
-                if (distance > RADIUS * RADIUS) continue;
+                if (distance > radius * radius) continue;
                 int depth = distance < 40 * 40 ? 3 : distance < 51 * 51 ? 5 : 2;
                 for (int dy = -depth; dy < 0; dy++) {
                     put(x, dy, z, Math.floorMod(x * 7 + z * 11 + dy, 9) < 2 ? Material.TUFF : Material.COBBLED_DEEPSLATE);
@@ -42,8 +53,8 @@ final class VillageLayout {
                 put(x, 0, z, floor);
                 if (distance > 49 * 49 && Math.abs(x) > 4 && Math.abs(z) > 4) {
                     double angle = Math.atan2(z, x);
-                    int ridge = (int) Math.max(0, (Math.sqrt(distance) - 48)
-                            * (1.22 + 0.55 * Math.sin(5 * angle) + 0.25 * Math.cos(11 * angle)));
+                    int ridge = (int) Math.clamp((Math.sqrt(distance) - 48)
+                            * (1.22 + 0.55 * Math.sin(5 * angle) + 0.25 * Math.cos(11 * angle)), 0, 22);
                     for (int y = 1; y <= ridge; y++) {
                         put(x, y, z, y == ridge && ridge >= 13 ? Material.CALCITE
                                 : y % 4 == 0 ? Material.TUFF : Material.POLISHED_BASALT);
@@ -63,6 +74,69 @@ final class VillageLayout {
         for (int p = 24; p <= 45; p += 6) {
             lantern(4, p); lantern(-4, -p); lantern(p, 4); lantern(-p, -4);
         }
+    }
+
+    private void fortifications() {
+        // The central stair rises above a ground-level passage that splits towards either tower.
+        for (int z = 32; z <= 50; z++) {
+            int elevation = Math.min(RAMPART_ELEVATION, (z - 31) / 2);
+            for (int x = -2; x <= 2; x++) put(x, elevation, z,
+                    x == 0 ? Material.POLISHED_TUFF : Material.DEEPSLATE_BRICKS);
+            if (z < 38) continue;
+            for (int x : new int[]{-3, 3}) {
+                for (int y = 1; y <= elevation; y++) put(x, y, z, Material.COBBLED_DEEPSLATE);
+                put(x, elevation + 1, z, z % 4 == 0 ? Material.OCHRE_FROGLIGHT : Material.CHISELED_TUFF);
+            }
+        }
+        for (int x = -14; x <= 14; x++) for (int z = 51; z <= 61; z++) {
+            // Keep the deck level and the entrance to the undercroft clear even where it cuts the ridge.
+            for (int y = 1; y <= 23; y++) blocks.remove(new ArenaProtection.Cell(x, FLOOR + y, z));
+            put(x, RAMPART_ELEVATION, z, (x + z) % 5 == 0 ? Material.CHISELED_TUFF : Material.POLISHED_DEEPSLATE);
+            if (Math.abs(x) == 14 || z == 51 && Math.abs(x) > 2 || z == 61) {
+                put(x, 10, z, Material.DEEPSLATE_BRICKS);
+                if ((x + z) % 2 == 0) put(x, 11, z, Material.CHISELED_TUFF);
+            }
+            if (Math.abs(x) > 6 || z == 61 || z == 51 && Math.abs(x) > 2) {
+                for (int y = 1; y < RAMPART_ELEVATION; y++) {
+                    boolean port = z >= 55 && z <= 57 && y <= 3;
+                    if (!port) put(x, y, z, y == 6 ? Material.TUFF_BRICKS : Material.DEEPSLATE_BRICKS);
+                }
+            }
+            if (z >= 55 && z <= 57 || Math.abs(x) <= 2) put(x, 0, z, Material.CHISELED_TUFF);
+        }
+        // The two posterns meet beneath the terrace. Ribbed arches and pale lights mark the interior.
+        for (int z : new int[]{52, 55, 59}) {
+            for (int x = -6; x <= 6; x++) put(x, Math.abs(x) >= 4 ? 5 : 6, z, Material.TUFF_BRICKS);
+            put(0, 5, z, Material.PEARLESCENT_FROGLIGHT);
+        }
+        for (int side : new int[]{-1, 1}) {
+            for (int x = 15; x <= 18; x++) for (int z = 44; z <= 57; z++) {
+                if (x == 15 && z < 55) continue;
+                put(side * x, 0, z, Material.CHISELED_TUFF);
+                for (int y = 1; y <= 3; y++) blocks.remove(new ArenaProtection.Cell(side * x, FLOOR + y, z));
+            }
+            fortifiedTower(side * 11, 56, side);
+        }
+    }
+
+    private void fortifiedTower(int centerX, int centerZ, int side) {
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            if (Math.abs(dx) == 3 && Math.abs(dz) == 3) continue;
+            int x = centerX + dx, z = centerZ + dz;
+            if (Math.abs(dx) == 3 || Math.abs(dz) == 3) {
+                for (int y = 10; y <= 20; y++) {
+                    if (dx == -3 * side && Math.abs(dz) <= 1 && y <= 12) continue;
+                    boolean window = (dx == 0 || dz == 0) && y >= 14 && y <= 17;
+                    put(x, y, z, window ? Material.ORANGE_STAINED_GLASS
+                            : y == 13 || y == 20 ? Material.CHISELED_TUFF : Material.DEEPSLATE_BRICKS);
+                }
+            }
+            put(x, 21, z, Material.WAXED_OXIDIZED_COPPER);
+            int distance = Math.max(Math.abs(dx), Math.abs(dz));
+            put(x, 24 - distance, z, Material.WAXED_OXIDIZED_COPPER);
+            if (distance == 0) put(x, 25, z, Material.OCHRE_FROGLIGHT);
+        }
+        put(centerX, 18, centerZ, Material.OCHRE_FROGLIGHT);
     }
 
     private void cathedral() {

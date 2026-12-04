@@ -67,6 +67,8 @@ Pendant ce débat, tapez `~ votre message` pour chuchoter aux autres vivants à 
 
 Le **Plan du Val** dans le Journal affiche la direction et la distance d’un lieu choisi pendant le débat. Le repère reste individuel et disparaît à l’arrivée ou quand le débat se ferme.
 
+Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Les remparts figurent dans le Plan du Val et dans le panorama spectateur.
+
 Huit secondes avant la fin, les cloches du conseil retentissent et des lueurs convergent vers la place. Le rappel s’affiche aussi dans le chat.
 
 Les **Veillées du Val** font alterner des journées ordinaires et des événements annoncés à l’ouverture du débat. Aux **Chandelles**, le scrutin garde les voix secrètes jusqu’à la clôture. Sous la **Grâce du village**, une condamnation requiert les bulletins d’au moins un tiers des vivants. Les voix du Corbeau modifient le classement sans compter dans ce quorum. Le **Tempo express** raccourcit les temps forts depuis le menu de distribution.

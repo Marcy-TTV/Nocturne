@@ -14,8 +14,12 @@ public record VillageWaypoint(Landmark landmark, Location target) {
     public boolean show(Player player, MessageService messages) {
         Location origin = player.getLocation();
         int blocks = blocksTo(origin, target);
-        boolean arrived = blocks <= ARRIVAL_RADIUS;
-        var status = messages.text(arrived ? "panorama.waypoint-arrived" : "panorama.waypoint",
+        double height = target.getY() - origin.getY();
+        boolean arrived = blocks <= ARRIVAL_RADIUS && Math.abs(height) <= ARRIVAL_RADIUS;
+        String key = "panorama.waypoint";
+        if (arrived) key = "panorama.waypoint-arrived";
+        else if (blocks <= ARRIVAL_RADIUS) key = height > 0 ? "panorama.waypoint-above" : "panorama.waypoint-below";
+        var status = messages.text(key,
                 Map.of("place", landmark.title, "blocks", blocks, "arrow", arrowTo(origin, target)));
         player.sendActionBar(TextLayout.singleLine(status, TextLayout.STATUS));
         return arrived;

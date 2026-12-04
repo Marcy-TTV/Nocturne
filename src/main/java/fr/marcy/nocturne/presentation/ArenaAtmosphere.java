@@ -269,7 +269,7 @@ public final class ArenaAtmosphere {
     }
     private static boolean hasCrescent(Location center) {
         String world = center.getWorld().getName();
-        return ArenaManager.OBSERVATORY_NAME.equals(world) || ArenaManager.VILLAGE_NAME.equals(world);
+        return ArenaManager.OBSERVATORY_NAME.equals(world) || ArenaManager.isVillageWorld(world);
     }
 
     private static void ring(Player player, Location center, Color color, double radius, double height,

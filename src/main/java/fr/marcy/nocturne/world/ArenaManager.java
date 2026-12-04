@@ -33,6 +33,7 @@ public final class ArenaManager implements AutoCloseable {
     public static final String WORLD_NAME = "nocturne_arena";
     public static final String OBSERVATORY_NAME = "nocturne_observatoire";
     public static final String VILLAGE_NAME = "nocturne_val_de_la_lune";
+    public static final String FORTIFIED_VILLAGE_NAME = "nocturne_val_fortifie";
     private static final int BASE_Y = ArenaProtection.FLOOR;
     private static final NamespacedKey WORLD_KEY = NamespacedKey.minecraft(WORLD_NAME);
     private static final long WORLD_SEED = 0x4E4F435455524E45L;
@@ -93,7 +94,7 @@ public final class ArenaManager implements AutoCloseable {
     }
 
     private static boolean dedicatedName(String name) {
-        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name) || VILLAGE_NAME.equals(name);
+        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name) || isVillageWorld(name);
     }
 
     private static boolean dedicatedWorldExists(String name) {
@@ -125,18 +126,24 @@ public final class ArenaManager implements AutoCloseable {
     public boolean generatedMap() {
         return selectedWorld != null && dedicatedName(selectedWorld.getName()) && config.arenas().getBoolean("generated");
     }
-    public boolean villageMap() { return generatedMap() && VILLAGE_NAME.equals(selectedWorld.getName()); }
+    public static boolean isVillageWorld(String name) {
+        return VILLAGE_NAME.equals(name) || FORTIFIED_VILLAGE_NAME.equals(name);
+    }
+    public boolean villageMap() { return generatedMap() && isVillageWorld(selectedWorld.getName()); }
+    private static int villageRadius(String name) {
+        return FORTIFIED_VILLAGE_NAME.equals(name) ? VillageLayout.FORTIFIED_RADIUS : VillageLayout.RADIUS;
+    }
 
     public boolean allowsDebateWalk(Location destination) {
         return villageMap() && destination.getWorld() == selectedWorld
-                && inDebateArea(destination.getBlockX(), destination.getY(), destination.getBlockZ());
+                && inDebateArea(destination.getBlockX(), destination.getY(), destination.getBlockZ(),
+                        villageRadius(selectedWorld.getName()));
     }
 
-    static boolean inDebateArea(int x, double y, int z) {
-        return x >= -VillageLayout.RADIUS && x <= VillageLayout.RADIUS
-                && z >= -VillageLayout.RADIUS && z <= VillageLayout.RADIUS
+    static boolean inDebateArea(int x, double y, int z, int radius) {
+        return x >= -radius && x <= radius && z >= -radius && z <= radius
                 && y >= BASE_Y - 1 && y <= BASE_Y + 30
-                && ArenaProtection.inside(x, z, VillageLayout.RADIUS);
+                && ArenaProtection.inside(x, z, radius);
     }
 
     public enum Landmark {
@@ -145,34 +152,52 @@ public final class ArenaManager implements AutoCloseable {
         MANOR("Le manoir", 0, -27, 180),
         CRYPT("Les cryptes", -32, 0, 90),
         BRIDGE("Le pont du hameau", 0, 25, 0),
-        PINES("La forêt des pins", -23, -21, 135);
+        PINES("La forêt des pins", -23, -21, 135),
+        RAMPART("Les remparts", 0, 58, 180, VillageLayout.RAMPART_ELEVATION);
 
         public final String title;
         final int x;
         final int z;
         final int yaw;
+        final int elevation;
 
         Landmark(String title, int x, int z, int yaw) {
+            this(title, x, z, yaw, 0);
+        }
+
+        Landmark(String title, int x, int z, int yaw, int elevation) {
             this.title = title;
             this.x = x;
             this.z = z;
             this.yaw = yaw;
+            this.elevation = elevation;
         }
     }
 
+    public List<Landmark> landmarks() {
+        if (!villageMap()) return List.of();
+        return FORTIFIED_VILLAGE_NAME.equals(selectedWorld.getName()) ? List.of(Landmark.values())
+                : List.of(Landmark.SQUARE, Landmark.CATHEDRAL, Landmark.MANOR, Landmark.CRYPT, Landmark.BRIDGE, Landmark.PINES);
+    }
+
     public Location landmark(Landmark landmark) {
-        if (!villageMap() || !ready()) return null;
-        var feet = selectedWorld.getBlockAt(landmark.x, BASE_Y + 1, landmark.z);
+        if (!ready() || !landmarks().contains(landmark)) return null;
+        int y = BASE_Y + 1 + landmark.elevation;
+        var feet = selectedWorld.getBlockAt(landmark.x, y, landmark.z);
         if (!feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable()
                 || !feet.getRelative(0, -1, 0).getType().isSolid()) return null;
-        return new Location(selectedWorld, landmark.x + 0.5, BASE_Y + 1, landmark.z + 0.5, landmark.yaw, 0);
+        return new Location(selectedWorld, landmark.x + 0.5, y, landmark.z + 0.5, landmark.yaw, 0);
     }
 
     public List<Shot> panorama() {
         if (!villageMap() || !ready()) return List.of();
-        return List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, "moon"),
+        var shots = new ArrayList<>(List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, "moon"),
                 shot(16.5, 83, 4.5, 40.5, 77, 0.5, "cathedral"),
-                shot(-22.5, 82, 19.5, -38.5, 67, 4.5, "crypt"));
+                shot(-22.5, 82, 19.5, -38.5, 67, 4.5, "crypt")));
+        if (FORTIFIED_VILLAGE_NAME.equals(selectedWorld.getName())) {
+            shots.add(shot(0.5, 89, 37.5, 0.5, 76, 56.5, "rampart"));
+        }
+        return List.copyOf(shots);
     }
 
     private Shot shot(double x, double y, double z, double lookX, double lookY, double lookZ, String key) {
@@ -266,6 +291,10 @@ public final class ArenaManager implements AutoCloseable {
 
     public void generateVillage(Consumer<String> completion) {
         generate(VILLAGE_NAME, VillageLayout::blocks, completion);
+    }
+
+    public void generateFortifiedVillage(Consumer<String> completion) {
+        generate(FORTIFIED_VILLAGE_NAME, VillageLayout::fortifiedBlocks, completion);
     }
 
     private void generate(String name, Supplier<Map<ArenaProtection.Cell, Material>> layout, Consumer<String> completion) {
@@ -383,8 +412,8 @@ public final class ArenaManager implements AutoCloseable {
 
     private void protect(World arena, List<Location> positions, BiConsumer<Boolean, String> completion) {
         generating = true;
-        boolean village = VILLAGE_NAME.equals(arena.getName());
-        int radius = village ? VillageLayout.RADIUS : ArenaProtection.RADIUS;
+        boolean village = isVillageWorld(arena.getName());
+        int radius = village ? villageRadius(arena.getName()) : ArenaProtection.RADIUS;
         Queue<ArenaProtection.Cell> cells = new ArrayDeque<>(village
                 ? ArenaProtection.cells(radius, BASE_Y + 24) : ArenaProtection.cells());
         List<String> hazards = new ArrayList<>();
@@ -458,11 +487,13 @@ public final class ArenaManager implements AutoCloseable {
         title = selectedWorld.spawn(new Location(selectedWorld, 0.5, BASE_Y + 4, 0.5), TextDisplay.class, entity -> {
             entity.setPersistent(false);
             entity.setBillboard(Display.Billboard.CENTER);
-            entity.text(OBSERVATORY_NAME.equals(selectedWorld.getName())
-                    ? Component.text("L’OBSERVATOIRE", net.kyori.adventure.text.format.NamedTextColor.GOLD)
-                    : VILLAGE_NAME.equals(selectedWorld.getName())
-                            ? Component.text("LE VAL DE LA LUNE", net.kyori.adventure.text.format.NamedTextColor.GOLD)
-                            : Component.text("NOCTURNE | LOUP-GAROU"));
+            var gold = net.kyori.adventure.text.format.NamedTextColor.GOLD;
+            entity.text(switch (selectedWorld.getName()) {
+                case OBSERVATORY_NAME -> Component.text("L’OBSERVATOIRE", gold);
+                case VILLAGE_NAME -> Component.text("LE VAL DE LA LUNE", gold);
+                case FORTIFIED_VILLAGE_NAME -> Component.text("LE VAL FORTIFIÉ", gold);
+                default -> Component.text("NOCTURNE | LOUP-GAROU");
+            });
             entity.setViewRange(0.8f);
             entity.setShadowed(true);
         });

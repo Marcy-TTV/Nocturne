@@ -170,6 +170,7 @@ public final class GameController implements PlayerMenu.Context {
         return managed(player.getUniqueId()) && arena.villageMap() && arena.ready()
                 && (lobby() || seated(player.getUniqueId()) && canWalkDuringDebate(player.getLocation()));
     }
+    @Override public List<ArenaManager.Landmark> landmarks() { return arena.landmarks(); }
     @Override public boolean selectLandmark(Player player, ArenaManager.Landmark landmark) {
         if (!canExploreVillage(player)) return false;
         Location target = arena.landmark(landmark);

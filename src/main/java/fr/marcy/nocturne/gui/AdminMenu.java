@@ -286,6 +286,15 @@ public final class AdminMenu {
                             messages.send(player, Component.text(error == null ? "Le Val de la Lune est ouvert." : error));
                             if (player.isOnline()) arenas(player);
                         }))));
+        menu.button(24, Material.POLISHED_BLACKSTONE_BRICKS, "Ouvrir le Val fortifié",
+                List.of("Deux tours, un chemin de ronde et des poternes.", "La génération conserve vos autres cartes."),
+                edit(player, () -> confirm(player, "Ouvrir le Val fortifié ?", () -> {
+                    if (!editable(player)) return;
+                    arena.generateFortifiedVillage(error -> {
+                        messages.send(player, Component.text(error == null ? "Le Val fortifié est ouvert." : error));
+                        if (player.isOnline()) arenas(player);
+                    });
+                })));
         int slot = 27;
         for (String alternative : arena.archivedWorlds()) {
             if (slot > 35) break;
@@ -315,6 +324,7 @@ public final class AdminMenu {
         return switch (world) {
             case ArenaManager.OBSERVATORY_NAME -> "l’Observatoire";
             case ArenaManager.VILLAGE_NAME -> "le Val de la Lune";
+            case ArenaManager.FORTIFIED_VILLAGE_NAME -> "le Val fortifié";
             case ArenaManager.WORLD_NAME -> "le village d’origine";
             default -> world;
         };

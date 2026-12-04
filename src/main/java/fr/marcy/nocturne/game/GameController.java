@@ -102,10 +102,11 @@ public final class GameController implements PlayerMenu.Context {
 
     public GameController(JavaPlugin plugin, ConfigService config, MessageService messages, ArenaManager arena, StatsService stats) {
         this.plugin = plugin; this.config = config; this.messages = messages; this.arena = arena; this.stats = stats;
+        this.messages.reducedMotion(this::reducedMotion);
         this.soundtrack = new ArenaSoundtrack(config, this::packLoaded);
         this.panorama = new VillagePanorama(plugin, messages);
         this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound, soundtrack,
-                () -> config.integer("effects-intensity", 1));
+                () -> config.integer("effects-intensity", 1), this::reducedMotion);
         this.snapshotStore = new SnapshotStore(plugin,config);
         this.journalKey = new NamespacedKey(plugin, "journal"); this.menu = new PlayerMenu(this);
         session = createSession();
@@ -123,7 +124,7 @@ public final class GameController implements PlayerMenu.Context {
     public ConfigService config() { return config; }
     public MessageService messages() { return messages; }
     public ArenaManager arena() { return arena; }
-    public StatsService stats() { return stats; }
+    @Override public StatsService stats() { return stats; }
     public GameSession session() { return session; }
     public PlayerMenu menu() { return menu; }
     public void admin(Consumer<Player> opener) { admin = opener; }
@@ -135,7 +136,7 @@ public final class GameController implements PlayerMenu.Context {
     @Override public boolean genericHead(UUID id) { return localBotProfiles; }
     @Override public boolean canVisitPanorama(Player player) {
         Participant viewer = session.participants().get(player.getUniqueId());
-        return player.getGameMode() == GameMode.SPECTATOR && managed(player.getUniqueId())
+        return !reducedMotion(player) && player.getGameMode() == GameMode.SPECTATOR && managed(player.getUniqueId())
                 && (viewer == null || !viewer.alive()) && PhaseStatus.spectatorPanorama(session.phase())
                 && !session.nightHidden() && arena.villageMap() && player.getWorld() == arena.world();
     }
@@ -507,7 +508,7 @@ public final class GameController implements PlayerMenu.Context {
                     messages.revealRole(player, p.role());
                     playPrivateCue(player, p.role().isWolf() ? "power_wolf" : "role_reveal",
                             Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 0.8f);
-                    if (p.role().isWolf() && config.integer("effects-intensity", 1) > 0) {
+                    if (p.role().isWolf() && !reducedMotion(player) && config.integer("effects-intensity", 1) > 0) {
                         player.spawnParticle(Particle.ASH, player.getLocation().add(0, 0.85, 0),
                                 14, 0.45, 0.45, 0.45, 0.01);
                     }
@@ -520,7 +521,11 @@ public final class GameController implements PlayerMenu.Context {
                     dead.setGameMode(GameMode.SPECTATOR);
                     messages.cinematic(dead,"death.title","death.subtitle",Map.of(),3);
                     playPrivateCue(dead, "death", Sound.BLOCK_SOUL_SAND_BREAK, 0.45f, 0.75f);
-                    if (config.integer("effects-intensity",1) > 0) dead.getWorld().spawnParticle(Particle.SOUL,dead.getLocation().add(0,1,0),8,0.3,0.3,0.3,0.02);
+                    if (config.integer("effects-intensity",1) > 0) for (Player viewer : audience()) {
+                        if (viewer.getWorld() == dead.getWorld() && !reducedMotion(viewer)) {
+                            viewer.spawnParticle(Particle.SOUL, dead.getLocation().add(0, 1, 0), 8, 0.3, 0.3, 0.3, 0.02);
+                        }
+                    }
                 }
                 updateVisibility();
                 if ("ABANDON".equals(event.values().get("cause"))) {
@@ -804,6 +809,9 @@ public final class GameController implements PlayerMenu.Context {
         player.hideBossBar(clock); player.resetPlayerTime();
         for (Player other : Bukkit.getOnlinePlayers()) { player.showPlayer(plugin,other); other.showPlayer(plugin,player); }
         return restored;
+    }
+    private boolean reducedMotion(Player player) {
+        return config.bool("personal." + player.getUniqueId() + ".reduced-motion", false);
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();

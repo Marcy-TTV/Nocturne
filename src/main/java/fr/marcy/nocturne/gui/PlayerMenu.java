@@ -2,11 +2,13 @@ package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.player.Participant;
+import fr.marcy.nocturne.persistence.StatsService;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
@@ -35,6 +37,7 @@ public final class PlayerMenu {
         void flush();
         default boolean practice() { return false; }
         default boolean genericHead(UUID id) { return false; }
+        default StatsService stats() { return null; }
         default boolean canVisitPanorama(Player player) { return false; }
         default void visitPanorama(Player player) { }
         default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
@@ -58,6 +61,8 @@ public final class PlayerMenu {
                     else actions(player);
                 });
         menu.botControl("actions", 10);
+        if (controller.stats() != null) menu.button(11, Material.ENCHANTED_BOOK, "Livre des nuits",
+                List.of("Vos parties terminées et vos distinctions."), e -> dossier(player));
         menu.button(12, Material.PLAYER_HEAD, "Participants", List.of("Consulter le village"), e -> participants(player));
         if (lobby && participant != null) {
             menu.button(14, participant.ready() ? Material.LIME_DYE : Material.GRAY_DYE,
@@ -99,11 +104,48 @@ public final class PlayerMenu {
                         controller.config().saveConfig();
                         open(player);
                     });
+            String motionKey = "personal." + player.getUniqueId() + ".reduced-motion";
+            boolean reduced = controller.config().bool(motionKey, false);
+            menu.button(23, Material.FEATHER, reduced ? "Mouvement réduit" : "Mouvement normal",
+                    List.of("Lire les cinématiques dans le chat et couper les particules d’ambiance."), e -> {
+                        controller.config().set(motionKey, !reduced);
+                        controller.config().saveConfig();
+                        open(player);
+                    });
         }
         menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
         menu.open(player);
     }
 
+    private void dossier(Player player) {
+        StatsService stats = controller.stats();
+        if (stats == null) return;
+        UUID id = player.getUniqueId();
+        var me = stats.personal(id, player.getName());
+        var menu = controller.inventory(36, "Votre livre des nuits");
+        menu.button(1, Material.ENCHANTED_BOOK, "Parties terminées", List.of(
+                "Parties · " + me.played(), "Victoires · " + me.wins(), "Bulletins · " + me.votes()), null);
+        award(menu, 3, Material.COPPER_INGOT, "Cercle de cuivre", me.played(), 5, "parties terminées");
+        award(menu, 4, Material.LANTERN, "Gardien du Val", me.villageWins(), 3, "victoires du Village");
+        award(menu, 5, Material.AMETHYST_SHARD, "Crocs d’argile", me.wolfWins(), 3, "victoires de la Meute");
+        award(menu, 6, Material.ENDER_EYE, "Destin singulier", me.individualWins(), 1, "victoire individuelle");
+        var history = stats.recentGames(id);
+        for (int i = 0; i < history.size(); i++) {
+            var entry = history.get(i);
+            String date = java.time.LocalDate.ofInstant(entry.finishedAt(), java.time.ZoneOffset.UTC).toString();
+            menu.button(9 + i, RolePresentation.icon(entry.role()), controller.messages().roleName(entry.role()), List.of(
+                    date + " UTC", GameController.outcomeName(entry.outcome().name()),
+                    entry.won() ? "Vous avez gagné." : "Partie terminée.", entry.nights() + " nuit(s)"), null);
+        }
+        if (history.isEmpty()) menu.button(13, Material.PAPER, "Aucune partie récente", List.of(), null);
+        menu.button(31, Material.ARROW, "Journal", List.of(), e -> open(player));
+        menu.open(player);
+    }
+
+    private static void award(GuiMenu menu, int slot, Material icon, String title, long count, int target, String condition) {
+        menu.button(slot, count >= target ? icon : Material.GRAY_DYE, title,
+                List.of(count >= target ? "Distinction obtenue." : count + " / " + target + " " + condition), null);
+    }
     private void publicChronicle(Player player, GameSession game, int page) {
         if (controller.session() != game) return;
         var history = game.chronicle();

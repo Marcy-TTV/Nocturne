@@ -4,6 +4,7 @@ import fr.marcy.nocturne.world.ArenaManager;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -78,6 +79,7 @@ public final class ArenaAtmosphere {
     private final PlayerSound sound;
     private final ArenaSoundtrack soundtrack;
     private final IntSupplier intensity;
+    private final Predicate<Player> reducedMotion;
     private Scene scene = Scene.LOBBY;
     private BukkitTask cue;
     private int pulse;
@@ -86,13 +88,14 @@ public final class ArenaAtmosphere {
 
     public ArenaAtmosphere(JavaPlugin plugin, ArenaManager arena,
                            Supplier<? extends Collection<? extends Player>> audience,
-                           PlayerSound sound, ArenaSoundtrack soundtrack, IntSupplier intensity) {
+                           PlayerSound sound, ArenaSoundtrack soundtrack, IntSupplier intensity, Predicate<Player> reducedMotion) {
         this.plugin = plugin;
         this.arena = arena;
         this.audience = audience;
         this.sound = sound;
         this.soundtrack = soundtrack;
         this.intensity = intensity;
+        this.reducedMotion = reducedMotion;
     }
 
     private static Note note(Sound sound, float pitch) { return new Note(sound, pitch); }
@@ -128,7 +131,7 @@ public final class ArenaAtmosphere {
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
             if (!soundtrack.supported(player)) sound.play(player, note.instrument(), 0.55f, note.pitch());
-            if (!generated || effects == 0) continue;
+            if (!generated || effects == 0 || reducedMotion.test(player)) continue;
             double radius = switch (active) {
                 case NIGHT -> 12.5 - 2.8 * beat;
                 case VOTE -> 7 + beat;
@@ -158,7 +161,7 @@ public final class ArenaAtmosphere {
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         for (Player player : audience.get()) {
             if (!nearby(player, center)) continue;
-            if (effects > 0) {
+            if (effects > 0 && !reducedMotion.test(player)) {
                 ring(player, center, scene.color, observatory ? 7.4 : 5.5, observatory ? 13.25 : 1.45,
                         pulse * 0.16, 8 * effects, 1.10f);
             }

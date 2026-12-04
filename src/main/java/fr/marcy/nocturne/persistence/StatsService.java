@@ -4,6 +4,9 @@ import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.player.Participant;
+import fr.marcy.nocturne.role.RoleId;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -29,6 +32,8 @@ public final class StatsService {
             long individualWins,
             long votes,
             boolean onlineInLobby) {}
+    public record RecentGame(Instant finishedAt, RoleId role, GameResult.Outcome outcome, boolean won, int nights) {}
+    private static final int RECENT_LIMIT = 12;
 
     private static final int VOTE_SAVE_INTERVAL_SECONDS = 5;
     private final YamlConfiguration stats;
@@ -78,6 +83,7 @@ public final class StatsService {
     public void record(GameSession session) {
         GameResult result = session.result();
         if (result == null || result.outcome() == GameResult.Outcome.FORCED || !recorded.add(session.sessionId())) return;
+        String finishedAt = Instant.now().toString();
         for (Participant participant : session.participants().values()) {
             UUID id = participant.id(); increment(id, "played");
             stats.set("players." + id + ".last-name", participant.name());
@@ -88,6 +94,14 @@ public final class StatsService {
             if (teamWin && result.outcome() == GameResult.Outcome.VILLAGE) increment(id, "village-wins");
             if (teamWin && result.outcome() == GameResult.Outcome.WOLVES) increment(id, "wolf-wins");
             if (!awarded && (individualWin || teamWin && (result.outcome() == GameResult.Outcome.WHITE_WOLF || result.outcome() == GameResult.Outcome.LOVERS))) increment(id, "individual-wins");
+            if (participant.role() != null) {
+                String recent = "players." + id + ".recent";
+                var history = new ArrayList<Map<?, ?>>();
+                history.add(Map.of("finished-at", finishedAt, "role", participant.role().name(),
+                        "outcome", result.outcome().name(), "won", teamWin || individualWin, "nights", session.night()));
+                history.addAll(stats.getMapList(recent).stream().limit(RECENT_LIMIT - 1L).toList());
+                stats.set(recent, history);
+            }
         }
         var draws = new ArrayList<Map<String,Object>>();
         for (var entry : session.auditTrail()) {
@@ -100,6 +114,37 @@ public final class StatsService {
         stats.set("games." + session.sessionId() + ".outcome", result.outcome().name());
         save();
     }
+
+    public List<RecentGame> recentGames(UUID id) {
+        var result = new ArrayList<RecentGame>();
+        for (Map<?, ?> entry : stats.getMapList("players." + id + ".recent")) {
+            try {
+                if (!(entry.get("nights") instanceof Number count) || count.intValue() < 1
+                        || !(entry.get("won") instanceof Boolean winner)) continue;
+                var outcome = GameResult.Outcome.valueOf(String.valueOf(entry.get("outcome")));
+                if (outcome == GameResult.Outcome.FORCED) continue;
+                result.add(new RecentGame(Instant.parse(String.valueOf(entry.get("finished-at"))),
+                        RoleId.valueOf(String.valueOf(entry.get("role"))), outcome, winner, count.intValue()));
+                if (result.size() == RECENT_LIMIT) break;
+            } catch (IllegalArgumentException | DateTimeParseException ignored) {
+                // A damaged historical entry should not make the player's dossier unreadable.
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    public PlayerStats personal(UUID id, String name) {
+        return readPlayer(id, name, true);
+    }
+
+    private PlayerStats readPlayer(UUID id, String name, boolean onlineInLobby) {
+        String prefix = "players." + id + ".";
+        return new PlayerStats(id, name, count(prefix + "played"), count(prefix + "wins"),
+                count(prefix + "village-wins"), count(prefix + "wolf-wins"), count(prefix + "individual-wins"),
+                count(prefix + "votes"), onlineInLobby);
+    }
+
+    private long count(String path) { return stats == null ? 0 : stats.getLong(path, 0L); }
 
     public List<PlayerStats> listAll(Collection<Participant> lobbyParticipants) {
         Map<UUID, Participant> lobbyById = new LinkedHashMap<>();
@@ -136,14 +181,7 @@ public final class StatsService {
             } else {
                 name = id.toString().substring(0, 8);
             }
-            String prefix = "players." + id + ".";
-            long played = statsYaml == null ? 0L : statsYaml.getLong(prefix + "played", 0L);
-            long wins = statsYaml == null ? 0L : statsYaml.getLong(prefix + "wins", 0L);
-            long villageWins = statsYaml == null ? 0L : statsYaml.getLong(prefix + "village-wins", 0L);
-            long wolfWins = statsYaml == null ? 0L : statsYaml.getLong(prefix + "wolf-wins", 0L);
-            long individualWins = statsYaml == null ? 0L : statsYaml.getLong(prefix + "individual-wins", 0L);
-            long votes = statsYaml == null ? 0L : statsYaml.getLong(prefix + "votes", 0L);
-            entries.add(new PlayerStats(id, name, played, wins, villageWins, wolfWins, individualWins, votes, onlineInLobby));
+            entries.add(readPlayer(id, name, onlineInLobby));
         }
         entries.sort(Comparator.comparingLong(PlayerStats::wins).reversed()
                 .thenComparing(Comparator.comparingLong(PlayerStats::played).reversed())

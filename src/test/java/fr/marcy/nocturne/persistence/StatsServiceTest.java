@@ -3,12 +3,52 @@ package fr.marcy.nocturne.persistence;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.role.RoleId;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class StatsServiceTest {
+    @Test
+    void personalHistoryContainsOnlyCompletedGamesAndKeepsLegacyCounters() {
+        var yaml = new YamlConfiguration();
+        var saves = new ArrayList<Integer>();
+        var stats = new StatsService(yaml, () -> saves.add(1));
+        var session = new GameSession(GameRules.acceleratedDefaults(), 21);
+        for (int index = 0; index < 6; index++) {
+            UUID id = new UUID(0, index + 1);
+            session.join(id, "Villageois" + index);
+            session.ready(id, true);
+        }
+        var viewer = new UUID(0, 1);
+        yaml.set("players." + viewer + ".played", 4);
+        assertEquals(4, stats.personal(viewer, "Villageois0").played());
+        assertTrue(stats.recentGames(viewer).isEmpty());
+        session.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
+        for (int tick = 0; tick < 500 && session.phase() != GamePhase.DAY_VOTE; tick++) session.tick();
+        assertEquals(GamePhase.DAY_VOTE, session.phase());
+        var wolf = session.alive().stream().filter(player -> player.role().isWolf()).findFirst().orElseThrow();
+        for (var player : session.alive()) {
+            assertTrue(session.submit(player.id(), ActionType.VOTE, List.of(wolf.id()), session.token()));
+        }
+        assertEquals(GamePhase.GAME_END, session.phase());
+        stats.record(session);
+        stats.record(session);
+        assertEquals(5, stats.personal(viewer, "Villageois0").played());
+        var entry = stats.recentGames(viewer).getFirst();
+        assertEquals(session.participants().get(viewer).role(), entry.role());
+        assertEquals(session.result().winners().contains(viewer), entry.won());
+        assertEquals(1, stats.recentGames(viewer).size());
+        assertTrue(stats.recentGames(UUID.randomUUID()).isEmpty());
+        assertEquals(List.of(1), saves);
+    }
+
     @Test
     void burstOfVotesUpdatesTheLiveCountAndPersistsOncePerInterval() {
         var yaml = new YamlConfiguration();

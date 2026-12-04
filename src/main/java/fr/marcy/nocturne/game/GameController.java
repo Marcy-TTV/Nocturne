@@ -80,6 +80,7 @@ public final class GameController implements PlayerMenu.Context {
     private final BossBar clock = BossBar.bossBar(Component.text("Nocturne"), 1, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
     private GameSession session;
     private GameSession connectedTestSession;
+    private boolean debateRoaming;
     private boolean localBotProfiles;
     private Consumer<GameEvent> connectedTestEvents = event -> {};
     private Consumer<ConnectedAction> connectedTestActions = action -> {};
@@ -374,6 +375,7 @@ public final class GameController implements PlayerMenu.Context {
         teleportToSeats(destinations);
 
         session = replacement;
+        debateRoaming = arena.villageMap() && config.bool("debate-roaming", false);
         connectedTestSession = test ? replacement : null;
         announcements = new PhaseAnnouncements(); tieAnnounced = false;
         seats.clear();
@@ -407,8 +409,7 @@ public final class GameController implements PlayerMenu.Context {
                     throw new IllegalStateException("Téléportation refusée pour " + player.getName() + ".");
                 }
                 moved.put(player, origin);
-                Location actual = player.getLocation();
-                if (!Objects.equals(actual.getWorld(), seat.getWorld()) || actual.toVector().distanceSquared(seat.toVector()) > 0.01) {
+                if (!isAtSeat(player.getLocation(), seat)) {
                     throw new IllegalStateException("Téléportation redirigée pour " + player.getName() + ".");
                 }
             }
@@ -456,6 +457,7 @@ public final class GameController implements PlayerMenu.Context {
         beforeReset.run();
         session = createSession();
         connectedTestSession = null;
+        debateRoaming = false;
         config.set("runtime-session-active",false); config.saveConfig();
         snapshots.keySet().removeIf(id -> {
             Player p = Bukkit.getPlayer(id);
@@ -515,6 +517,10 @@ public final class GameController implements PlayerMenu.Context {
     }
     public boolean managed(UUID id) { return snapshots.containsKey(id); }
     public boolean seated(UUID id) { Participant p = session.participants().get(id); return !lobby() && session.phase() != GamePhase.GAME_END && p != null && p.alive() && p.connected(); }
+    public boolean debateOpen() { return debateRoaming && session.phase() == GamePhase.DAY_DISCUSSION; }
+    public boolean canWalkDuringDebate(Location destination) {
+        return debateOpen() && arena.allowsDebateWalk(destination);
+    }
     public Location seat(UUID id) { Location seat = seats.get(id); return seat == null ? null : seat.clone(); }
     public void flush() {
         chatContext = new ChatContext(session,session.token());
@@ -636,6 +642,9 @@ public final class GameController implements PlayerMenu.Context {
         GamePhase publicPhase = PhaseStatus.publicPhase(phase);
         boolean privateWindow = PhaseStatus.privateWindow(phase);
         boolean samePrivatePhase = privateWindow && presentedPhase == publicPhase;
+        if (debateRoaming && presentedPhase == GamePhase.DAY_DISCUSSION && phase != GamePhase.DAY_DISCUSSION) {
+            returnDebatersToSeats();
+        }
         presentedPhase = publicPhase;
         clearDisplays(); phaseDuration = Math.max(1,session.phaseDuration());
         var viewers = audience();
@@ -676,7 +685,8 @@ public final class GameController implements PlayerMenu.Context {
             atmosphere.play(event == GameSession.CouncilEvent.GRACE ? Scene.GRACE : Scene.DISCUSSION,
                     session.remainingSeconds());
             for (Player player : viewers) {
-                messages.cinematic(player, "discussion.title", "discussion.subtitle", Map.of(), session.remainingSeconds());
+                messages.cinematic(player, "discussion.title", debateOpen() ? "discussion.roaming" : "discussion.subtitle",
+                        Map.of(), session.remainingSeconds());
             }
         }
         if (phase == GamePhase.DAY_NOMINATION && announcements.firstAnnouncement(GamePhase.DAY_NOMINATION)) {
@@ -707,6 +717,24 @@ public final class GameController implements PlayerMenu.Context {
             updatePrivateClock(player);
         }
         updateClock(); updateHolograms(); updateCaptainBadge();
+    }
+    private void returnDebatersToSeats() {
+        for (var entry : seats.entrySet()) {
+            UUID id = entry.getKey();
+            Player player = Bukkit.getPlayer(id);
+            if (player == null || !seated(id)) continue;
+            if (!returnToSeat(player, entry.getValue())) messages.send(player, "discussion.seat-unavailable");
+        }
+    }
+    static boolean returnToSeat(Player player, Location seat) {
+        if (isAtSeat(player.getLocation(), seat)) return true;
+        if (!player.teleport(seat) || !isAtSeat(player.getLocation(), seat)) return false;
+        player.setFallDistance(0);
+        return true;
+    }
+    private static boolean isAtSeat(Location position, Location seat) {
+        return Objects.equals(position.getWorld(), seat.getWorld())
+                && position.toVector().distanceSquared(seat.toVector()) <= 0.01;
     }
     private void setArenaTime(long time) {
         if (arena.world() == null) return;

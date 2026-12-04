@@ -10,6 +10,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ArenaProtectionTest {
+    @Test void openDebateIncludesTheVillageAndStopsAtItsHorizontalAndVerticalLimits() {
+        int floor = ArenaProtection.FLOOR, radius = VillageLayout.RADIUS;
+        assertTrue(ArenaManager.inDebateArea(0, floor - 1, 0));
+        assertTrue(ArenaManager.inDebateArea(-radius, floor + 30, 0));
+        assertFalse(ArenaManager.inDebateArea(1, floor + 1, radius));
+        assertFalse(ArenaManager.inDebateArea(0, floor - 1.01, 0));
+        assertFalse(ArenaManager.inDebateArea(0, floor + 30.01, 0));
+        assertFalse(ArenaManager.inDebateArea(Integer.MAX_VALUE, floor, Integer.MIN_VALUE));
+    }
+
     @Test void theVillageConnectsItsInteriorsWithoutChangingTheSeatRing() {
         var blocks = VillageLayout.blocks();
         var visited = new HashSet<ObservatoryLayout.Seat>();

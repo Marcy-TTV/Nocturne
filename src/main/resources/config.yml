@@ -18,6 +18,7 @@ reveal-dead-roles: true
 night-tactics: false
 tribunal: false
 council-events: false
+debate-roaming: false
 express-pace: false
 sounds: true
 soundtrack-volume: 75

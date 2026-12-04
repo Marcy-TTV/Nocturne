@@ -145,6 +145,7 @@ public final class AdminMenu {
         toggle(menu, player, 39, "express-pace", "Tempo express", false, () -> roles(player));
         menu.button(41, Material.WRITTEN_BOOK, "Profils de soirée",
                 List.of("Choisir un ensemble de règles pour la prochaine partie."), edit(player, () -> eveningProfiles(player)));
+        toggle(menu, player, 43, "debate-roaming", "Débat ouvert dans le Val", false, () -> roles(player));
         menu.open(player);
     }
     private void eveningProfiles(Player player) {
@@ -154,7 +155,8 @@ public final class AdminMenu {
         menu.button(12, Material.GOLDEN_AXE, "Tribunal", List.of("Nominations anonymes puis scrutin entre finalistes."),
                 edit(player, () -> applyEvening(player, true, false, false, false)));
         menu.button(14, Material.SOUL_LANTERN, "Veillées du Val",
-                List.of("Tribunal, interactions nocturnes, Chandelles, Grâce et sceau du Capitaine."),
+                List.of("Tribunal, interactions nocturnes, Chandelles, Grâce et sceau du Capitaine.",
+                        "Débat ouvert dans le village du Val."),
                 edit(player, () -> applyEvening(player, true, true, true, false)));
         menu.button(16, Material.CLOCK, "Nuit express",
                 List.of("Scrutin direct, interactions nocturnes et temps forts resserrés."),
@@ -167,6 +169,7 @@ public final class AdminMenu {
         config.set("night-tactics", nightTactics);
         config.set("council-events", councilEvents);
         config.set("express-pace", express);
+        config.set("debate-roaming", councilEvents);
         config.saveConfig();
         messages.send(player, "admin.saved");
         roles(player);

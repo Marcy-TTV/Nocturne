@@ -127,6 +127,18 @@ public final class ArenaManager implements AutoCloseable {
     }
     public boolean villageMap() { return generatedMap() && VILLAGE_NAME.equals(selectedWorld.getName()); }
 
+    public boolean allowsDebateWalk(Location destination) {
+        return villageMap() && destination.getWorld() == selectedWorld
+                && inDebateArea(destination.getBlockX(), destination.getY(), destination.getBlockZ());
+    }
+
+    static boolean inDebateArea(int x, double y, int z) {
+        return x >= -VillageLayout.RADIUS && x <= VillageLayout.RADIUS
+                && z >= -VillageLayout.RADIUS && z <= VillageLayout.RADIUS
+                && y >= BASE_Y - 1 && y <= BASE_Y + 30
+                && ArenaProtection.inside(x, z, VillageLayout.RADIUS);
+    }
+
     public enum Landmark {
         SQUARE("La place", 0, 0, 0),
         CATHEDRAL("La cathédrale", 25, 0, -90),

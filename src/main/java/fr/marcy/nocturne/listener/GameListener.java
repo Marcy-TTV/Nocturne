@@ -128,6 +128,13 @@ public final class GameListener implements Listener {
         }
         Location seat = controller.seat(event.getPlayer().getUniqueId()); if (seat == null) return;
         Location to = event.getTo();
+        if (!(event instanceof PlayerTeleportEvent) && controller.debateOpen()) {
+            if (controller.canWalkDuringDebate(to)) return;
+            if (controller.canWalkDuringDebate(event.getFrom())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
         if (to.getWorld() != seat.getWorld() || to.distanceSquared(seat) > 0.01) {
             Location corrected = seat.clone(); corrected.setYaw(to.getYaw()); corrected.setPitch(to.getPitch()); event.setTo(corrected);
         }

@@ -14,6 +14,16 @@ class ArenaSeatingTest {
     private final Location seat = new Location(null, 8, 65, 8);
 
     @Test
+    void debateReturnChecksTheActualDestinationAndCanBeRetried() {
+        var position = new AtomicReference<>(lobby);
+        assertFalse(GameController.returnToSeat(player(position, true), seat));
+        assertFalse(GameController.returnToSeat(player(position, false, lobby), seat));
+        assertTrue(GameController.returnToSeat(player(position, false), seat));
+        assertEquals(seat, position.get());
+        assertTrue(GameController.returnToSeat(player(position, true), seat));
+    }
+
+    @Test
     void aRefusedSeatRevertsEarlierTeleportsAndAllowsRetry() {
         var first = new AtomicReference<>(lobby);
         var second = new AtomicReference<>(lobby);
@@ -34,6 +44,10 @@ class ArenaSeatingTest {
     }
 
     private static Player player(AtomicReference<Location> position, boolean refuse) {
+        return player(position, refuse, null);
+    }
+
+    private static Player player(AtomicReference<Location> position, boolean refuse, Location redirect) {
         return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
                     case "hashCode" -> System.identityHashCode(proxy);
@@ -41,9 +55,10 @@ class ArenaSeatingTest {
                     case "getName" -> "Habitant";
                     case "getLocation" -> position.get().clone();
                     case "teleport" -> {
-                        if (!refuse) position.set(((Location) arguments[0]).clone());
+                        if (!refuse) position.set((redirect == null ? (Location) arguments[0] : redirect).clone());
                         yield !refuse;
                     }
+                    case "setFallDistance" -> null;
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

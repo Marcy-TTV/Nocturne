@@ -50,6 +50,8 @@ dawn:
 discussion:
   title: '<color:#E5B95B><bold>LA PLACE DU VILLAGE</bold></color>'
   subtitle: '<gray>Débattez à la lumière du jour, avant le scrutin.</gray>'
+  roaming: '<gray>Parcourez le village avant de regagner les sièges.</gray>'
+  seat-unavailable: '<gray>Le retour au siège a échoué. Vous pouvez agir depuis le Journal.</gray>'
 tribunal:
   title: '<color:#E8BB77><bold>LE TRIBUNAL</bold></color>'
   subtitle: '<gray>Nommez une personne en secret dans le Journal.</gray>'

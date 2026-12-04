@@ -70,7 +70,7 @@ Les paramètres `-PaperSource` et `-ArenaSave` indiquent au lanceur une autre in
 | Paper, 24 joueurs avec variantes | Neuf nuits, victoire du Village. Tribunal avec nominations et défense, pause et reprise, sursis et défi du Corbeau confirmés. |
 | Actions de partie | Les trois parties TCP ont couvert les 13 types d’action du moteur, dont le vote, les pouvoirs, le tir et la succession. |
 | Reconnexion et arrêt | Téléportation de départ refusée puis retour au lobby, reconnexion refusée puis réintégration au même siège, arrêt forcé du test et récupération du lobby. |
-| Arène et pack | Sept repères rejoints depuis le Journal, quatre cadrages libres, premier plan du panorama joué, bascules nuit/aube, pack servi avec le bon SHA-1, refus facultatif accepté. |
+| Arène et pack | Sept téléportations de repère, quatre cadrages libres, premier plan du panorama joué, bascules nuit/aube, pack servi avec le bon SHA-1, refus facultatif accepté. |
 
 Les recettes Paper utilisent de véritables clients TCP sans rendu, des chronos accélérés et une instance de test en boucle locale. Les journaux Paper de la recette sont dans `build/paper-v9-acceptance/`, `build/paper-v9-variants/` et `build/paper-v9-reconnect/`.
 

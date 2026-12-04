@@ -125,6 +125,11 @@ public final class GameController implements PlayerMenu.Context {
     public MessageService messages() { return messages; }
     public ArenaManager arena() { return arena; }
     @Override public StatsService stats() { return stats; }
+    public String villageChatName(Player player) {
+        String key = "personal." + player.getUniqueId() + ".distinction";
+        String title = stats.activeTitle(player.getUniqueId(), player.getName(), config.config().getString(key));
+        return title == null ? player.getName() : player.getName() + " · " + title;
+    }
     public GameSession session() { return session; }
     public PlayerMenu menu() { return menu; }
     public void admin(Consumer<Player> opener) { admin = opener; }

@@ -7,8 +7,10 @@ import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.NightTurn;
+import fr.marcy.nocturne.game.vote.VoteManager;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.persistence.StatsService;
+import fr.marcy.nocturne.persistence.StatsService.Distinction;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
@@ -151,10 +153,10 @@ public final class PlayerMenu {
         var menu = controller.inventory(36, "Votre livre des nuits");
         menu.button(1, Material.ENCHANTED_BOOK, "Parties terminées", List.of(
                 "Parties · " + me.played(), "Victoires · " + me.wins(), "Bulletins · " + me.votes()), null);
-        award(menu, 3, Material.COPPER_INGOT, "Cercle de cuivre", me.played(), 5, "parties terminées");
-        award(menu, 4, Material.LANTERN, "Gardien du Val", me.villageWins(), 3, "victoires du Village");
-        award(menu, 5, Material.AMETHYST_SHARD, "Crocs d’argile", me.wolfWins(), 3, "victoires de la Meute");
-        award(menu, 6, Material.ENDER_EYE, "Destin singulier", me.individualWins(), 1, "victoire individuelle");
+        award(player, menu, 3, Material.COPPER_INGOT, Distinction.COPPER, me);
+        award(player, menu, 4, Material.LANTERN, Distinction.VILLAGE, me);
+        award(player, menu, 5, Material.AMETHYST_SHARD, Distinction.WOLVES, me);
+        award(player, menu, 6, Material.ENDER_EYE, Distinction.DESTINY, me);
         var history = stats.recentGames(id);
         for (int i = 0; i < history.size(); i++) {
             var entry = history.get(i);
@@ -168,9 +170,17 @@ public final class PlayerMenu {
         menu.open(player);
     }
 
-    private static void award(GuiMenu menu, int slot, Material icon, String title, long count, int target, String condition) {
-        menu.button(slot, count >= target ? icon : Material.GRAY_DYE, title,
-                List.of(count >= target ? "Distinction obtenue." : count + " / " + target + " " + condition), null);
+    private void award(Player player, GuiMenu menu, int slot, Material icon, Distinction distinction, StatsService.PlayerStats stats) {
+        String configKey = "personal." + player.getUniqueId() + ".distinction";
+        boolean equipped = controller.config().config().getString(configKey, "").equals(distinction.name());
+        boolean unlocked = distinction.unlocked(stats);
+        String hint = unlocked ? (equipped ? "Titre affiché · cliquer pour retirer" : "Cliquer pour afficher dans le chat du village")
+                : distinction.progress(stats) + " / " + distinction.threshold + " " + distinction.requirement;
+        menu.button(slot, unlocked ? icon : Material.GRAY_DYE, distinction.title, List.of(hint), unlocked ? click -> {
+            controller.config().set(configKey, equipped ? null : distinction.name());
+            controller.config().saveConfig();
+            dossier(player);
+        } : null);
     }
     private void publicChronicle(Player player, GameSession game, int page) {
         if (controller.session() != game) return;
@@ -283,7 +293,53 @@ public final class PlayerMenu {
         menu.button(14, Material.SHIELD, "Le Capitaine", List.of("Il départage les votes à égalité.", "Il n'a pas de voix supplémentaire.", "À sa mort, il désigne son successeur."), null);
         menu.button(16, Material.SPECTRAL_ARROW, "Après la mort", List.of("Observez le village en spectateur.", "Votre chat reste réservé aux morts.", "Ne révélez aucun secret aux vivants."), null);
         menu.button(19, Material.WRITTEN_BOOK, "Almanach des rôles", List.of("Consulter les dix rôles et leurs pouvoirs."), e -> roles(player));
+        if (controller.lobby()) menu.button(21, Material.PAPER, "Atelier du vote",
+                List.of("Apprenez à poser, déplacer et retirer un bulletin."), e -> startVoteLesson(player));
         menu.button(22, Material.ARROW, "Retour", List.of(), e -> open(player)); menu.open(player);
+    }
+    private void startVoteLesson(Player player) {
+        if (!controller.lobby()) return;
+        Map<UUID, String> names = new LinkedHashMap<>();
+        names.put(new UUID(1, 1), "Lina");
+        names.put(new UUID(1, 2), "Marceau");
+        names.put(new UUID(1, 3), "Ysée");
+        voteLesson(player, new VoteManager(List.of(player.getUniqueId()), names.keySet()), names);
+    }
+
+    private void voteLesson(Player player, VoteManager ballots, Map<UUID, String> names) {
+        if (!controller.lobby()) return;
+        var menu = controller.inventory(27, "Atelier du vote");
+        UUID id = player.getUniqueId();
+        int slot = 10;
+        for (var candidate : names.entrySet()) {
+            UUID target = candidate.getKey();
+            boolean selected = target.equals(ballots.choice(id));
+            menu.button(slot, selected ? Material.LIME_DYE : Material.PLAYER_HEAD, candidate.getValue(),
+                    List.of(selected ? "Votre bulletin · recliquez pour retirer" : "Cliquer pour choisir"), e -> {
+                        if (controller.lobby()) {
+                            ballots.cast(id, target);
+                            voteLesson(player, ballots, names);
+                        }
+                    });
+            slot += 3;
+        }
+        menu.button(20, Material.GRAY_DYE, "S’abstenir", List.of("Aucun bulletin ne sera compté."), e -> {
+            if (controller.lobby()) {
+                ballots.abstain(id);
+                voteLesson(player, ballots, names);
+            }
+        });
+        menu.button(22, Material.BELL, "Terminer l’exercice",
+                List.of("Voir le résultat de votre essai."), e -> {
+                    if (!controller.lobby()) return;
+                    var target = ballots.choice(id);
+                    controller.messages().send(player, net.kyori.adventure.text.Component.text(target == null
+                            ? "Exercice terminé. Aucun bulletin n’a été compté."
+                            : "Exercice terminé. Votre bulletin compte pour " + names.get(target) + "."));
+                    rules(player);
+                });
+        menu.button(26, Material.ARROW, "Règles", List.of(), e -> rules(player));
+        menu.open(player);
     }
     private void roles(Player player) {
         GuiMenu menu = controller.inventory(27, "Almanach de Nocturne");

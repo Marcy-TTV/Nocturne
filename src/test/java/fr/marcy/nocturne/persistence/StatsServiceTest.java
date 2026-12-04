@@ -29,6 +29,7 @@ class StatsServiceTest {
         var viewer = new UUID(0, 1);
         yaml.set("players." + viewer + ".played", 4);
         assertEquals(4, stats.personal(viewer, "Villageois0").played());
+        assertNull(stats.activeTitle(viewer, "Villageois0", "COPPER"));
         assertTrue(stats.recentGames(viewer).isEmpty());
         session.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
         for (int tick = 0; tick < 500 && session.phase() != GamePhase.DAY_VOTE; tick++) session.tick();
@@ -41,6 +42,8 @@ class StatsServiceTest {
         stats.record(session);
         stats.record(session);
         assertEquals(5, stats.personal(viewer, "Villageois0").played());
+        assertEquals("Cercle de cuivre", stats.activeTitle(viewer, "Villageois0", "COPPER"));
+        assertNull(stats.activeTitle(viewer, "Villageois0", "UNKNOWN"));
         var entry = stats.recentGames(viewer).getFirst();
         assertEquals(session.participants().get(viewer).role(), entry.role());
         assertEquals(session.result().winners().contains(viewer), entry.won());

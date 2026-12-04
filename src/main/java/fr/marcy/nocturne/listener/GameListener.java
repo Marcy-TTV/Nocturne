@@ -164,7 +164,8 @@ public final class GameListener implements Listener {
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
         Component text = controller.messages().text(
                 dead ? "chat.spectator" : wolves ? "chat.wolves" : "chat.village",
-                java.util.Map.of("player", sender.getName(), "message", PlainTextComponentSerializer.plainText().serialize(message)));
+                java.util.Map.of("player", dead || wolves ? sender.getName() : controller.villageChatName(sender),
+                        "message", PlainTextComponentSerializer.plainText().serialize(message)));
         for (Player recipient : Bukkit.getOnlinePlayers()) {
             if (!controller.managed(recipient.getUniqueId())) continue;
             Participant target = session.participants().get(recipient.getUniqueId());

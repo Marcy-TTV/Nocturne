@@ -53,9 +53,11 @@ La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver l
 
 Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
 
-Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.
+Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Cliquez sur une distinction débloquée pour l’afficher dans le chat public du village. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.
 
 Avant la partie, le **Plan du Val** dans le Journal permet de rejoindre les six principaux lieux du village. Aux Chandelles, la place prend des couleurs de crépuscule et le halo violet accompagne le scrutin.
+
+Le panneau **Profils de soirée** sélectionne en un clic **Classique**, **Tribunal**, **Veillées du Val** ou **Nuit express** pour la prochaine partie. Les joueurs peuvent essayer le fonctionnement du bulletin via **Journal → Règles et tutoriel → Atelier du vote**.
 
 Les **Veillées du Val** font alterner des journées ordinaires et des événements annoncés à l’ouverture du débat. Aux **Chandelles**, le scrutin garde les voix secrètes jusqu’à la clôture. Sous la **Grâce du village**, une condamnation requiert les bulletins d’au moins un tiers des vivants. Les voix du Corbeau modifient le classement sans compter dans ce quorum. Le **Tempo express** raccourcit les temps forts depuis le menu de distribution.
 

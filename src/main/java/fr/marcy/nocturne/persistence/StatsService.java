@@ -33,6 +33,33 @@ public final class StatsService {
             long votes,
             boolean onlineInLobby) {}
     public record RecentGame(Instant finishedAt, RoleId role, GameResult.Outcome outcome, boolean won, int nights) {}
+    public enum Distinction {
+        COPPER("Cercle de cuivre", 5, "parties terminées"),
+        VILLAGE("Gardien du Val", 3, "victoires du Village"),
+        WOLVES("Crocs d’argile", 3, "victoires de la Meute"),
+        DESTINY("Destin singulier", 1, "victoire individuelle");
+
+        public final String title;
+        public final int threshold;
+        public final String requirement;
+
+        Distinction(String title, int threshold, String requirement) {
+            this.title = title;
+            this.threshold = threshold;
+            this.requirement = requirement;
+        }
+
+        public long progress(PlayerStats stats) {
+            return switch (this) {
+                case COPPER -> stats.played();
+                case VILLAGE -> stats.villageWins();
+                case WOLVES -> stats.wolfWins();
+                case DESTINY -> stats.individualWins();
+            };
+        }
+
+        public boolean unlocked(PlayerStats stats) { return progress(stats) >= threshold; }
+    }
     private static final int RECENT_LIMIT = 12;
 
     private static final int VOTE_SAVE_INTERVAL_SECONDS = 5;
@@ -135,6 +162,16 @@ public final class StatsService {
 
     public PlayerStats personal(UUID id, String name) {
         return readPlayer(id, name, true);
+    }
+
+    public String activeTitle(UUID id, String name, String selection) {
+        if (selection == null || selection.isBlank()) return null;
+        try {
+            var distinction = Distinction.valueOf(selection);
+            return distinction.unlocked(personal(id, name)) ? distinction.title : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
     }
 
     private PlayerStats readPlayer(UUID id, String name, boolean onlineInLobby) {

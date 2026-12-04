@@ -143,7 +143,33 @@ public final class AdminMenu {
         }));
         toggle(menu, player, 37, "council-events", "Veillées du Val", false, () -> roles(player));
         toggle(menu, player, 39, "express-pace", "Tempo express", false, () -> roles(player));
+        menu.button(41, Material.WRITTEN_BOOK, "Profils de soirée",
+                List.of("Choisir un ensemble de règles pour la prochaine partie."), edit(player, () -> eveningProfiles(player)));
         menu.open(player);
+    }
+    private void eveningProfiles(Player player) {
+        var menu = back(player, "Profils de soirée");
+        menu.button(10, Material.BOOK, "Classique", List.of("Scrutin direct et règles d’origine."),
+                edit(player, () -> applyEvening(player, false, false, false, false)));
+        menu.button(12, Material.GOLDEN_AXE, "Tribunal", List.of("Nominations anonymes puis scrutin entre finalistes."),
+                edit(player, () -> applyEvening(player, true, false, false, false)));
+        menu.button(14, Material.SOUL_LANTERN, "Veillées du Val",
+                List.of("Tribunal, interactions nocturnes, Chandelles, Grâce et sceau du Capitaine."),
+                edit(player, () -> applyEvening(player, true, true, true, false)));
+        menu.button(16, Material.CLOCK, "Nuit express",
+                List.of("Scrutin direct, interactions nocturnes et temps forts resserrés."),
+                edit(player, () -> applyEvening(player, false, true, false, true)));
+        menu.open(player);
+    }
+
+    private void applyEvening(Player player, boolean tribunal, boolean nightTactics, boolean councilEvents, boolean express) {
+        config.set("tribunal", tribunal);
+        config.set("night-tactics", nightTactics);
+        config.set("council-events", councilEvents);
+        config.set("express-pace", express);
+        config.saveConfig();
+        messages.send(player, "admin.saved");
+        roles(player);
     }
     private void preset(int size) {
         config.presetRoles(size).forEach((role, count) -> config.setRoleCount(role.name(), count));

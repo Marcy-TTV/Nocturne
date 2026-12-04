@@ -95,6 +95,35 @@ class GameSessionTest {
     @Test void collectiveVotesGetEightSecondReviewWindow(){
         GameSession s=game(8);phase(s,GamePhase.DAY_VOTE);UUID wolf=role(s,RoleId.WEREWOLF);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));assertEquals(8,s.remainingSeconds());assertEquals(GamePhase.DAY_VOTE,s.phase());
     }
+    @Test void onlyFinalBallotsCountIncludingTheVoteThatClosesAnAcceleratedRound() {
+        var game = lobby(6, GameRules.acceleratedDefaults());
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
+        UUID wolf = role(game, RoleId.WEREWOLF), captain = role(game, RoleId.VILLAGER);
+        var players = List.copyOf(game.participants().values());
+        UUID firstVoter = players.getFirst().id();
+        phase(game, GamePhase.MAYOR_ELECTION);
+        assertTrue(action(game, firstVoter, ActionType.VOTE, wolf));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(game.drainClosedBallots().isEmpty());
+        for (var player : players.subList(1, players.size())) {
+            assertTrue(action(game, player.id(), ActionType.VOTE, captain));
+        }
+        assertEquals(GamePhase.DAY_DISCUSSION, game.phase());
+        assertEquals(captain, game.mayor());
+
+        phase(game, GamePhase.DAY_VOTE);
+        for (var player : players) assertTrue(action(game, player.id(), ActionType.VOTE, wolf));
+        assertEquals(GamePhase.GAME_END, game.phase());
+        var counted = game.drainClosedBallots();
+        assertEquals(game.participants().keySet(), counted.keySet());
+        for (var player : players) {
+            assertEquals(2, counted.get(player.id()));
+            assertEquals(2, player.votesCast());
+        }
+        assertTrue(game.drainClosedBallots().isEmpty());
+    }
     @Test void packChangesCancellationAndAbstentionStayPrivateAndRestoreTheOriginalDeadline() {
         var s = lobby(8);
         s.start(Map.of(RoleId.WEREWOLF, 1, RoleId.WHITE_WOLF, 1, RoleId.VILLAGER, 6));
@@ -312,6 +341,7 @@ class GameSessionTest {
         assertEquals(game.rules().nominationSeconds(), game.remainingSeconds());
         assertTrue(game.drainEvents().isEmpty());
         assertTrue(game.participants().values().stream().allMatch(player -> player.votesCast() == 0));
+        assertTrue(game.drainClosedBallots().isEmpty());
         phase(game, GamePhase.DAY_VOTE);
         assertEquals(Set.copyOf(candidates), game.voteCounts().keySet());
         assertEquals(2, game.voteCounts().get(marked));

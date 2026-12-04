@@ -83,11 +83,17 @@ public final class StatsService {
     }
 
     private void increment(UUID id, String counter) {
-        String path = "players." + id + "." + counter;
-        stats.set(path, stats.getLong(path, 0) + 1);
+        add(id, counter, 1);
     }
-    public void vote(UUID id) {
-        increment(id, "votes");
+
+    private void add(UUID id, String counter, int amount) {
+        String path = "players." + id + "." + counter;
+        stats.set(path, stats.getLong(path, 0) + amount);
+    }
+
+    public void countBallots(Map<UUID, Integer> ballots) {
+        if (ballots.isEmpty()) return;
+        ballots.forEach((player, count) -> add(player, "votes", count));
         if (voteSaveCountdown == 0) voteSaveCountdown = VOTE_SAVE_INTERVAL_SECONDS;
     }
 

@@ -288,12 +288,21 @@ public final class GameController implements PlayerMenu.Context {
         }
         Participant previous = session.participants().get(id);
         boolean rejoining = previous != null && !previous.connected();
-        if (!session.join(id, player.getName()) && lobby()) messages.send(player,"lobby.full");
+        boolean needsSeat = rejoining && previous.alive() && !lobby() && session.phase() != GamePhase.GAME_END;
+        if (needsSeat) {
+            if (!rejoinAtSeat(session, player, seats.get(id))) {
+                restore(player);
+                updateVisibility();
+                messages.send(player, "connection.seat-unavailable");
+                return;
+            }
+        } else if (!session.join(id, player.getName()) && lobby()) messages.send(player,"lobby.full");
         giveJournal(player);
         Participant participant = session.participants().get(id);
         if (!lobby()) {
             if (participant != null && participant.alive()) {
-                Location seat = seats.get(id); if (seat != null) player.teleport(seat);
+                Location seat = seats.get(id);
+                if (!needsSeat && seat != null) player.teleport(seat);
                 player.setGameMode(GameMode.ADVENTURE);
                 player.setCollidable(false);
             } else {
@@ -533,9 +542,8 @@ public final class GameController implements PlayerMenu.Context {
         boolean accepted = session.submit(player.getUniqueId(),action,targets,token);
         if (accepted) {
             if (connectedTest()) observe(connectedTestActions, new ConnectedAction(player.getUniqueId(), action, targets, token));
-            else if (action == ActionType.VOTE && !nomination && session.selectedVote(player.getUniqueId()) != null) stats.vote(player.getUniqueId());
             sound(player,Sound.UI_BUTTON_CLICK,0.4f,1.3f);
-            if (action == ActionType.VOTE) {
+            if (action == ActionType.VOTE && token.equals(session.token())) {
                 UUID currentVote = session.selectedVote(player.getUniqueId());
                 if (currentVote != null) {
                     messages.send(player, nomination ? "tribunal.selected" : "vote.selected", Map.of("player", session.name(currentVote)));
@@ -577,6 +585,8 @@ public final class GameController implements PlayerMenu.Context {
     public Location seat(UUID id) { Location seat = seats.get(id); return seat == null ? null : seat.clone(); }
     public void flush() {
         chatContext = new ChatContext(session,session.token());
+        var ballots = session.drainClosedBallots();
+        if (!connectedTest()) stats.countBallots(ballots);
         List<GameEvent> events = session.drainEvents();
         announcements.observe(session.night(), events);
         for (GameEvent event : events) {
@@ -842,6 +852,10 @@ public final class GameController implements PlayerMenu.Context {
         if (!player.teleport(seat) || !isAtSeat(player.getLocation(), seat)) return false;
         player.setFallDistance(0);
         return true;
+    }
+
+    static boolean rejoinAtSeat(GameSession game, Player player, Location seat) {
+        return seat != null && returnToSeat(player, seat) && game.join(player.getUniqueId(), player.getName());
     }
     private static boolean isAtSeat(Location position, Location seat) {
         return Objects.equals(position.getWorld(), seat.getWorld())

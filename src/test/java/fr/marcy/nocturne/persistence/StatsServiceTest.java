@@ -127,18 +127,19 @@ class StatsServiceTest {
         List<Long> snapshots = new ArrayList<>();
         var stats = new StatsService(yaml, () -> snapshots.add(yaml.getLong(votes)));
 
-        stats.vote(player);
-        for (int i = 0; i < 4; i++) {
+        stats.countBallots(Map.of(player, 2));
+        for (int i = 0; i < 3; i++) {
             stats.tick();
-            stats.vote(player);
+            stats.countBallots(Map.of(player, 1));
         }
         assertEquals(5, yaml.getLong(votes));
         assertTrue(snapshots.isEmpty());
         stats.tick();
+        assertTrue(snapshots.isEmpty());
         stats.tick();
         assertEquals(List.of(5L), snapshots);
 
-        stats.vote(player);
+        stats.countBallots(Map.of(player, 1));
         stats.flushVotes();
         stats.flushVotes();
         assertEquals(List.of(5L, 6L), snapshots);

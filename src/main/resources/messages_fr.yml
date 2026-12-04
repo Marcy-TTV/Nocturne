@@ -117,6 +117,7 @@ connection:
   disconnected: '<gray><player> s’absente. Sa place reste réservée pendant <seconds> secondes.</gray>'
   reconnected: '<color:#68B887><player> retrouve sa place au village.</color>'
   abandoned: '<color:#C43B3B><player> a abandonné le village.</color>'
+  seat-unavailable: '<gray>Impossible de retrouver votre siège. Réessayez avec /nocturne join avant la fin du délai de reconnexion.</gray>'
 admin:
   denied: '<color:#C43B3B>Ce panneau est réservé aux administrateurs.</color>'
   arena-ready: '<color:#68B887>L’arène est prête. Ses 24 emplacements attendent le village.</color>'

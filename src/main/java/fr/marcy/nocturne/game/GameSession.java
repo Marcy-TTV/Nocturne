@@ -21,6 +21,7 @@ public final class GameSession {
     private final PhaseController controller=new PhaseController();
     private final Map<UUID,Participant> participants=new LinkedHashMap<>();
     private final List<GameEvent> events=new ArrayList<>();
+    private final Map<UUID, Integer> closedBallots = new HashMap<>();
     private final Map<UUID, ArrayDeque<NightClue>> nightClues = new HashMap<>();
     private static final int MAX_NIGHT_CLUES = 63;
     public record NightClue(int night, GameEvent event) {}
@@ -133,6 +134,13 @@ public final class GameSession {
     public List<Participant> alive(){return participants.values().stream().filter(Participant::alive).toList();}
     public String name(UUID id){return id==null?"—":participants.containsKey(id)?participants.get(id).name():id.toString();}
     public List<GameEvent> drainEvents(){List<GameEvent> drained=List.copyOf(events);events.clear();return drained;}
+    /** Counts for the server's statistics; neither this data nor its identities are public events. */
+    Map<UUID, Integer> drainClosedBallots() {
+        if (closedBallots.isEmpty()) return Map.of();
+        var drained = Map.copyOf(closedBallots);
+        closedBallots.clear();
+        return drained;
+    }
     public Map<UUID,Integer> voteCounts(){return votes==null?Map.of():votes.totals();}
     public Map<UUID,UUID> voteBallots(){return votes==null?Map.of():votes.ballots();}
     public UUID selectedVote(UUID actor){return votes==null?null:votes.choice(actor);}
@@ -321,7 +329,6 @@ public final class GameSession {
         if(phase()==GamePhase.DAY_NOMINATION) {
             return true;
         }
-        if(votes.choice(actor)!=null)participants.get(actor).recordVote();
         if (publicVote(true)) emit("vote",null,"voter",name(actor),"target",name(votes.choice(actor)));
         updateCollectiveDeadline();return true;
     }
@@ -565,6 +572,10 @@ public final class GameSession {
         publishVoteResults(votes.leaders());
     }
     private void publishVoteResults(List<UUID> qualified){
+        for (UUID voter : votes.ballots().keySet()) {
+            participants.get(voter).recordVote();
+            closedBallots.merge(voter, 1, Integer::sum);
+        }
         String totals=votes.totals().entrySet().stream().map(e->name(e.getKey())+" : "+e.getValue()).collect(Collectors.joining(" · "));
         String leaders=qualified.stream().map(this::name).collect(Collectors.joining(", "));
         emit("vote-results",null,"totals",totals,"result",leaders.isEmpty()?"aucune cible":leaders);
@@ -695,7 +706,7 @@ public final class GameSession {
         participants.values().removeIf(p->!p.connected());participants.values().forEach(Participant::reset);
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
-        auditTrail.clear();nightClues.clear();chronicle.clear();councilEvent=CouncilEvent.NONE;random.setSeed(seed);
+        auditTrail.clear();nightClues.clear();chronicle.clear();closedBallots.clear();councilEvent=CouncilEvent.NONE;random.setSeed(seed);
         reprieveGranted=false;reprieved=null;ravenDefied=false;
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }

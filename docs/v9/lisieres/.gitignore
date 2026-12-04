@@ -1,0 +1,8 @@
+/artifacts/*
+!/artifacts/drawings/
+/artifacts/drawings/*
+!/artifacts/drawings/plan-top.png
+!/artifacts/verification.json
+!/artifacts/litematic-report.json
+!/artifacts/materials.csv
+/__pycache__/

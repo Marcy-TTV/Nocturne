@@ -1,0 +1,57 @@
+{
+ "file": "Lisieres-de-Cendre-V9-1.21.11.litematic",
+ "mode": "portable",
+ "origin": [
+  -101,
+  57,
+  -100
+ ],
+ "max": [
+  104,
+  127,
+  103
+ ],
+ "enclosingSize": [
+  206,
+  71,
+  204
+ ],
+ "regions": [
+  {
+   "name": "terrasses_et_rochers+foret_et_sous_bois+auberge etc.",
+   "parts": [
+    "terrasses_et_rochers",
+    "foret_et_sous_bois",
+    "auberge",
+    "place_du_conseil",
+    "chapelle_et_cloche",
+    "forge",
+    "chemins_et_murets",
+    "galerie_spectateurs",
+    "puits"
+   ],
+   "min": [
+    -101,
+    57,
+    -100
+   ],
+   "size": [
+    206,
+    71,
+    204
+   ],
+   "blocks": 834386,
+   "palette": 118,
+   "bits": 7,
+   "tileEntities": 37,
+   "copiedFromWorld": {}
+  }
+ ],
+ "totalBlocks": 834386,
+ "totalVolume": 2983704,
+ "dataVersion": 4671,
+ "targetVersion": "1.21.11",
+ "renamed": {},
+ "version": 7,
+ "designCells": 834551
+}

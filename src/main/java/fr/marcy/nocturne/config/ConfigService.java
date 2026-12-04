@@ -180,7 +180,7 @@ public final class ConfigService implements AutoCloseable {
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
         return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
-                false, false, bool("night-tactics", false));
+                false, false, bool("night-tactics", false), bool("tribunal", false));
     }
 
     /** Called only by the connected-test launcher, after validating its roster. */
@@ -227,7 +227,7 @@ public final class ConfigService implements AutoCloseable {
             overrides.put(key, number.intValue());
         }
         return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(),
-                true, normal.devMode(), normal.nightTactics());
+                true, normal.devMode(), normal.nightTactics(), normal.tribunal());
     }
 
     public Map<RoleId, Integer> presetRoles(int size) {

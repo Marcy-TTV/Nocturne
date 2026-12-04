@@ -76,12 +76,40 @@ public final class PlayerMenu {
                     e -> openClues(player, game, 0));
         }
         menu.button(16, Material.BOOK, "Règles et tutoriel", List.of("Apprendre à jouer sans commande"), e -> rules(player));
+        if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
+                List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
+                e -> publicChronicle(player, game, 0));
         if (!controller.practice()) menu.button(22, Material.NOTE_BLOCK, "Préférences personnelles", List.of("Activer ou couper vos sons"), e -> {
             String path = "personal." + player.getUniqueId() + ".sounds";
             controller.config().set(path, !controller.config().bool(path, true));
             controller.config().saveConfig(); open(player);
         });
         menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
+        menu.open(player);
+    }
+
+    private void publicChronicle(Player player, GameSession game, int page) {
+        if (controller.session() != game) return;
+        var history = game.chronicle();
+        var menu = controller.inventory(27, "Chronique publique");
+        int first = page * CLUES_PER_PAGE;
+        int end = Math.min(first + CLUES_PER_PAGE, history.size());
+        for (int index = first; index < end; index++) {
+            var entry = history.get(index);
+            var icon = switch (entry.key()) {
+                case "death.announced" -> Material.SOUL_LANTERN;
+                case "events.mayor" -> Material.BELL;
+                case "events.raven" -> Material.FEATHER;
+                default -> Material.PAPER;
+            };
+            var text = controller.messages().text(entry.key(), entry.values());
+            var plain = PlainTextComponentSerializer.plainText().serialize(text);
+            menu.button(index - first, icon, "Cycle " + entry.night(), List.of(plain), null);
+        }
+        if (history.isEmpty()) menu.button(13, Material.PAPER, "La chronique commence", List.of(), null);
+        if (page > 0) menu.button(21, Material.ARROW, "Plus récent", List.of(), e -> publicChronicle(player, game, page - 1));
+        if (end < history.size()) menu.button(23, Material.ARROW, "Plus ancien", List.of(), e -> publicChronicle(player, game, page + 1));
+        menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player));
         menu.open(player);
     }
 
@@ -190,7 +218,7 @@ public final class PlayerMenu {
         int slot = 9;
         for (ActionType action : available) {
             List<String> lore = actionLore(game, action);
-            var item = GuiMenu.item(icon(action), label(action), lore);
+            var item = GuiMenu.item(icon(action), actionLabel(game, action), lore);
             if (controller.packLoaded(player)) {
                 var meta = item.getItemMeta();
                 meta.setItemModel(new org.bukkit.NamespacedKey("nocturne",
@@ -219,7 +247,9 @@ public final class PlayerMenu {
     }
     static List<String> actionLore(GameSession game, ActionType action) {
         return switch (action) {
-            case VOTE -> List.of("Choisissez une cible dans le Journal.", "Un second clic retire votre bulletin lors d’un scrutin collectif.");
+            case VOTE -> game.phase() == GamePhase.DAY_NOMINATION
+                    ? List.of("Désignez une personne en secret.", "Les deux premières places et leurs ex æquo passent au scrutin.")
+                    : List.of("Choisissez une cible dans le Journal.", "Un second clic retire votre bulletin lors d’un scrutin collectif.");
             case PACK_VOTE -> List.of("Accordez-vous avec la meute.", "Une égalité ne fait aucune victime.");
             case CUPID -> List.of("Choisissez deux personnes distinctes.", "Leur destin restera lié jusqu’à la fin.");
             case PROTECT -> game.rules().nightTactics()
@@ -239,9 +269,10 @@ public final class PlayerMenu {
     }
     private void targets(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected) {
         if (!controller.current(game, token)) return;
-        GuiMenu menu = controller.inventory(36, label(action)).botView("targets:" + action + ":" + selected);
+        GuiMenu menu = controller.inventory(36, actionLabel(game, action)).botView("targets:" + action + ":" + selected);
         boolean showCounts = action == ActionType.PACK_VOTE
-                || action == ActionType.VOTE && controller.config().bool("public-vote", true);
+                || action == ActionType.VOTE && game.phase() != GamePhase.DAY_NOMINATION
+                    && controller.config().bool("public-vote", true);
         var counts = showCounts ? game.voteCounts() : Map.<UUID, Integer>of();
         int slot = 0;
         for (UUID target : game.eligibleTargets(player.getUniqueId(), action)) {
@@ -322,6 +353,9 @@ public final class PlayerMenu {
     }
     private org.bukkit.inventory.ItemStack head(UUID id, String name, List<String> lore) {
         return controller.genericHead(id) ? GuiMenu.item(Material.PLAYER_HEAD, name, lore) : GuiMenu.head(id, name, lore);
+    }
+    private static String actionLabel(GameSession game, ActionType action) {
+        return action == ActionType.VOTE && game.phase() == GamePhase.DAY_NOMINATION ? "Nommer en secret" : label(action);
     }
     static String label(ActionType action) { return switch (action) {
         case VOTE -> "Voter"; case CUPID -> "Lier deux Amoureux"; case PROTECT -> "Protéger"; case INSPECT -> "Observer les étoiles";

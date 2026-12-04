@@ -47,6 +47,10 @@ L’administration peut activer **Interactions nocturnes** dans **Distribution d
 
 ## Voter et élire le Capitaine
 
+Avec le **Tribunal**, activable dans **Administration → Distribution des rôles**, un vote secret précède le scrutin à partir de quatre vivants. Les deux cibles les plus désignées et les ex æquo sont finalistes. S’il manque une deuxième cible désignée, tous les vivants restent éligibles. La personne marquée par le Corbeau rejoint les finalistes et reçoit ses deux voix au scrutin décisif. Les nominations se font dans le Journal.
+
+La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver les décès annoncés, les Capitaines et les décisions du Tribunal.
+
 Pendant les votes publics, sélectionner une personne vivante visible par l'interaction d'avatar (les spectateurs n'interceptent jamais le clic) ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.
 
 Avec le vote public, les totaux sont affichés ; avec le vote secret, les sélections des autres restent cachées jusqu'à la clôture. Les deux voix du Corbeau entrent dans le calcul avant tout départage.

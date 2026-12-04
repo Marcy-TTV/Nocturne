@@ -114,6 +114,15 @@ public final class AdminMenu {
         int total = config.roleCounts().values().stream().mapToInt(Integer::intValue).sum();
         menu.button(22, Material.COMPARATOR, total + " rôles / " + count + " participants", List.of("Les effectifs doivent correspondre exactement."), null);
         boolean nightTactics = config.bool("night-tactics", false);
+        boolean tribunal = config.bool("tribunal", false);
+        menu.button(26, tribunal ? Material.GOLDEN_AXE : Material.IRON_AXE,
+                tribunal ? "Tribunal activé" : "Scrutin classique",
+                List.of("Nominations secrètes avant le scrutin décisif.", "S’applique à la prochaine partie."),
+                edit(player, () -> {
+                    config.set("tribunal", !config.bool("tribunal", false));
+                    config.saveConfig();
+                    roles(player);
+                }));
         menu.button(24, nightTactics ? Material.LIME_DYE : Material.GRAY_DYE,
                 "Interactions nocturnes : " + (nightTactics ? "activées" : "classiques"),
                 List.of("Protection du Salvateur, potion de vie et présage du Corbeau.",

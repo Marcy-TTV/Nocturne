@@ -137,7 +137,8 @@ public final class GameController implements PlayerMenu.Context {
             case IDLE -> "Repos"; case LOBBY -> "Préparation"; case ROLE_REVEAL -> "Votre identité";
             case NIGHT_TRANSITION -> "La nuit tombe"; case NIGHT_ACTIONS -> "Pouvoirs nocturnes";
             case DAWN -> "L'aube"; case MAYOR_ELECTION -> "Élection du Capitaine";
-            case DAY_DISCUSSION -> "Discussion du village"; case DAY_VOTE -> "Vote du village";
+            case DAY_DISCUSSION -> "Discussion du village"; case DAY_NOMINATION -> "Nominations du Tribunal";
+            case DAY_VOTE -> "Vote du village";
             case TIE_BREAK -> "Départage"; case DEATH_RESOLUTION -> "Dernières volontés";
             case GAME_END -> "Résultats"; case PAUSED -> "Partie en pause";
         };
@@ -426,16 +427,17 @@ public final class GameController implements PlayerMenu.Context {
         updateVisibility(); flush();
     }
     public boolean submit(Player player, ActionType action, List<UUID> targets, ActionToken token) {
+        boolean nomination = session.phase() == GamePhase.DAY_NOMINATION;
         UUID previousVote = action == ActionType.VOTE ? session.selectedVote(player.getUniqueId()) : null;
         boolean accepted = session.submit(player.getUniqueId(),action,targets,token);
         if (accepted) {
             if (connectedTest()) observe(connectedTestActions, new ConnectedAction(player.getUniqueId(), action, targets, token));
-            else if (action == ActionType.VOTE && session.selectedVote(player.getUniqueId()) != null) stats.vote(player.getUniqueId());
+            else if (action == ActionType.VOTE && !nomination && session.selectedVote(player.getUniqueId()) != null) stats.vote(player.getUniqueId());
             sound(player,Sound.UI_BUTTON_CLICK,0.4f,1.3f);
             if (action == ActionType.VOTE) {
                 UUID currentVote = session.selectedVote(player.getUniqueId());
                 if (currentVote != null) {
-                    messages.send(player, "vote.selected", Map.of("player", session.name(currentVote)));
+                    messages.send(player, nomination ? "tribunal.selected" : "vote.selected", Map.of("player", session.name(currentVote)));
                 } else if (previousVote != null) {
                     messages.send(player, "vote.canceled");
                 } else {
@@ -462,7 +464,9 @@ public final class GameController implements PlayerMenu.Context {
         lastVoteTicks.put(actor.getUniqueId(), tick);
         submit(actor,ActionType.VOTE,List.of(target),session.token());
     }
-    public boolean canPublicVote(UUID actor) { return session.availableActions(actor).contains(ActionType.VOTE); }
+    public boolean canPublicVote(UUID actor) {
+        return session.phase() != GamePhase.DAY_NOMINATION && session.availableActions(actor).contains(ActionType.VOTE);
+    }
     public boolean managed(UUID id) { return snapshots.containsKey(id); }
     public boolean seated(UUID id) { Participant p = session.participants().get(id); return !lobby() && session.phase() != GamePhase.GAME_END && p != null && p.alive() && p.connected(); }
     public Location seat(UUID id) { Location seat = seats.get(id); return seat == null ? null : seat.clone(); }
@@ -603,6 +607,12 @@ public final class GameController implements PlayerMenu.Context {
             atmosphere.play(Scene.DISCUSSION, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player, "discussion.title", "discussion.subtitle", Map.of(), session.remainingSeconds());
+            }
+        }
+        if (phase == GamePhase.DAY_NOMINATION && announcements.firstAnnouncement(GamePhase.DAY_NOMINATION)) {
+            atmosphere.play(Scene.DISCUSSION, session.remainingSeconds());
+            for (Player player : viewers) {
+                messages.cinematic(player, "tribunal.title", "tribunal.subtitle", Map.of(), session.remainingSeconds());
             }
         }
         if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {

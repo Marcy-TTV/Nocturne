@@ -14,7 +14,8 @@ public record GameRules(
         int reconnectGraceSeconds,
         boolean accelerated,
         boolean devMode,
-        boolean nightTactics) {
+        boolean nightTactics,
+        boolean tribunal) {
     public static final String ACCELERATED_TEST_PROPERTY = "nocturne.acceleratedTest";
 
     private static final Map<String, Integer> DEFAULTS = Map.ofEntries(
@@ -84,6 +85,15 @@ public record GameRules(
         this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, false);
     }
 
+    public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds,
+                     boolean accelerated, boolean devMode, boolean nightTactics) {
+        this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics, false);
+    }
+
+    public int nominationSeconds() {
+        return accelerated ? Math.min(duration("day-vote"), 10) : Math.clamp(duration("day-vote") / 3, 12, 25);
+    }
+
     public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated) {
         this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, false);
     }
@@ -119,7 +129,7 @@ public record GameRules(
                 }
             }
         }
-        return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode, nightTactics);
+        return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode, nightTactics, tribunal);
     }
 
     private static Map<String, Integer> fastTimers() {

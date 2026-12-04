@@ -32,6 +32,7 @@ public final class PresetYaml {
         rules.set("accelerated", preset.rules().accelerated());
         rules.set("dev-mode", preset.rules().devMode());
         if (preset.rules().nightTactics()) rules.set("night-tactics", true);
+        if (preset.rules().tribunal()) rules.set("tribunal", true);
         rules.createSection("timers", preset.rules().timers());
     }
 
@@ -47,14 +48,15 @@ public final class PresetYaml {
         int grace = integer(ruleSection, "reconnect-grace-seconds");
         boolean devMode = ruleSection.contains("dev-mode") ? bool(ruleSection, "dev-mode") : minimum < 6;
         boolean nightTactics = ruleSection.contains("night-tactics") && bool(ruleSection, "night-tactics");
+        boolean tribunal = ruleSection.contains("tribunal") && bool(ruleSection, "tribunal");
         GameRules rules;
         if (ruleSection.contains("accelerated")) {
-            rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics);
+            rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics, tribunal);
         } else {
             try {
-                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics);
+                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal);
             } catch (IllegalArgumentException normalRulesError) {
-                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics);
+                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal);
             }
         }
         return SimulationPreset.builder()

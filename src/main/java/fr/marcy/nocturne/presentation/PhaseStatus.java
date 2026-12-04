@@ -18,7 +18,7 @@ public final class PhaseStatus {
 
     public static boolean publicCountdown(GamePhase phase) {
         return switch (phase) {
-            case ROLE_REVEAL, DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_VOTE, TIE_BREAK, GAME_END -> true;
+            case ROLE_REVEAL, DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_NOMINATION, DAY_VOTE, TIE_BREAK, GAME_END -> true;
             default -> false;
         };
     }

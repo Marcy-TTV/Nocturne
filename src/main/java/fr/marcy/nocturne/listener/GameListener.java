@@ -157,7 +157,10 @@ public final class GameListener implements Listener {
         var session = controller.session(); Participant source = session.participants().get(sender.getUniqueId());
         boolean dead = !controller.lobby() && (source == null || !source.alive());
         boolean wolves = packChat(session.phase(), session.turn(), source);
-        boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION || session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK || session.phase() == GamePhase.GAME_END;
+        boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION
+                || session.phase() == GamePhase.DAY_NOMINATION || session.phase() == GamePhase.DAY_VOTE
+                || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK
+                || session.phase() == GamePhase.GAME_END;
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
         Component text = controller.messages().text(
                 dead ? "chat.spectator" : wolves ? "chat.wolves" : "chat.village",

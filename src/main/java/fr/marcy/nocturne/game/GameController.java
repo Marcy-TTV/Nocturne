@@ -687,6 +687,7 @@ public final class GameController implements PlayerMenu.Context {
             for (Player player : viewers) {
                 messages.cinematic(player, "discussion.title", debateOpen() ? "discussion.roaming" : "discussion.subtitle",
                         Map.of(), session.remainingSeconds());
+                if (debateOpen() && seated(player.getUniqueId())) messages.send(player, "chat.whisper-hint");
             }
         }
         if (phase == GamePhase.DAY_NOMINATION && announcements.firstAnnouncement(GamePhase.DAY_NOMINATION)) {

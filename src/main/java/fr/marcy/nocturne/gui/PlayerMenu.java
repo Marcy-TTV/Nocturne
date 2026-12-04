@@ -305,7 +305,10 @@ public final class PlayerMenu {
     }
     public void rules(Player player) {
         GuiMenu menu = controller.inventory(27, "Les règles de Nocturne");
-        menu.button(10, Material.SUNFLOWER, "Le jour", List.of("Discutez dans le chat du village.", "Votez d'un clic gauche sur un avatar.", "Recliquez pour annuler votre choix.", "Le Journal propose aussi toutes les cibles."), null);
+        menu.button(10, Material.SUNFLOWER, "Le jour", List.of("Discutez dans le chat du village.",
+                "En débat ouvert dans le Val, tapez ~ suivi d’un espace pour chuchoter à 12 blocs.",
+                "Votez d'un clic gauche sur un avatar.", "Recliquez pour annuler votre choix.",
+                "Le Journal propose aussi toutes les cibles."), null);
         menu.button(12, Material.ENDER_EYE, "La nuit", List.of("Le jeu vous réveille à votre tour.", "Le compteur privé indique le temps pour agir.", "Confirmez votre pouvoir ou passez.", "Le chat ordinaire est fermé la nuit."), null);
         menu.button(14, Material.SHIELD, "Le Capitaine", List.of("Il départage les votes à égalité.", "Il n'a pas de voix supplémentaire.", "À sa mort, il désigne son successeur."), null);
         menu.button(16, Material.SPECTRAL_ARROW, "Après la mort", List.of("Observez le village en spectateur.", "Votre chat reste réservé aux morts.", "Ne révélez aucun secret aux vivants."), null);

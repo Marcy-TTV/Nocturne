@@ -115,6 +115,10 @@ chat:
   wolves: '<color:#C43B3B>[Meute] <player> <dark_gray>»</dark_gray> <message></color>'
   spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
   muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
+  whisper: '<color:#B4A7E8>[À voix basse] <player> <dark_gray>»</dark_gray> <message></color>'
+  whisper-hint: '<gray>Pour chuchoter aux vivants à 12 blocs, écrivez <color:#B4A7E8>~ votre message</color> dans le chat.</gray>'
+  whisper-closed: '<gray>Les chuchotements sont réservés aux vivants pendant le débat ouvert dans le Val.</gray>'
+  whisper-alone: '<gray>Aucun autre vivant à portée de voix.</gray>'
 events:
   reprieve-granted: '<color:#FFD185>Votre sceau protège <player> du verdict jusqu’à la nuit.</color>'
   reprieve-received: '<color:#FFD185>Le Capitaine vous confie un sceau de sursis. Il vous protège du prochain verdict aujourd’hui.</color>'

@@ -127,6 +127,35 @@ public final class ArenaManager implements AutoCloseable {
     }
     public boolean villageMap() { return generatedMap() && VILLAGE_NAME.equals(selectedWorld.getName()); }
 
+    public enum Landmark {
+        SQUARE("La place", 0, 0, 0),
+        CATHEDRAL("La cathédrale", 25, 0, -90),
+        MANOR("Le manoir", 0, -27, 180),
+        CRYPT("Les cryptes", -32, 0, 90),
+        BRIDGE("Le pont du hameau", 0, 25, 0),
+        PINES("La forêt des pins", -23, -21, 135);
+
+        public final String title;
+        final int x;
+        final int z;
+        final int yaw;
+
+        Landmark(String title, int x, int z, int yaw) {
+            this.title = title;
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+        }
+    }
+
+    public Location landmark(Landmark landmark) {
+        if (!villageMap() || !ready()) return null;
+        var feet = selectedWorld.getBlockAt(landmark.x, BASE_Y + 1, landmark.z);
+        if (!feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable()
+                || !feet.getRelative(0, -1, 0).getType().isSolid()) return null;
+        return new Location(selectedWorld, landmark.x + 0.5, BASE_Y + 1, landmark.z + 0.5, landmark.yaw, 0);
+    }
+
     public List<Shot> panorama() {
         if (!villageMap() || !ready()) return List.of();
         return List.of(shot(0.5, 91, 25.5, 0.5, 76, 0.5, "moon"),

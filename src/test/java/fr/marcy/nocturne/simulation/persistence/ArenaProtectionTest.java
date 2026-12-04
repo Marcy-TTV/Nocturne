@@ -34,6 +34,9 @@ class ArenaProtectionTest {
             assertTrue(visited.contains(target), () -> "Accès obstrué : " + target);
         }
         for (int i = 0; i < ObservatoryLayout.SEATS; i++) assertTrue(visited.contains(ObservatoryLayout.seat(i)));
+        for (var landmark : ArenaManager.Landmark.values()) {
+            assertTrue(visited.contains(new ObservatoryLayout.Seat(landmark.x, landmark.z)), landmark.title);
+        }
         assertTrue(blocks.keySet().stream().allMatch(cell -> ArenaProtection.inside(cell.x(), cell.z(), VillageLayout.RADIUS)));
         assertTrue(blocks.values().stream().noneMatch(ArenaManager::isHazard));
     }

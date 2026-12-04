@@ -145,6 +145,20 @@ public final class GameController implements PlayerMenu.Context {
         ActionToken token = game.token();
         panorama.play(player, arena.panorama(), () -> current(game, token) && canVisitPanorama(player));
     }
+    @Override public boolean canExploreVillage(Player player) {
+        return lobby() && managed(player.getUniqueId()) && arena.villageMap() && arena.ready();
+    }
+    @Override public boolean visitLandmark(Player player, ArenaManager.Landmark landmark) {
+        if (!canExploreVillage(player)) return false;
+        Location target = arena.landmark(landmark);
+        if (target == null || !player.teleport(target)) {
+            messages.send(player, "panorama.landmark-unavailable");
+            return false;
+        }
+        messages.cinematic(player, "panorama.landmark-title", "panorama.landmark-subtitle",
+                Map.of("place", landmark.title), 2);
+        return true;
+    }
     public void connectedTestEvents(Consumer<GameEvent> observer) { connectedTestEvents = Objects.requireNonNull(observer); }
     public void connectedTestActions(Consumer<ConnectedAction> observer) { connectedTestActions = Objects.requireNonNull(observer); }
     public void openAdmin(Player player) { if (player.hasPermission("nocturne.admin")) admin.accept(player); }
@@ -649,7 +663,10 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         if (phase == GamePhase.DAY_DISCUSSION && announcements.firstAnnouncement(GamePhase.DAY_DISCUSSION)) {
-            atmosphere.play(Scene.DISCUSSION, session.remainingSeconds());
+            var event = session.councilEvent();
+            if (event == GameSession.CouncilEvent.CHANDELLES) setArenaTime(12600);
+            atmosphere.play(event == GameSession.CouncilEvent.GRACE ? Scene.GRACE : Scene.DISCUSSION,
+                    session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player, "discussion.title", "discussion.subtitle", Map.of(), session.remainingSeconds());
             }
@@ -662,7 +679,8 @@ public final class GameController implements PlayerMenu.Context {
         }
         if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {
             String votingMode = session.publicVote(config.bool("public-vote", true)) ? "vote.open-ballots" : "vote.secret-ballots";
-            atmosphere.play(Scene.VOTE, session.remainingSeconds());
+            atmosphere.play(session.councilEvent() == GameSession.CouncilEvent.CHANDELLES
+                    ? Scene.CANDLES : Scene.VOTE, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player,"vote.title","vote.subtitle",Map.of(),session.remainingSeconds());
                 messages.send(player, votingMode);

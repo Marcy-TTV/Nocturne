@@ -40,6 +40,10 @@ public final class ArenaAtmosphere {
         VOTE(0xFF815D, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.71f),
                 note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.84f),
                 note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f)),
+        CANDLES(0x9E82DC, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.52f),
+                note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.63f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.61f)),
+        GRACE(0xFFE5A2, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.72f),
+                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.36f)),
         VERDICT(0xFFBF76, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.84f),
                 note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.33f)),
         WOLVES(0xDD6381, note(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
@@ -63,6 +67,8 @@ public final class ArenaAtmosphere {
             return switch (this) {
                 case INTRO -> "theme";
                 case VERDICT -> "village";
+                case CANDLES -> "vote";
+                case GRACE -> "dawn";
                 default -> name().toLowerCase(java.util.Locale.ROOT);
             };
         }
@@ -134,7 +140,7 @@ public final class ArenaAtmosphere {
             if (!generated || effects == 0 || reducedMotion.test(player)) continue;
             double radius = switch (active) {
                 case NIGHT -> 12.5 - 2.8 * beat;
-                case VOTE -> 7 + beat;
+                case VOTE, CANDLES -> 7 + beat;
                 case ELECTION, DISCUSSION -> 7 + 1.6 * beat;
                 default -> 3 + 3.0 * beat;
             };
@@ -150,7 +156,7 @@ public final class ArenaAtmosphere {
         pulse++;
         Location center = arena.center();
         if (center == null) return;
-        if (scene == Scene.VOTE && remainingSeconds <= 8 && remainingSeconds > 0 && !votePulse) {
+        if ((scene == Scene.VOTE || scene == Scene.CANDLES) && remainingSeconds <= 8 && remainingSeconds > 0 && !votePulse) {
             votePulse = true;
             for (Player player : audience.get()) {
                 if (nearby(player, center)) soundtrack.play(player, "vote_pulse", SoundCategory.AMBIENT, 0.62f);

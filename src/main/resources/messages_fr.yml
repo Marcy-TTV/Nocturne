@@ -2,6 +2,9 @@ prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> 
 cinematic:
   label: '<color:#6687C4><bold>NOCTURNE</bold></color>'
 panorama:
+  landmark-title: '<color:#E5B95B><bold><place></bold></color>'
+  landmark-subtitle: '<gray>Explorez le Val avant la partie.</gray>'
+  landmark-unavailable: '<gray>Ce chemin est actuellement bloqué.</gray>'
   moon:
     title: '<color:#FFD185><bold>LA PLACE</bold></color>'
     subtitle: '<gray>Le village se rassemble sous la lune de cuivre.</gray>'

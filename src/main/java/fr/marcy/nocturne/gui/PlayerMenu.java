@@ -12,6 +12,7 @@ import fr.marcy.nocturne.persistence.StatsService;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.world.ArenaManager.Landmark;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -40,6 +41,8 @@ public final class PlayerMenu {
         default StatsService stats() { return null; }
         default boolean canVisitPanorama(Player player) { return false; }
         default void visitPanorama(Player player) { }
+        default boolean canExploreVillage(Player player) { return false; }
+        default boolean visitLandmark(Player player, Landmark landmark) { return false; }
         default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
         default void pass(Player player, ActionToken token) {
             session().pass(player.getUniqueId(), token);
@@ -86,6 +89,8 @@ public final class PlayerMenu {
         if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
                 e -> publicChronicle(player, game, 0));
+        else if (controller.canExploreVillage(player)) menu.button(18, Material.MAP, "Plan du Val",
+                List.of("Visitez les lieux avant le début de la partie."), e -> villageMap(player));
         if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Tour du Val",
                 List.of("Survolez la place, la cathédrale et les cryptes.", "Déplacez-vous pour reprendre la main."),
                 e -> controller.visitPanorama(player));
@@ -114,6 +119,27 @@ public final class PlayerMenu {
                     });
         }
         menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
+        menu.open(player);
+    }
+
+    private void villageMap(Player player) {
+        if (!controller.canExploreVillage(player)) return;
+        var menu = controller.inventory(27, "Plan du Val de la Lune");
+        int slot = 9;
+        for (var landmark : Landmark.values()) {
+            Material item = switch (landmark) {
+                case SQUARE -> Material.LODESTONE;
+                case CATHEDRAL -> Material.BELL;
+                case MANOR -> Material.BOOKSHELF;
+                case CRYPT -> Material.SOUL_LANTERN;
+                case BRIDGE -> Material.DARK_OAK_FENCE;
+                case PINES -> Material.SPRUCE_SAPLING;
+            };
+            menu.button(slot++, item, landmark.title, List.of(), e -> {
+                if (controller.visitLandmark(player, landmark)) player.closeInventory();
+            });
+        }
+        menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player));
         menu.open(player);
     }
 

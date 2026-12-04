@@ -109,6 +109,9 @@ chat:
   spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
   muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
 events:
+  reprieve-granted: '<color:#FFD185>Votre sceau protège <player> du verdict jusqu’à la nuit.</color>'
+  reprieve-received: '<color:#FFD185>Le Capitaine vous confie un sceau de sursis. Il vous protège du prochain verdict aujourd’hui.</color>'
+  reprieve-used: '<color:#FFD185>Le sceau du Capitaine se brise. Le village laisse <player> repartir sous les cloches.</color>'
   council-candles: '<color:#B4A7E8>Les Chandelles s’éteignent. Les bulletins du scrutin restent secrets jusqu’à la clôture.</color>'
   council-grace: '<color:#E8BB77>La Grâce du village est proclamée. Une condamnation requiert au moins <minimum> bulletins de vivants.</color>'
   council-reprieve: '<color:#E8BB77>La Grâce est accordée. Aucune cible ne réunit assez de bulletins.</color>'

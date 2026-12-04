@@ -325,6 +325,30 @@ class GameSessionTest {
         assertTrue(game.participants().get(wolf).alive());
         assertTrue(game.chronicle().stream().anyMatch(entry -> entry.key().equals("events.council-reprieve")));
     }
+
+    @Test void captainsSealIsPrivateUntilItCancelsOnePublicVerdict() {
+        var session = lobby(8, new GameRules(Map.of(), 6, 60, false, false, false, true, true));
+        session.start(new RoleAssignmentService().preset(8));
+        phase(session, GamePhase.DAY_DISCUSSION);
+        UUID captain = session.mayor();
+        UUID target = session.alive().stream().map(Participant::id).filter(id -> !id.equals(captain)).findFirst().orElseThrow();
+        var journalToken = session.token();
+        assertFalse(action(session, target, ActionType.REPRIEVE, captain));
+        assertFalse(action(session, captain, ActionType.REPRIEVE, captain));
+        session.drainEvents();
+        assertTrue(action(session, captain, ActionType.REPRIEVE, target));
+        assertFalse(action(session, captain, ActionType.REPRIEVE, target));
+        assertEquals(List.of(captain, target), session.drainEvents().stream().map(GameEvent::recipient).toList());
+        assertTrue(session.chronicle().stream().noneMatch(event -> event.key().contains("reprieve")));
+        phase(session, GamePhase.DAY_VOTE);
+        assertFalse(session.submit(captain, ActionType.REPRIEVE, List.of(target), journalToken));
+        for (var participant : session.alive()) assertTrue(action(session, participant.id(), ActionType.VOTE, target));
+        phase(session, GamePhase.NIGHT_TRANSITION);
+        assertTrue(session.participants().get(target).alive());
+        assertTrue(session.chronicle().stream().anyMatch(event -> event.key().equals("events.reprieve-used")));
+        phase(session, GamePhase.DAY_DISCUSSION);
+        assertFalse(session.availableActions(captain).contains(ActionType.REPRIEVE));
+    }
     @Test void eightPlayerFullGameReturnsToLobbyWithoutCommands(){
         GameSession s=game(8);Set<UUID> wolves=new HashSet<>();s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).forEach(p->wolves.add(p.id()));
         for(UUID wolf:wolves){phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());}

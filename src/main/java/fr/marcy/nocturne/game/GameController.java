@@ -577,6 +577,7 @@ public final class GameController implements PlayerMenu.Context {
                     messages.send(player,"events." + event.key(),values);
                     String cue = switch (event.key()) {
                         case "guard-intercepted" -> "power_guard";
+                        case "reprieve-granted", "reprieve-received" -> "power_guard";
                         case "raven-warning", "raven-marked" -> "power_raven";
                         case "inspect" -> "power_seer";
                         case "lovers" -> "power_lovers";

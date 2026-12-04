@@ -57,6 +57,8 @@ Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos d
 
 Les **Veillées du Val** font alterner des journées ordinaires et des événements annoncés à l’ouverture du débat. Aux **Chandelles**, le scrutin garde les voix secrètes jusqu’à la clôture. Sous la **Grâce du village**, une condamnation requiert les bulletins d’au moins un tiers des vivants. Les voix du Corbeau modifient le classement sans compter dans ce quorum. Le **Tempo express** raccourcit les temps forts depuis le menu de distribution.
 
+Pendant les Veillées, le Capitaine peut **accorder un sursis** à une autre personne en vie depuis le Journal pendant le débat. Il dispose d’un seul sceau pour la partie. Le choix reste secret entre eux jusqu’au verdict. Si le village devait condamner la personne protégée ce jour-là, le sceau lui sauve la vie et la nuit commence.
+
 Pendant les votes publics, sélectionner une personne vivante visible par l'interaction d'avatar (les spectateurs n'interceptent jamais le clic) ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.
 
 Avec le vote public, les totaux sont affichés ; avec le vote secret, les sélections des autres restent cachées jusqu'à la clôture. Les deux voix du Corbeau entrent dans le calcul avant tout départage.

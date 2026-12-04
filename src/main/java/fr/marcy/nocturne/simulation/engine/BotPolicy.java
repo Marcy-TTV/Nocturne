@@ -338,7 +338,7 @@ public final class BotPolicy {
         return switch (action) {
             case CUPID -> self ? -10 : 0;
             case INSPECT -> inspected.containsKey(candidate.name()) ? -20 : herd + (listedAsCaptain ? 3 : 0);
-            case PROTECT, SUCCESSOR -> (listedAsCaptain ? 3 : 0) - herd / 2;
+            case PROTECT, SUCCESSOR, REPRIEVE -> (listedAsCaptain ? 3 : 0) - herd / 2;
             case HEAL -> -herd / 2;
             case POISON, SHOOT, RAVEN -> ally ? 0 : herd;
             case WHITE_KILL -> (listedAsCaptain ? 5 : 0) + (12 - suspicion) / 3;
@@ -368,7 +368,7 @@ public final class BotPolicy {
         boolean knownAlly = knownAlly(candidate);
         return switch (action) {
             case INSPECT -> self ? -100 : inspected.containsKey(candidate.name()) ? -5 : 0;
-            case PROTECT, HEAL, SUCCESSOR -> loved ? 8 : knownAlly ? 3 : self ? 2 : enemy(candidate) ? -4 : 0;
+            case PROTECT, HEAL, SUCCESSOR, REPRIEVE -> loved ? 8 : knownAlly ? 3 : self ? 2 : enemy(candidate) ? -4 : 0;
             case VOTE -> isMayorVote(phase)
                     ? (loved ? 8 : knownAlly ? 4 : self ? 1 : enemy(candidate) ? -4 : 0)
                     : (role == RoleId.JESTER && lover == null && phase == GamePhase.DAY_VOTE && self
@@ -463,7 +463,7 @@ public final class BotPolicy {
     private Candidate scripted(List<Candidate> candidates, GamePhase phase, int night, ActionType action) {
         int offset = switch (action) {
             case CUPID, PACK_VOTE, HEAL, POISON, WHITE_KILL -> night - 1;
-            case PROTECT, INSPECT, RAVEN, SHOOT, SUCCESSOR -> night + seat - 2;
+            case PROTECT, INSPECT, RAVEN, SHOOT, SUCCESSOR, REPRIEVE -> night + seat - 2;
             case VOTE -> phase == GamePhase.MAYOR_ELECTION ? seat - 1 : night;
         };
         return candidates.get(Math.floorMod(offset, candidates.size()));

@@ -291,7 +291,7 @@ public final class PlayerMenu {
             menu.botControl(action.name(), slot++);
         }
         if (available.isEmpty()) menu.button(13, Material.CLOCK, "Aucune action pour le moment", List.of("Le jeu vous préviendra à votre tour."), null);
-        else menu.button(22, Material.GRAY_DYE, "Passer mon tour", List.of(available.contains(ActionType.VOTE) || available.contains(ActionType.PACK_VOTE)
+        else if (!available.contains(ActionType.REPRIEVE)) menu.button(22, Material.GRAY_DYE, "Passer mon tour", List.of(available.contains(ActionType.VOTE) || available.contains(ActionType.PACK_VOTE)
                 ? "S’abstenir pour ce scrutin." : "Valider sans utiliser de pouvoir."), e -> {
             if (controller.current(game, token)) controller.pass(player, token);
         }).botControl("pass", 22);
@@ -328,6 +328,8 @@ public final class PlayerMenu {
                     : List.of("La prochaine mise aux voix comptera deux voix contre cette cible.");
             case SHOOT -> List.of("Désignez la personne que vous emporterez dans votre chute.");
             case SUCCESSOR -> List.of("Transmettez votre insigne à une personne encore en vie.");
+            case REPRIEVE -> List.of("Épargnez une autre personne si le scrutin la condamne aujourd’hui.",
+                    "Un seul sceau pour la partie. Le choix reste privé jusque-là.");
         };
     }
     private void targets(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected) {
@@ -423,10 +425,12 @@ public final class PlayerMenu {
         case VOTE -> "Voter"; case CUPID -> "Lier deux Amoureux"; case PROTECT -> "Protéger"; case INSPECT -> "Observer les étoiles";
         case PACK_VOTE -> "Vote de la meute"; case WHITE_KILL -> "Trahir un Loup"; case HEAL -> "Potion de vie";
         case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
+        case REPRIEVE -> "Accorder le sursis";
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
         case INSPECT -> Material.ENDER_EYE; case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
         case POISON -> Material.SPIDER_EYE; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
+        case REPRIEVE -> Material.GOLD_NUGGET;
     }; }
 }

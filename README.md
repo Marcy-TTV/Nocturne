@@ -62,7 +62,7 @@ Le projet utilise **Gradle** (Kotlin DSL) avec Java 25.
 .\gradlew.bat build
 ```
 
-Pour les utilisateurs Windows disposant du JDK 25 local dans `.tools/`, le script `compiler.bat` configure automatiquement `JAVA_HOME` et lance la compilation complète. Pour tester localement en jeu jusqu'à 24 bots automatisés avec un administrateur spectateur (instance Paper isolée à 30 connexions sur `127.0.0.1:25576`), utilisez `Lancer-serveur-test.bat` puis `Lancer-bots.bat`.
+Pour les utilisateurs Windows disposant du JDK 25 local dans `.tools/`, le script `compiler.bat` configure automatiquement `JAVA_HOME` et lance la compilation complète. Pour tester localement en jeu jusqu'à 24 bots automatisés avec un administrateur spectateur (instance Paper isolée à 30 connexions sur `127.0.0.1:25576`), utilisez `Lancer-serveur-test.bat` puis `Lancer-bots.bat`. Le lanceur de test utilise Java 25 depuis `.tools/` ou, à défaut, depuis le JDK indiqué par `JAVA_HOME`.
 
 ---
 

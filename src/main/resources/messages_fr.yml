@@ -24,14 +24,20 @@ role:
   vision: '<color:#B78BE6>Les étoiles révèlent que <player> est <role>.</color>'
 night:
   title: '<color:#6687C4><bold>NUIT <night></bold></color>'
-  subtitle: '<color:#A6BAE8>Les lanternes vacillent.</color>'
+  subtitle: '<color:#A6BAE8>La lune monte. Le village retient son souffle.</color>'
   turn: '<color:#B78BE6>À vous de jouer : <role>.</color> <gray>Ouvrez votre Journal pour agir ou passer.</gray>'
   witch: '<color:#B78BE6>La meute a désigné <player>. Votre potion de vie peut encore changer son destin.</color>'
   no-victim: '<gray>La meute n’a désigné aucune victime cette nuit.</gray>'
 dawn:
   title: '<color:#E5B95B><bold>L’AUBE SE LÈVE</bold></color>'
-  subtitle: '<gray>Les cloches rappellent le village.</gray>'
+  subtitle: '<color:#FFD185>La lumière revient sur les sièges.</color>'
   peaceful: '<color:#68B887>Au lever du jour, personne ne manque à l’appel.</color>'
+discussion:
+  title: '<color:#E5B95B><bold>LA PLACE DU VILLAGE</bold></color>'
+  subtitle: '<gray>Débattez à la lumière du jour, avant le scrutin.</gray>'
+election:
+  title: '<color:#E5B95B><bold>LE CAPITAINE</bold></color>'
+  subtitle: '<gray>Le village élit la voix qui tranchera les égalités.</gray>'
 death:
   announced: '<color:#C43B3B><player> quitte le cercle des vivants.</color>'
   revealed: '<gray>Son identité était : <role>.</gray>'
@@ -39,8 +45,8 @@ death:
   subtitle: '<gray>Vous suivez désormais le village en spectateur.</gray>'
   hunter: '<color:#E5B95B>Votre dernier tir peut encore compter. Choisissez une cible dans votre Journal.</color>'
 vote:
-  title: '<color:#E5B95B><bold>LE SCRUTIN</bold></color>'
-  subtitle: '<gray>Le village doit choisir.</gray>'
+  title: '<color:#FF815D><bold>LE SCRUTIN</bold></color>'
+  subtitle: '<gray>Désignez une personne avant la dernière cloche.</gray>'
   open-ballots: '<color:#E5B95B>Scrutin public.</color> <gray>Les totaux sont visibles. Le Journal permet de modifier ou retirer votre choix.</gray>'
   secret-ballots: '<color:#E5B95B>Scrutin secret.</color> <gray>Les totaux restent cachés jusqu’à la clôture. Le Journal indique votre propre choix.</gray>'
   selected: '<color:#E5B95B>Votre choix se porte sur <player>.</color>'
@@ -110,6 +116,10 @@ events:
   potion-life: '<color:#68B887>Votre potion de vie est consommée : <target> échappe à la meute.</color>'
   potion-death: '<color:#B78BE6>Votre potion de mort est consommée. Le destin de <target> est scellé.</color>'
   witch-victim: '<color:#B78BE6>La victime désignée par la meute : <target>.</color>'
+  witch-warded: '<color:#68B887>Une protection a repoussé la meute loin de <target>. Aucune potion de vie n’est nécessaire.</color>'
+  guard-intercepted: '<color:#68B887>Votre protection a repoussé une attaque de loup contre <target>.</color>'
+  raven-marked: '<color:#B78BE6>Votre présage désigne <target> pour le prochain scrutin du village.</color>'
+  raven-warning: '<color:#B78BE6>Des plumes noires barrent votre seuil. Deux voix pèseront contre vous au scrutin du village.</color>'
   hunter-turn: '<color:#E5B95B>Votre dernier tir : choisissez une cible ou passez dans les <seconds> secondes.</color>'
   successor-turn: '<color:#E5B95B>Désignez le prochain Capitaine dans les <seconds> secondes.</color>'
   deterministic-choice: '<gray>Le sort du village désigne <player>.</gray>'

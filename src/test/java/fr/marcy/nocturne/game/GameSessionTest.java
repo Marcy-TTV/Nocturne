@@ -220,6 +220,58 @@ class GameSessionTest {
         GameSession s=game(20);assertEquals(10,s.alive().stream().map(Participant::role).distinct().count());UUID cupid=role(s,RoleId.CUPID),guard=role(s,RoleId.GUARD),seer=role(s,RoleId.SEER),raven=role(s,RoleId.RAVEN),witch=role(s,RoleId.WITCH),village=role(s,RoleId.VILLAGER),wolf=role(s,RoleId.WEREWOLF);
         turn(s,NightTurn.CUPID);assertTrue(action(s,cupid,ActionType.CUPID,cupid,guard));assertEquals(NightTurn.GUARD,s.turn());assertTrue(action(s,guard,ActionType.PROTECT,village));assertEquals(NightTurn.SEER,s.turn());assertTrue(action(s,seer,ActionType.INSPECT,wolf));pack(s,village);turn(s,NightTurn.WITCH);assertTrue(action(s,witch,ActionType.HEAL));assertTrue(s.pass(witch,s.token()));assertEquals(NightTurn.RAVEN,s.turn());assertTrue(action(s,raven,ActionType.RAVEN,wolf));phase(s,GamePhase.MAYOR_ELECTION);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,cupid));phase(s,GamePhase.DAY_DISCUSSION);assertEquals(cupid,s.mayor());phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());assertEquals(2,s.night());assertTrue(s.participants().get(village).alive());
     }
+    @Test void nightTacticsProtectTheLifePotionAndKeepCluesPrivate() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, true);
+        var session = lobby(8, rules);
+        session.start(Map.of(RoleId.WEREWOLF, 2, RoleId.GUARD, 1, RoleId.WITCH, 1,
+                RoleId.SEER, 1, RoleId.RAVEN, 1, RoleId.VILLAGER, 2));
+        var guard = role(session, RoleId.GUARD);
+        var seer = role(session, RoleId.SEER);
+        var witch = role(session, RoleId.WITCH);
+        var raven = role(session, RoleId.RAVEN);
+        var wolf = role(session, RoleId.WEREWOLF);
+        var protectedPlayer = role(session, RoleId.VILLAGER);
+        var poisonTarget = session.alive().stream()
+                .filter(player -> player.role() == RoleId.VILLAGER && !player.id().equals(protectedPlayer))
+                .findFirst().orElseThrow().id();
+
+        turn(session, NightTurn.GUARD);
+        assertTrue(action(session, guard, ActionType.PROTECT, protectedPlayer));
+        assertTrue(action(session, seer, ActionType.INSPECT, wolf));
+        pack(session, protectedPlayer);
+        turn(session, NightTurn.WITCH);
+        assertTrue(session.packAttackWarded());
+        assertEquals(Set.of(ActionType.POISON), session.availableActions(witch));
+        assertFalse(action(session, witch, ActionType.HEAL, protectedPlayer));
+        assertTrue(session.participants().get(witch).lifePotion());
+        assertTrue(action(session, witch, ActionType.POISON, poisonTarget));
+        assertEquals(NightTurn.RAVEN, session.turn());
+        assertTrue(action(session, raven, ActionType.RAVEN, protectedPlayer));
+        phase(session, GamePhase.DAWN);
+        assertTrue(session.participants().get(protectedPlayer).alive());
+        assertFalse(session.participants().get(poisonTarget).alive());
+        assertTrue(session.nightClues(protectedPlayer).isEmpty());
+        phase(session, GamePhase.MAYOR_ELECTION);
+        assertEquals(List.of("raven-warning"), clueKeys(session, protectedPlayer));
+        assertEquals(List.of("guard-intercepted"), clueKeys(session, guard));
+        assertEquals(List.of("potion-death", "witch-warded"), clueKeys(session, witch));
+        assertEquals(List.of("raven-marked"), clueKeys(session, raven));
+        assertEquals(List.of("inspect"), clueKeys(session, seer));
+        assertTrue(session.nightClues(wolf).isEmpty());
+        assertTrue(session.nightClues(UUID.randomUUID()).isEmpty());
+        assertTrue(session.drainEvents().stream()
+                .filter(event -> Set.of("raven-warning", "guard-intercepted", "witch-warded", "raven-marked", "inspect").contains(event.key()))
+                .allMatch(event -> event.recipient() != null));
+        phase(session, GamePhase.DAY_VOTE);
+        assertEquals(2, session.voteCounts().get(protectedPlayer));
+        session.stop();
+        phase(session, GamePhase.LOBBY);
+        assertTrue(session.participants().keySet().stream().allMatch(id -> session.nightClues(id).isEmpty()));
+    }
+
+    private List<String> clueKeys(GameSession session, UUID owner) {
+        return session.nightClues(owner).stream().map(clue -> clue.event().key()).toList();
+    }
     @Test void eightPlayerFullGameReturnsToLobbyWithoutCommands(){
         GameSession s=game(8);Set<UUID> wolves=new HashSet<>();s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).forEach(p->wolves.add(p.id()));
         for(UUID wolf:wolves){phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());}

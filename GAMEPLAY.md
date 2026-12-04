@@ -39,6 +39,12 @@ La protection du Salvateur n'empêche ni l'empoisonnement, ni le vote, ni le cha
 
 Les Amoureux meurent de chagrin si leur partenaire meurt. De même camp, ils peuvent gagner avec ce camp (à l'exception du couple Loup Blanc + Loup-Garou ordinaire dont les objectifs solitaires et de meute s'excluent mutuellement et aboutissent à une égalité s'ils restent les deux derniers vivants). De camps opposés, leur objectif spécial devient d'être les deux derniers survivants, remplace leur victoire de camp ordinaire et empêche toute victoire prématurée du Village ou de la meute tant que le couple est en vie.
 
+## Carnet nocturne et interactions nocturnes
+
+Pendant la partie, ouvrez **Journal → Carnet nocturne** pour relire vos indices privés par nuit. Une observation de la Voyante, un lien d’Amoureux et les potions utilisées y restent consultables même après une reconnexion. Le carnet se vide au retour au lobby.
+
+L’administration peut activer **Interactions nocturnes** dans **Distribution des rôles** avant la partie. Lorsqu’une protection repousse l’attaque de la meute, la Sorcière en est informée en privé et conserve sa potion de vie si elle en dispose. Le poison fonctionne toujours. Le Salvateur reçoit un indice lorsqu’il a repoussé une attaque. La cible du Corbeau reçoit un présage privé à l’aube si elle est encore en jeu. Les deux voix supplémentaires s’appliquent au scrutin du village suivant.
+
 ## Voter et élire le Capitaine
 
 Pendant les votes publics, sélectionner une personne vivante visible par l'interaction d'avatar (les spectateurs n'interceptent jamais le clic) ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.

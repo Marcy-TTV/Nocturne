@@ -14,6 +14,8 @@ maximum-players: 24
 reconnect-grace-seconds: 60
 public-vote: true
 reveal-dead-roles: true
+# Variante : le Salvateur préserve la potion de vie et le Corbeau avertit sa cible à l’aube.
+night-tactics: false
 sounds: true
 effects-intensity: 1
 resource-pack:

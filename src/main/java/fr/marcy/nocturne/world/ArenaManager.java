@@ -3,6 +3,7 @@ package fr.marcy.nocturne.world;
 import fr.marcy.nocturne.config.ConfigService;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -22,11 +23,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** Dedicated, bounded arena generation. Existing worlds are never regenerated. */
 public final class ArenaManager implements AutoCloseable {
     public static final String WORLD_NAME = "nocturne_arena";
+    public static final String OBSERVATORY_NAME = "nocturne_observatoire";
     private static final int BASE_Y = ArenaProtection.FLOOR;
     private static final NamespacedKey WORLD_KEY = NamespacedKey.minecraft(WORLD_NAME);
     private static final long WORLD_SEED = 0x4E4F435455524E45L;
@@ -46,33 +49,15 @@ public final class ArenaManager implements AutoCloseable {
 
     private void load() {
         String worldName = config.arenas().getString("world", WORLD_NAME);
-        selectedWorld = Bukkit.getWorld(worldName);
-        // Loading an existing dedicated world is safe: no generator or blocks are changed.
-        if (selectedWorld == null && WORLD_NAME.equals(worldName)
-                && dedicatedWorldExists()) {
-            try {
-                WorldCreator creator = WorldCreator.ofKey(WORLD_KEY);
-                if (config.arenas().getBoolean("generated", false)) creator.seed(WORLD_SEED).generator(new EmptyGenerator());
-                selectedWorld = creator.createWorld();
-            } catch (RuntimeException error) {
-                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Impossible de charger le village existant.", error);
-            }
+        try {
+            selectedWorld = loadWorld(worldName, config.arenas().getBoolean("generated"));
+        } catch (RuntimeException error) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Impossible de charger le village existant.", error);
         }
         for (Map<?, ?> map : config.arenas().getMapList("spawns")) {
             try {
-                String name = String.valueOf(map.get("world"));
-                World world = Bukkit.getWorld(name);
-                if (world == null) throw new IllegalArgumentException("monde absent : " + name);
-                double x = coordinate(map, "x"), y = coordinate(map, "y"), z = coordinate(map, "z");
-                float yaw = (float) coordinate(map, "yaw");
-                if (y < world.getMinHeight() || y >= world.getMaxHeight()) throw new IllegalArgumentException("hauteur hors du monde");
-                if (selectedWorld != null && !selectedWorld.equals(world)) throw new IllegalArgumentException("plusieurs mondes d’arène");
-                if (spawns.size() >= 24) throw new IllegalArgumentException("24 emplacements au maximum");
-                Location candidate = new Location(world, x, y, z, yaw, 0);
-                for (Location existing : spawns) if (existing.distanceSquared(candidate) < 1) {
-                    throw new IllegalArgumentException("emplacements superposés");
-                }
-                selectedWorld = world;
+                Location candidate = readSpawn(map, selectedWorld, spawns);
+                selectedWorld = candidate.getWorld();
                 spawns.add(candidate);
             } catch (IllegalArgumentException error) {
                 plugin.getLogger().warning("Emplacement d’arène ignoré : " + error.getMessage());
@@ -81,13 +66,44 @@ public final class ArenaManager implements AutoCloseable {
         if (ready()) createTitle();
     }
 
-    private boolean dedicatedWorldExists() {
-        if (Files.exists(Bukkit.getWorldContainer().toPath().resolve(WORLD_NAME))) return true;
-        return Files.exists(dimensionPath(Bukkit.getServer().getLevelDirectory()));
+    private static Location readSpawn(Map<?, ?> map, World expected, List<Location> positions) {
+        String name = String.valueOf(map.get("world"));
+        World world = Bukkit.getWorld(name);
+        if (world == null) throw new IllegalArgumentException("monde absent : " + name);
+        if (expected != null && !expected.equals(world)) throw new IllegalArgumentException("plusieurs mondes d’arène");
+        if (positions.size() >= ObservatoryLayout.SEATS) throw new IllegalArgumentException("24 emplacements au maximum");
+        double x = coordinate(map, "x"), y = coordinate(map, "y"), z = coordinate(map, "z");
+        if (y < world.getMinHeight() || y >= world.getMaxHeight()) throw new IllegalArgumentException("hauteur hors du monde");
+        var candidate = new Location(world, x, y, z, (float) coordinate(map, "yaw"), 0);
+        if (positions.stream().anyMatch(existing -> existing.distanceSquared(candidate) < 1)) {
+            throw new IllegalArgumentException("emplacements superposés");
+        }
+        return candidate;
+    }
+
+    private static World loadWorld(String name, boolean generated) {
+        World world = Bukkit.getWorld(name);
+        if (world != null || !dedicatedName(name) || !dedicatedWorldExists(name)) return world;
+        var creator = WorldCreator.ofKey(NamespacedKey.minecraft(name));
+        if (generated) creator.seed(WORLD_SEED).generator(new EmptyGenerator());
+        return creator.createWorld();
+    }
+
+    private static boolean dedicatedName(String name) {
+        return WORLD_NAME.equals(name) || OBSERVATORY_NAME.equals(name);
+    }
+
+    private static boolean dedicatedWorldExists(String name) {
+        if (Files.exists(Bukkit.getWorldContainer().toPath().resolve(name))) return true;
+        return Files.exists(dimensionPath(Bukkit.getServer().getLevelDirectory(), NamespacedKey.minecraft(name)));
     }
 
     static Path dimensionPath(Path worldFolder) {
-        return worldFolder.resolve("dimensions").resolve(WORLD_KEY.getNamespace()).resolve(WORLD_KEY.getKey());
+        return dimensionPath(worldFolder, WORLD_KEY);
+    }
+
+    private static Path dimensionPath(Path worldFolder, NamespacedKey key) {
+        return worldFolder.resolve("dimensions").resolve(key.getNamespace()).resolve(key.getKey());
     }
 
     private static double coordinate(Map<?, ?> map, String name) {
@@ -103,10 +119,13 @@ public final class ArenaManager implements AutoCloseable {
     public boolean ready() { return !generating && selectedWorld != null && spawns.size() >= 6; }
     public boolean generating() { return generating; }
     public World world() { return selectedWorld; }
+    public boolean generatedMap() {
+        return selectedWorld != null && dedicatedName(selectedWorld.getName()) && config.arenas().getBoolean("generated");
+    }
+    public String alternateWorld() { return config.arenas().getString("alternate.world"); }
 
     public Location fallRecovery(Location to, org.bukkit.GameMode mode) {
-        if (selectedWorld == null || to.getWorld() != selectedWorld
-                || !WORLD_NAME.equals(selectedWorld.getName()) || !config.arenas().getBoolean("generated", false)
+        if (!generatedMap() || to.getWorld() != selectedWorld
                 || !needsFallRecovery(to.getY(), mode)) return null;
         Location destination = center();
         destination.setYaw(to.getYaw()); destination.setPitch(to.getPitch());
@@ -123,7 +142,7 @@ public final class ArenaManager implements AutoCloseable {
     }
     public Location center() {
         if (selectedWorld == null) return null;
-        if (WORLD_NAME.equals(selectedWorld.getName())) return new Location(selectedWorld, 0.5, BASE_Y + 1, 0.5);
+        if (generatedMap() || WORLD_NAME.equals(selectedWorld.getName())) return new Location(selectedWorld, 0.5, BASE_Y + 1, 0.5);
         if (spawns.isEmpty()) return selectedWorld.getSpawnLocation();
         double x = 0, y = 0, z = 0;
         for (Location spawn : spawns) { x += spawn.getX(); y += spawn.getY(); z += spawn.getZ(); }
@@ -165,43 +184,43 @@ public final class ArenaManager implements AutoCloseable {
     /** Completion is called on the server thread; null means success. */
     public void generate(Consumer<String> completion) {
         if (generating) { completion.accept("Une génération est déjà en cours."); return; }
-        if (Bukkit.getWorld(WORLD_NAME) != null || dedicatedWorldExists()) {
-            boolean hasSpawns = !spawns.isEmpty() && selectedWorld != null;
-            if (hasSpawns) {
-                completion.accept("Le monde nocturne_arena existe déjà avec des emplacements valides. Il ne sera pas écrasé.");
-            } else {
-                completion.accept("Le monde nocturne_arena existe déjà. Vérifiez son chargement et ses emplacements avant de relancer.");
-            }
+        if (OBSERVATORY_NAME.equals(alternateWorld())) { selectAlternate(completion); return; }
+        if (Bukkit.getWorld(OBSERVATORY_NAME) != null || dedicatedWorldExists(OBSERVATORY_NAME)) {
+            completion.accept(ready() && selectedWorld.getName().equals(OBSERVATORY_NAME)
+                    ? "L’Observatoire est déjà l’arène active."
+                    : "Un monde Observatoire existe déjà. Vérifiez sa configuration avant de le réutiliser.");
             return;
         }
         generating = true;
         try {
-            World arena = WorldCreator.ofKey(WORLD_KEY).seed(WORLD_SEED).generator(new EmptyGenerator()).createWorld();
+            World arena = WorldCreator.ofKey(NamespacedKey.minecraft(OBSERVATORY_NAME))
+                    .seed(WORLD_SEED).generator(new EmptyGenerator()).createWorld();
             if (arena == null) throw new IllegalStateException("Création du monde refusée par le serveur.");
             arena.setSpawnLocation(0, BASE_Y + 1, 0);
             arena.setTime(6000);
+            arena.setGameRule(GameRules.ADVANCE_TIME, false);
+            arena.setGameRule(GameRules.ADVANCE_WEATHER, false);
+            arena.setGameRule(GameRules.SPAWN_MOBS, false);
             arena.setStorm(false); arena.setThundering(false);
-            Queue<Placement> placements = layout();
+            var placements = ObservatoryLayout.blocks().entrySet().iterator();
             generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 try {
-                    for (int count = 0; count < 220 && !placements.isEmpty(); count++) {
-                        Placement block = placements.remove();
-                        arena.getBlockAt(block.x, block.y, block.z).setType(block.material, false);
+                    for (int count = 0; count < 220 && placements.hasNext(); count++) {
+                        var placement = placements.next();
+                        var cell = placement.getKey();
+                        arena.getBlockAt(cell.x(), cell.y(), cell.z()).setType(placement.getValue(), false);
                     }
-                    if (!placements.isEmpty()) return;
+                    if (placements.hasNext()) return;
                     generationTask.cancel(); generationTask = null;
-                    selectedWorld = arena;
-                    spawns.clear();
-                    for (int i = 0; i < 24; i++) {
-                        double angle = 2 * Math.PI * i / 24;
-                        int x = (int) Math.round(15 * Math.cos(angle)), z = (int) Math.round(15 * Math.sin(angle));
+                    var newSpawns = new ArrayList<Location>();
+                    for (int i = 0; i < ObservatoryLayout.SEATS; i++) {
+                        var seat = ObservatoryLayout.seat(i);
+                        int x = seat.x(), z = seat.z();
                         float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
-                        spawns.add(new Location(arena, x + 0.5, BASE_Y + 1, z + 0.5, yaw, 0));
+                        newSpawns.add(new Location(arena, x + 0.5, BASE_Y + 1, z + 0.5, yaw, 0));
                     }
-                    config.arenas().set("generated", true);
-                    persist();
-                    protect(arena, warning -> {
-                        createTitle();
+                    protect(arena, newSpawns, (success, warning) -> {
+                        if (success) select(arena, newSpawns, true);
                         completion.accept(warning);
                     });
                 } catch (RuntimeException error) {
@@ -217,20 +236,57 @@ public final class ArenaManager implements AutoCloseable {
         }
     }
 
+    public void selectAlternate(Consumer<String> completion) {
+        if (generating) { completion.accept("L’arène est en cours de préparation."); return; }
+        var alternate = config.arenas().getConfigurationSection("alternate");
+        if (alternate == null) { completion.accept("Aucune autre carte enregistrée."); return; }
+        String name = alternate.getString("world");
+        boolean generated = alternate.getBoolean("generated");
+        var positions = new ArrayList<Location>();
+        try {
+            if (name == null || name.isBlank()) throw new IllegalArgumentException("monde non renseigné");
+            World world = loadWorld(name, generated);
+            if (world == null) throw new IllegalArgumentException("monde absent : " + name);
+            for (var map : alternate.getMapList("spawns")) {
+                positions.add(readSpawn(map, world, positions));
+            }
+            select(world, positions, generated);
+            completion.accept(null);
+        } catch (RuntimeException error) {
+            completion.accept("Impossible de changer de carte : " + error.getMessage());
+        }
+    }
+
+    private void select(World world, List<Location> positions, boolean generated) {
+        config.arenas().set("alternate", null);
+        if (selectedWorld != null) {
+            config.arenas().createSection("alternate", Map.of(
+                    "world", selectedWorld.getName(), "generated", generatedMap(),
+                    "spawns", serializeSpawns(spawns)));
+        }
+        if (title != null) { title.remove(); title = null; }
+        selectedWorld = world;
+        spawns.clear();
+        spawns.addAll(positions);
+        config.arenas().set("generated", generated);
+        persist();
+        if (ready()) createTitle();
+    }
+
     public void repairProtection(Consumer<String> completion) {
         if (generating) { completion.accept("L’arène est déjà en cours de préparation."); return; }
-        if (selectedWorld == null || !WORLD_NAME.equals(selectedWorld.getName()) || !config.arenas().getBoolean("generated", false)) {
+        if (!generatedMap()) {
             completion.accept("Cette protection concerne le village généré par Nocturne.");
             return;
         }
-        protect(selectedWorld, completion);
+        protect(selectedWorld, spawns, (success, warning) -> completion.accept(warning));
     }
 
     static boolean canPlaceBarrier(Material type) {
         return type == Material.AIR || type == Material.CAVE_AIR || type == Material.VOID_AIR;
     }
 
-    private void protect(World arena, Consumer<String> completion) {
+    private void protect(World arena, List<Location> positions, BiConsumer<Boolean, String> completion) {
         generating = true;
         Queue<ArenaProtection.Cell> cells = new ArrayDeque<>(ArenaProtection.cells());
         List<String> hazards = new ArrayList<>();
@@ -239,7 +295,7 @@ public final class ArenaManager implements AutoCloseable {
                 for (int count = 0; count < 220 && !cells.isEmpty(); count++) {
                     var cell = cells.remove();
                     var block = arena.getBlockAt(cell.x(), cell.y(), cell.z());
-                    if (spawns.stream().anyMatch(seat -> seat.getBlockX() == cell.x() && seat.getBlockZ() == cell.z()
+                    if (positions.stream().anyMatch(seat -> seat.getBlockX() == cell.x() && seat.getBlockZ() == cell.z()
                             && (seat.getBlockY() == cell.y() || seat.getBlockY() + 1 == cell.y()))) {
                         hazards.add("siège en bordure ou dans un trou " + cell);
                         continue;
@@ -261,14 +317,14 @@ public final class ArenaManager implements AutoCloseable {
                 generationTask = null;
                 generating = false;
                 if (!hazards.isEmpty()) plugin.getLogger().warning("Protection d’arène : zones conservées à vérifier : " + hazards);
-                completion.accept(hazards.isEmpty() ? null : "Barrières installées. " + hazards.size()
+                completion.accept(true, hazards.isEmpty() ? null : "Barrières installées. " + hazards.size()
                         + " zones conservées à vérifier dans le journal du serveur.");
             } catch (RuntimeException error) {
                 if (generationTask != null) generationTask.cancel();
                 generationTask = null;
                 generating = false;
                 plugin.getLogger().log(java.util.logging.Level.SEVERE, "Protection d’arène interrompue.", error);
-                completion.accept("Protection interrompue. Vous pouvez la relancer.");
+                completion.accept(false, "Protection interrompue. Vérifiez la carte avant de réessayer.");
             }
         }, 1L, 1L);
     }
@@ -281,55 +337,13 @@ public final class ArenaManager implements AutoCloseable {
         };
     }
 
-    private Queue<Placement> layout() {
-        Queue<Placement> blocks = new ArrayDeque<>();
-        for (int x = -22; x <= 22; x++) for (int z = -22; z <= 22; z++) {
-            int radius = x * x + z * z;
-            if (!ArenaProtection.inside(x, z)) continue;
-            Material floor = radius < 8 * 8 ? Material.POLISHED_ANDESITE
-                    : ((x + z) % 5 == 0 ? Material.SPRUCE_PLANKS : Material.STONE_BRICKS);
-            blocks.add(new Placement(x, BASE_Y - 1, z, Material.COBBLESTONE));
-            blocks.add(new Placement(x, BASE_Y, z, floor));
-            if (radius > 21 * 21 && Math.abs(x) > 2 && Math.abs(z) > 2) {
-                blocks.add(new Placement(x, BASE_Y + 1, z, Material.COBBLESTONE_WALL));
-            }
-        }
-        // A small ceremonial centre, original geometry with no imported structures.
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
-            if (Math.abs(x) == 2 || Math.abs(z) == 2) blocks.add(new Placement(x, BASE_Y, z, Material.CHISELED_STONE_BRICKS));
-        }
-        blocks.add(new Placement(0, BASE_Y, 0, Material.LODESTONE));
-        for (int i = 0; i < 24; i++) {
-            double angle = 2 * Math.PI * i / 24;
-            int x = (int) Math.round(15 * Math.cos(angle)), z = (int) Math.round(15 * Math.sin(angle));
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                blocks.add(new Placement(x + dx, BASE_Y, z + dz, dx == 0 && dz == 0 ? Material.CHISELED_STONE_BRICKS : Material.DARK_OAK_PLANKS));
-            }
-            if (i % 3 == 0) {
-                int lx = (int) Math.round(18 * Math.cos(angle)), lz = (int) Math.round(18 * Math.sin(angle));
-                blocks.add(new Placement(lx, BASE_Y + 1, lz, Material.SPRUCE_FENCE));
-                blocks.add(new Placement(lx, BASE_Y + 2, lz, Material.SPRUCE_FENCE));
-                blocks.add(new Placement(lx, BASE_Y + 3, lz, Material.LANTERN));
-            }
-        }
-        // Light forest at fixed interstitial angles; it never overlaps the 24 participant pads.
-        for (int i = 0; i < 8; i++) {
-            double angle = 2 * Math.PI * (i + 0.5) / 8;
-            int x = (int) Math.round(20 * Math.cos(angle)), z = (int) Math.round(20 * Math.sin(angle));
-            for (int y = 1; y <= 4; y++) blocks.add(new Placement(x, BASE_Y + y, z, Material.SPRUCE_LOG));
-            for (int y = 3; y <= 6; y++) {
-                int radius = y == 6 ? 0 : y == 5 ? 1 : 2;
-                for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-                    if ((dx != 0 || dz != 0 || y > 4) && Math.abs(dx) + Math.abs(dz) <= radius + 1) {
-                        blocks.add(new Placement(x + dx, BASE_Y + y, z + dz, Material.SPRUCE_LEAVES));
-                    }
-                }
-            }
-        }
-        return blocks;
+    private void persist() {
+        config.arenas().set("world", selectedWorld == null ? WORLD_NAME : selectedWorld.getName());
+        config.arenas().set("spawns", serializeSpawns(spawns));
+        config.saveArenas();
     }
 
-    private void persist() {
+    private static List<Map<String, Object>> serializeSpawns(List<Location> spawns) {
         List<Map<String, Object>> positions = new ArrayList<>();
         for (Location spawn : spawns) {
             Map<String, Object> value = new LinkedHashMap<>();
@@ -337,18 +351,18 @@ public final class ArenaManager implements AutoCloseable {
             value.put("x", spawn.getX()); value.put("y", spawn.getY()); value.put("z", spawn.getZ());
             value.put("yaw", spawn.getYaw()); positions.add(value);
         }
-        config.arenas().set("world", selectedWorld == null ? WORLD_NAME : selectedWorld.getName());
-        config.arenas().set("spawns", positions);
-        config.saveArenas();
+        return positions;
     }
 
     private void createTitle() {
         // Decorations are scoped to the dedicated generated map, never a custom world.
-        if (selectedWorld == null || !WORLD_NAME.equals(selectedWorld.getName()) || title != null) return;
+        if (!generatedMap() || title != null) return;
         title = selectedWorld.spawn(new Location(selectedWorld, 0.5, BASE_Y + 4, 0.5), TextDisplay.class, entity -> {
             entity.setPersistent(false);
             entity.setBillboard(Display.Billboard.CENTER);
-            entity.text(Component.text("NOCTURNE | LOUP-GAROU"));
+            entity.text(OBSERVATORY_NAME.equals(selectedWorld.getName())
+                    ? Component.text("L’OBSERVATOIRE", net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                    : Component.text("NOCTURNE | LOUP-GAROU"));
             entity.setViewRange(0.8f);
             entity.setShadowed(true);
         });
@@ -360,7 +374,6 @@ public final class ArenaManager implements AutoCloseable {
         if (title != null) { title.remove(); title = null; }
     }
 
-    private record Placement(int x, int y, int z, Material material) { }
     private static final class EmptyGenerator extends ChunkGenerator {
         @Override public boolean shouldGenerateNoise() { return false; }
         @Override public boolean shouldGenerateSurface() { return false; }

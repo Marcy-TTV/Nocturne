@@ -21,6 +21,9 @@ public final class GameSession {
     private final PhaseController controller=new PhaseController();
     private final Map<UUID,Participant> participants=new LinkedHashMap<>();
     private final List<GameEvent> events=new ArrayList<>();
+    private final Map<UUID, ArrayDeque<NightClue>> nightClues = new HashMap<>();
+    private static final int MAX_NIGHT_CLUES = 63;
+    public record NightClue(int night, GameEvent event) {}
     private final List<AuditRecord> auditTrail=new ArrayList<>();
     /** Internal deterministic evidence. Never send this seed to participants or admin GUIs. */
     public record AuditRecord(String event, UUID player, long seed, long revision) {}
@@ -74,6 +77,13 @@ public final class GameSession {
     public ActionToken token(){return new ActionToken(sessionId,revision);}
     public UUID mayor(){return mayor;}
     public UUID wolfVictim(){return packVictim;}
+    public boolean packAttackWarded() {
+        return rules.nightTactics() && packVictim != null && protectedPlayers.contains(packVictim);
+    }
+    public List<NightClue> nightClues(UUID viewer) {
+        var clues = nightClues.get(viewer);
+        return clues == null ? List.of() : List.copyOf(clues);
+    }
     public UUID ravenTarget(){return ravenTarget;}
     public GameResult result(){return result;}
     public Map<UUID,Participant> participants(){return Collections.unmodifiableMap(participants);}
@@ -229,7 +239,7 @@ public final class GameSession {
             case WITCH -> {
                 if(p.role()!=RoleId.WITCH)yield Set.of();
                 Set<ActionType> choices=EnumSet.noneOf(ActionType.class);
-                if(p.lifePotion()&&packVictim!=null)choices.add(ActionType.HEAL);
+                if(canHeal(p))choices.add(ActionType.HEAL);
                 if(p.deathPotion())choices.add(ActionType.POISON);
                 yield Collections.unmodifiableSet(choices);
             }
@@ -277,20 +287,24 @@ public final class GameSession {
         UUID a=targets.get(0),b=targets.get(1);
         if(participants.get(a).lover()!=null||participants.get(b).lover()!=null)return false;
         participants.get(a).link(b);participants.get(b).link(a);
-        emit("lovers",a,"partner",name(b));emit("lovers",b,"partner",name(a));individualDone(actor);return true;
+        note("lovers",a,"partner",name(b));note("lovers",b,"partner",name(a));individualDone(actor);return true;
     }
     private boolean protect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();protectedPlayers.add(target);lastProtection.put(actor,target);lastProtectionNight.put(actor,night);individualDone(actor);return true;}
-    private boolean inspect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();emit("inspect",actor,"target",name(target),"role",participants.get(target).role().name());individualDone(actor);return true;}
+    private boolean inspect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();note("inspect",actor,"target",name(target),"role",participants.get(target).role().name());individualDone(actor);return true;}
     private boolean whiteKill(UUID actor,List<UUID> targets){whiteVictim=targets.getFirst();individualDone(actor);return true;}
     private boolean heal(UUID actor,List<UUID> targets){
-        Participant witch=participants.get(actor);if(!witch.lifePotion()||packVictim==null)return false;
-        witch.consumeLife();savedPlayers.add(packVictim);emit("potion-life",actor,"target",name(packVictim));if(!witch.deathPotion())individualDone(actor);return true;
+        Participant witch=participants.get(actor);if(!canHeal(witch))return false;
+        witch.consumeLife();savedPlayers.add(packVictim);note("potion-life",actor,"target",name(packVictim));if(!witch.deathPotion())individualDone(actor);return true;
     }
     private boolean poison(UUID actor,List<UUID> targets){
         Participant witch=participants.get(actor);if(!witch.deathPotion())return false;
-        witch.consumeDeath();poisonedPlayers.add(targets.getFirst());emit("potion-death",actor,"target",name(targets.getFirst()));if(!witch.lifePotion()||packVictim==null)individualDone(actor);return true;
+        witch.consumeDeath();poisonedPlayers.add(targets.getFirst());note("potion-death",actor,"target",name(targets.getFirst()));if(!canHeal(witch))individualDone(actor);return true;
     }
-    private boolean raven(UUID actor,List<UUID> targets){ravenTarget=targets.getFirst();individualDone(actor);return true;}
+    private boolean raven(UUID actor,List<UUID> targets){
+        ravenTarget=targets.getFirst();
+        if(rules.nightTactics())note("raven-marked",actor,"target",name(ravenTarget));
+        individualDone(actor);return true;
+    }
     private boolean shoot(UUID actor,List<UUID> targets){pendingHunter=null;enqueueDeath(targets.getFirst(),DeathCause.HUNTER);drainDeaths();nextDeathPrompt();return true;}
     private boolean successor(UUID actor,List<UUID> targets){mayor=targets.getFirst();pendingSuccessor=null;emit("mayor",null,"player",name(mayor));nextDeathPrompt();return true;}
     private void individualDone(UUID actor){acted.add(actor);if(allNightActorsDone())nextNightTurn();}
@@ -315,7 +329,10 @@ public final class GameSession {
     }
     private boolean hasWitchAction(UUID witchId){
         Participant witch=participants.get(witchId);
-        return witch!=null&&((witch.deathPotion()&&alive().size()>=2)||(witch.lifePotion()&&packVictim!=null));
+        return witch!=null&&((witch.deathPotion()&&alive().size()>=2)||canHeal(witch));
+    }
+    private boolean canHeal(Participant witch) {
+        return witch.lifePotion() && packVictim != null && !packAttackWarded();
     }
     private void beginNight(){
         night++;turn=null;nightTurnIndex=-1;acted.clear();protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();
@@ -333,7 +350,10 @@ public final class GameSession {
             if((turn==NightTurn.CUPID||turn==NightTurn.SEER||turn==NightTurn.RAVEN)&&alive().size()<2)continue;
             if(turn==NightTurn.GUARD&&actors.stream().noneMatch(this::hasGuardTarget))continue;
             if(turn==NightTurn.WHITE_WOLF&&alive().stream().filter(p->p.role().isWolf()).count()<2)continue;
-            if(turn==NightTurn.WITCH&&actors.stream().noneMatch(this::hasWitchAction))continue;
+            if(turn==NightTurn.WITCH){
+                if(packAttackWarded())for(UUID witch:actors)note("witch-warded",witch,"target",name(packVictim));
+                if(actors.stream().noneMatch(this::hasWitchAction))continue;
+            }
             if(turn==NightTurn.PACK){
                 List<UUID> packTargets=alive().stream().filter(p->!p.role().isWolf()).map(Participant::id).toList();
                 if(packTargets.isEmpty())continue;
@@ -341,11 +361,23 @@ public final class GameSession {
             }
             String key=turn.name().toLowerCase(Locale.ROOT).replace('_','-');
             enter(GamePhase.NIGHT_ACTIONS,rules.duration(key));
-            if(turn==NightTurn.WITCH)for(UUID witch:actors)emit("witch-victim",witch,"target",name(packVictim));
+            if(turn==NightTurn.WITCH && !packAttackWarded()) {
+                for(UUID witch:actors)emit("witch-victim",witch,"target",name(packVictim));
+            }
             return;
         }
         turn=null;
         enter(GamePhase.DAWN,rules.duration("dawn"));
+        if(rules.nightTactics()) {
+            for (var entry : lastProtection.entrySet()) {
+                UUID guard = entry.getKey();
+                UUID target = entry.getValue();
+                if(alive(guard) && lastProtectionNight.get(guard) == night
+                        && (target.equals(packVictim) || target.equals(whiteVictim))) {
+                    note("guard-intercepted",guard,"target",name(target));
+                }
+            }
+        }
         var intentions=new NightActionResolver.Intentions(packVictim,whiteVictim,protectedPlayers,savedPlayers,poisonedPlayers);
         var deaths=new NightActionResolver().resolve(intentions,new LinkedHashSet<>(livingIds()));
         beginResolution(deaths,Continuation.DAWN);
@@ -397,7 +429,10 @@ public final class GameSession {
         switch(phase()){
             case ROLE_REVEAL -> beginNight();
             case NIGHT_TRANSITION,NIGHT_ACTIONS -> nextNightTurn();
-            case DAWN -> {if(night==1&&alive().size()>=3)startElection();else enter(GamePhase.DAY_DISCUSSION,rules.duration("day-discussion"));}
+            case DAWN -> {
+                if(rules.nightTactics() && alive(ravenTarget))note("raven-warning",ravenTarget);
+                if(night==1&&alive().size()>=3)startElection();else enter(GamePhase.DAY_DISCUSSION,rules.duration("day-discussion"));
+            }
             case MAYOR_ELECTION -> finishElection();
             case DAY_DISCUSSION -> startDayVote();
             case DAY_VOTE -> finishDayVote();
@@ -498,12 +533,17 @@ public final class GameSession {
         participants.values().removeIf(p->!p.connected());participants.values().forEach(Participant::reset);
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
-        auditTrail.clear();random.setSeed(seed);
+        auditTrail.clear();nightClues.clear();random.setSeed(seed);
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
     private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}
     private void restore(Snapshot snapshot){controller.restore(snapshot.phase());turn=snapshot.turn();remainingSeconds=snapshot.remaining();phaseDuration=snapshot.duration();reviewSeconds=votes!=null&&votes.complete()?snapshot.review():-1;revision++;phaseEvent();}
     private void enter(GamePhase phase,int seconds){controller.transition(phase);remainingSeconds=seconds;phaseDuration=seconds;reviewSeconds=-1;revision++;phaseEvent();}
     private void phaseEvent(){emit("phase",null,"phase",phase().name(),"turn",turn==null?"":turn.name(),"seconds",Integer.toString(remainingSeconds()));}
-    private void emit(String key,UUID recipient,String...pairs){Map<String,String> values=new LinkedHashMap<>();for(int i=0;i<pairs.length;i+=2)values.put(pairs[i],pairs[i+1]);events.add(new GameEvent(key,recipient,values));}
+    private void note(String key,UUID recipient,String...pairs) {
+        var clues = nightClues.computeIfAbsent(recipient, unused -> new ArrayDeque<>());
+        clues.addFirst(new NightClue(night, emit(key, recipient, pairs)));
+        if(clues.size()>MAX_NIGHT_CLUES)clues.removeLast();
+    }
+    private GameEvent emit(String key,UUID recipient,String...pairs){Map<String,String> values=new LinkedHashMap<>();for(int i=0;i<pairs.length;i+=2)values.put(pairs[i],pairs[i+1]);var event=new GameEvent(key,recipient,values);events.add(event);return event;}
 }

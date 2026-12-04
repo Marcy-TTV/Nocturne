@@ -5,19 +5,23 @@ import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /** Player interactions never require a command. Every action reaches the rules validator. */
 public final class PlayerMenu {
+    private static final int CLUES_PER_PAGE = 21;
     /** Presentation port shared by a real party and a human in an isolated simulation. */
     public interface Context {
         GameSession session();
@@ -66,6 +70,10 @@ public final class PlayerMenu {
         } else if (participant != null && participant.role() != null) {
             menu.button(14, roleItem(player, participant, roleLore(game, participant,
                     controller.messages().roleDescription(participant.role()))), e -> actions(player));
+            int clueCount = game.nightClues(player.getUniqueId()).size();
+            menu.button(20, Material.WRITTEN_BOOK, "Carnet nocturne",
+                    List.of(clueCount == 0 ? "Aucun indice recueilli." : clueCount + (clueCount == 1 ? " note privée." : " notes privées.")),
+                    e -> openClues(player, game, 0));
         }
         menu.button(16, Material.BOOK, "Règles et tutoriel", List.of("Apprendre à jouer sans commande"), e -> rules(player));
         if (!controller.practice()) menu.button(22, Material.NOTE_BLOCK, "Préférences personnelles", List.of("Activer ou couper vos sons"), e -> {
@@ -74,6 +82,41 @@ public final class PlayerMenu {
             controller.config().saveConfig(); open(player);
         });
         menu.button(26, Material.BARRIER, "Fermer", List.of(), e -> player.closeInventory());
+        menu.open(player);
+    }
+
+    private void openClues(Player player, GameSession game, int page) {
+        if (controller.session() != game) return;
+        var clues = game.nightClues(player.getUniqueId());
+        var menu = controller.inventory(27, "Votre carnet nocturne");
+        int first = page * CLUES_PER_PAGE;
+        int end = Math.min(clues.size(), first + CLUES_PER_PAGE);
+        for (int index = first; index < end; index++) {
+            var clue = clues.get(index);
+            var event = clue.event();
+            var values = new LinkedHashMap<>(event.values());
+            if (values.containsKey("role")) {
+                values.put("role", controller.messages().roleName(RoleId.valueOf(values.get("role"))));
+            }
+            var marker = switch (event.key()) {
+                case "inspect" -> Material.ENDER_EYE;
+                case "lovers" -> Material.PINK_DYE;
+                case "guard-intercepted" -> Material.SHIELD;
+                case "potion-life", "witch-warded" -> Material.HONEY_BOTTLE;
+                case "potion-death" -> Material.POTION;
+                case "raven-marked", "raven-warning" -> Material.FEATHER;
+                default -> Material.PAPER;
+            };
+            var message = controller.messages().text("events." + event.key(), values);
+            var plain = PlainTextComponentSerializer.plainText().serialize(message);
+            menu.button(index - first, marker, "Nuit " + clue.night(), List.of(plain), null);
+        }
+        if (clues.isEmpty()) {
+            menu.button(13, Material.PAPER, "Aucune note", List.of("Vos indices privés apparaîtront ici pendant cette partie."), null);
+        }
+        if (page > 0) menu.button(21, Material.ARROW, "Notes plus récentes", List.of(), e -> openClues(player, game, page - 1));
+        if (end < clues.size()) menu.button(23, Material.ARROW, "Notes plus anciennes", List.of(), e -> openClues(player, game, page + 1));
+        menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player));
         menu.open(player);
     }
 
@@ -166,6 +209,12 @@ public final class PlayerMenu {
                 ? "S’abstenir pour ce scrutin." : "Valider sans utiliser de pouvoir."), e -> {
             if (controller.current(game, token)) controller.pass(player, token);
         }).botControl("pass", 22);
+        Participant playerState = game.participants().get(player.getUniqueId());
+        if (game.turn() == NightTurn.WITCH && playerState != null && playerState.alive()
+                && playerState.role() == RoleId.WITCH && game.packAttackWarded()) {
+            menu.button(15, Material.SHIELD, "La protection a repoussé la meute",
+                    List.of(game.name(game.wolfVictim()) + " est sous protection.", "Aucune potion de vie à dépenser."), null);
+        }
         menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player)); menu.open(player);
     }
     static List<String> actionLore(GameSession game, ActionType action) {
@@ -173,12 +222,17 @@ public final class PlayerMenu {
             case VOTE -> List.of("Choisissez une cible dans le Journal.", "Un second clic retire votre bulletin lors d’un scrutin collectif.");
             case PACK_VOTE -> List.of("Accordez-vous avec la meute.", "Une égalité ne fait aucune victime.");
             case CUPID -> List.of("Choisissez deux personnes distinctes.", "Leur destin restera lié jusqu’à la fin.");
-            case PROTECT -> List.of("Bloquez une attaque de Loup.", "Changez de cible par rapport à la nuit précédente.");
+            case PROTECT -> game.rules().nightTactics()
+                    ? List.of("Bloquez une attaque de Loup et recevez un indice si elle est repoussée.",
+                            "Changez de cible par rapport à la nuit précédente.")
+                    : List.of("Bloquez une attaque de Loup.", "Changez de cible par rapport à la nuit précédente.");
             case INSPECT -> List.of("Découvrez l’identité d’une personne.", "La révélation vous est réservée.");
             case WHITE_KILL -> List.of("Choisissez un autre Loup.", "Votre trahison reste secrète.");
             case HEAL -> List.of("Victime de la meute : " + game.name(game.wolfVictim()), "Une seule potion de vie pour la partie.");
             case POISON -> List.of("Éliminez une personne à l’aube.", "Le poison traverse les protections.");
-            case RAVEN -> List.of("La prochaine mise aux voix comptera deux voix contre cette cible.");
+            case RAVEN -> game.rules().nightTactics()
+                    ? List.of("Deux voix pèseront contre cette cible.", "Elle recevra un avertissement privé à l’aube.")
+                    : List.of("La prochaine mise aux voix comptera deux voix contre cette cible.");
             case SHOOT -> List.of("Désignez la personne que vous emporterez dans votre chute.");
             case SUCCESSOR -> List.of("Transmettez votre insigne à une personne encore en vie.");
         };

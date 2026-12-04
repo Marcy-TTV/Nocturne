@@ -7,6 +7,8 @@ import fr.marcy.nocturne.persistence.StatsService;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.player.PlayerSnapshot;
 import fr.marcy.nocturne.player.SnapshotStore;
+import fr.marcy.nocturne.presentation.ArenaAtmosphere;
+import fr.marcy.nocturne.presentation.ArenaAtmosphere.Scene;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
@@ -50,6 +52,7 @@ public final class GameController implements PlayerMenu.Context {
     private final ConfigService config;
     private final MessageService messages;
     private final ArenaManager arena;
+    private final ArenaAtmosphere atmosphere;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
     private final PlayerMenu menu;
@@ -92,6 +95,8 @@ public final class GameController implements PlayerMenu.Context {
 
     public GameController(JavaPlugin plugin, ConfigService config, MessageService messages, ArenaManager arena, StatsService stats) {
         this.plugin = plugin; this.config = config; this.messages = messages; this.arena = arena; this.stats = stats;
+        this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound,
+                () -> config.integer("effects-intensity", 1));
         this.snapshotStore = new SnapshotStore(plugin,config);
         this.journalKey = new NamespacedKey(plugin, "journal"); this.menu = new PlayerMenu(this);
         session = createSession();
@@ -99,19 +104,11 @@ public final class GameController implements PlayerMenu.Context {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
             session.tick(); flush(); stats.tick(); updateClock(); updatePrivateClocks(); updateHolograms(); updateCaptainBadge();
+            atmosphere.ambient();
         }, 20L, 20L);
     }
     private GameSession createSession() {
-        Map<String,Integer> timers = new LinkedHashMap<>();
-        for (String key : List.of("role-reveal","night-transition","cupid","guard","seer","pack","white-wolf","witch","raven","dawn","mayor-election","day-discussion","day-vote","tie-break","shoot","successor","game-end")) {
-            int fallback = switch (key) {
-                case "role-reveal" -> 12; case "night-transition", "dawn" -> 8;
-                case "pack" -> 30; case "witch", "tie-break", "game-end" -> 20;
-                case "mayor-election" -> 45; case "day-discussion" -> 120; case "day-vote" -> 75; default -> 15;
-            };
-            timers.put(key, config.integer("timers." + key, fallback));
-        }
-        return new GameSession(new GameRules(timers, config.integer("minimum-players",6), config.integer("reconnect-grace-seconds",60)), System.nanoTime());
+        return new GameSession(config.rules(), System.nanoTime());
     }
     public JavaPlugin plugin() { return plugin; }
     public ConfigService config() { return config; }
@@ -210,7 +207,7 @@ public final class GameController implements PlayerMenu.Context {
                 player.setGameMode(GameMode.SPECTATOR);
                 if (arena.center() != null) player.teleport(arena.center().clone().add(0,4,0));
             }
-            if (arena.world() != null && !ArenaManager.WORLD_NAME.equals(arena.world().getName())
+            if (arena.world() != null && !arena.generatedMap()
                     && player.getWorld() == arena.world()) player.setPlayerTime(nightHidden() ? 18000 : 1000, false);
         }
         if (arena.lobbySpawn() != null && lobby()) player.teleport(arena.lobbySpawn());
@@ -404,6 +401,8 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        atmosphere.reset();
+        if (arena.generatedMap()) setArenaTime(6000);
         announcements = new PhaseAnnouncements(); tieAnnounced = false;
         lastVoteTicks.clear();
         clearDisplays(); clearBadge(); seats.clear(); session.stop();
@@ -509,11 +508,17 @@ public final class GameController implements PlayerMenu.Context {
             }
             if (event.key().equals("game-end")) {
                 if (!connectedTest()) stats.record(session);
+                String outcome = session.result() == null ? "DRAW" : session.result().outcome().name();
+                atmosphere.play(switch (outcome) {
+                    case "WOLVES" -> Scene.WOLVES;
+                    case "WHITE_WOLF" -> Scene.WHITE_WOLF;
+                    case "LOVERS" -> Scene.LOVERS;
+                    default -> Scene.VERDICT;
+                }, session.remainingSeconds());
                 for (Player player : audience()) {
                     boolean won = session.result() != null && (session.result().winners().contains(player.getUniqueId()) || session.result().individualWinners().contains(player.getUniqueId()));
-                    String resultKey = session.result() == null ? "draw" : session.result().outcome().name().toLowerCase(java.util.Locale.ROOT).replace('_','-');
+                    String resultKey = outcome.toLowerCase(java.util.Locale.ROOT).replace('_','-');
                     messages.cinematic(player,"end." + resultKey,won ? "end.you-won" : "end.you-lost",Map.of(),session.remainingSeconds());
-                    sound(player,won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_BELL_USE,0.7f,1);
                     if (!viewingConnectedAdminMenu(player)) menu.results(player);
                 }
             }
@@ -532,6 +537,9 @@ public final class GameController implements PlayerMenu.Context {
                 Player player = Bukkit.getPlayer(event.recipient());
                 if (player != null && managed(player.getUniqueId())) {
                     messages.send(player,"events." + event.key(),values);
+                    if (event.key().equals("guard-intercepted") || event.key().equals("raven-warning")) {
+                        sound(player, Sound.BLOCK_NOTE_BLOCK_HARP, 0.45f, 0.8f);
+                    }
                     if (event.key().equals("selection") || event.key().startsWith("pack-")) menu.refreshPackVote(player);
                 }
             } else for (Player player : audience()) messages.send(player,"events." + event.key(),values);
@@ -556,6 +564,7 @@ public final class GameController implements PlayerMenu.Context {
         if (session.token().equals(presentedToken)) return;
         presentedToken = session.token();
         GamePhase phase = session.phase();
+        atmosphere.paused(phase == GamePhase.PAUSED);
         GamePhase publicPhase = PhaseStatus.publicPhase(phase);
         boolean privateWindow = PhaseStatus.privateWindow(phase);
         boolean samePrivatePhase = privateWindow && presentedPhase == publicPhase;
@@ -570,25 +579,37 @@ public final class GameController implements PlayerMenu.Context {
         if (publicPhase == GamePhase.NIGHT_TRANSITION && announcements.firstAnnouncement(GamePhase.NIGHT_TRANSITION)) {
             tieAnnounced = false;
             setArenaTime(18000);
+            atmosphere.play(Scene.NIGHT, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player,"night.title","night.subtitle",Map.of("night",session.night()),session.remainingSeconds());
-                sound(player,Sound.AMBIENT_CAVE,0.3f,0.8f);
             }
         }
         if (phase == GamePhase.DAWN && announcements.firstAnnouncement(GamePhase.DAWN)) {
             setArenaTime(1000);
+            atmosphere.play(Scene.DAWN, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player,"dawn.title","dawn.subtitle",Map.of(),session.remainingSeconds());
-                sound(player,Sound.BLOCK_BELL_USE,0.6f,1);
                 if (announcements.peacefulDawn()) messages.send(player, "dawn.peaceful");
             }
         }
         if (phase == GamePhase.MAYOR_ELECTION || phase == GamePhase.DAY_VOTE) tieAnnounced = false;
+        if (phase == GamePhase.MAYOR_ELECTION && announcements.firstAnnouncement(GamePhase.MAYOR_ELECTION)) {
+            atmosphere.play(Scene.ELECTION, session.remainingSeconds());
+            for (Player player : viewers) {
+                messages.cinematic(player, "election.title", "election.subtitle", Map.of(), session.remainingSeconds());
+            }
+        }
+        if (phase == GamePhase.DAY_DISCUSSION && announcements.firstAnnouncement(GamePhase.DAY_DISCUSSION)) {
+            atmosphere.play(Scene.DISCUSSION, session.remainingSeconds());
+            for (Player player : viewers) {
+                messages.cinematic(player, "discussion.title", "discussion.subtitle", Map.of(), session.remainingSeconds());
+            }
+        }
         if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {
             String votingMode = config.bool("public-vote", true) ? "vote.open-ballots" : "vote.secret-ballots";
+            atmosphere.play(Scene.VOTE, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player,"vote.title","vote.subtitle",Map.of(),session.remainingSeconds());
-                sound(player,Sound.BLOCK_NOTE_BLOCK_CHIME,0.4f,0.85f);
                 messages.send(player, votingMode);
             }
         }
@@ -608,7 +629,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void setArenaTime(long time) {
         if (arena.world() == null) return;
-        if (ArenaManager.WORLD_NAME.equals(arena.world().getName())) arena.world().setTime(time);
+        if (arena.generatedMap()) arena.world().setTime(time);
         else for (Player player : audience()) if (player.getWorld() == arena.world()) player.setPlayerTime(time,false);
     }
     private boolean nightHidden() {
@@ -729,6 +750,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        atmosphere.reset();
         stats.flushVotes();
         for (Player player : Bukkit.getOnlinePlayers()) { player.closeInventory(); restore(player); }
         seats.clear(); arena.close();

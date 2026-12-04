@@ -1,5 +1,27 @@
 # État de validation
 
+## Reprise V8 sous Windows
+
+Référence `1362688`. Le code Java, les sources des bots et leurs verrous correspondent à ce commit. Avec Gradle 9.8.2 et JetBrains Runtime 25.0.4.1, `gradlew.bat --offline --no-daemon --console=plain build engineTest` a réussi. La suite Java compte **204 tests**, dont **149** dans la suite moteur. Les **9 tests Node** ont passé sous Node 26.13.1 après installation via pnpm 10.16.1 avec `--frozen-lockfile`. Aucun échec ni test ignoré.
+
+Le JAR Nocturne compilé contient `plugin.yml`, `config.yml` et la classe d’entrée du plugin. Le JAR officiel Paper 26.3 build 242 est disponible localement dans `serveur-test/paper.jar`. Son SHA-256 correspond à celui de l’API Paper (`fc704a4510a2744bab90a6770336b202038e60333e37f24af8027ee948935d20`).
+
+Le lanceur Windows a été vérifié avec Java 25 depuis `.tools` ou `JAVA_HOME`, y compris lorsqu’un Java 27 dans `.tools` doit être ignoré. Sans Java 25, il échoue avant de créer l’instance. `Lancer-serveur-test.bat` a préparé l’instance à 30 places sur `127.0.0.1:25576` et s’est arrêté après un refus de l’EULA.
+
+### Recette Paper locale du 3 décembre 2026
+
+Après accord sur l’EULA pour cette instance, Paper 26.3 build 242 a chargé le JAR Nocturne compilé sur `127.0.0.1:25576`. Java 25 a démarré le serveur avec `-Dnocturne.localOfflineBots=true -Dnocturne.acceleratedTest=true`. Le lanceur Node `--local` a annoncé 24 profils et la console a confirmé zéro connexion automatique. Un client automatisé a généré l’arène via le menu d’administration et la confirmation native. Les essais se sont déroulés en difficulté paisible, puis la difficulté initiale a été rétablie.
+
+| Scénario sur Paper | Résultat observé |
+| --- | --- |
+| Partie classique, 11 bots et 1 opérateur en jeu | 12 connexions, votes et départage, victoire du Village à l’issue naturelle, retour à une seule connexion avant le scénario suivant. |
+| Partie à 24 bots, opérateur spectateur | 25 connexions et début de la première nuit. Après arrêt volontaire du processus de bots en cours de partie, Nocturne a signalé leur perte, interrompu la partie et libéré le lobby. |
+| Arrêt, redémarrage et reconnexion | Les deux arrêts Paper se terminent avec le code 0. Les 24 sièges sont présents au redémarrage. Un bot avec une entrée de récupération persistante s’est reconnecté, a quitté via `/nocturne leave` et son entrée a été effacée. |
+
+Mesures ponctuelles de `spark tps`, médiane et 95e centile des durées de tick sur dix secondes. Au repos, 0,4 et 0,8 ms. À 12 connexions, 1,7 et 2,9 ms pour 20,0 TPS sur dix secondes. Au lancement à 25 connexions, 0,9 et 9,0 ms pour 19,71 TPS, avec un pic de 172,3 ms. La session s’est terminée sans instance Paper active.
+
+Restent à vérifier dans cette recette le rendu et les sons dans le client officiel, la fin naturelle à 24 bots, la perte des bots avant le lancement et le refus de téléportation injecté sur Paper. Le refus de téléportation est déjà couvert par un test Java.
+
 ## Évolution des stratégies et de l’expérience
 
 La campagne autonome a terminé naturellement **100 000 parties sur 100 000**, sans exception ni dépassement des limites, en **105,806 s** sur deux threads. Les 190 groupes contiennent chacun 526 ou 527 parties, de 6 à 24 joueurs, avec des compositions équilibrées et aléatoires, les quatre comportements courants et le comportement stratégique historique. La graine de départ est `20261203`. Les résultats globaux comptent 36 866 victoires du Village, 52 844 de la Meute, 8 991 du Loup Blanc, 561 des Amoureux et 738 matchs nuls. La moyenne est de 853,4 secondes virtuelles, avec un maximum de 2 628 secondes.

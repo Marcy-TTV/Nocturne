@@ -113,6 +113,15 @@ public final class AdminMenu {
         int count = game.session().participants().size();
         int total = config.roleCounts().values().stream().mapToInt(Integer::intValue).sum();
         menu.button(22, Material.COMPARATOR, total + " rôles / " + count + " participants", List.of("Les effectifs doivent correspondre exactement."), null);
+        boolean nightTactics = config.bool("night-tactics", false);
+        menu.button(24, nightTactics ? Material.LIME_DYE : Material.GRAY_DYE,
+                "Interactions nocturnes : " + (nightTactics ? "activées" : "classiques"),
+                List.of("Protection du Salvateur, potion de vie et présage du Corbeau.",
+                        "S’applique à la prochaine partie."), edit(player, () -> {
+                    config.set("night-tactics", !config.bool("night-tactics", false));
+                    config.saveConfig();
+                    roles(player);
+                }));
         int presetSlot = 27;
         for (int size : new int[]{6, 8, 12, 16, 20, 24}) {
             menu.button(presetSlot++, Material.CHEST, "Présélection " + size, List.of("Remplace la distribution configurée."), edit(player, () -> {
@@ -225,10 +234,19 @@ public final class AdminMenu {
                         if (player.isOnline()) arenas(player);
                     });
                 })));
-        menu.button(10, Material.MOSS_BLOCK, "Générer le village Nocturne", List.of("Monde dédié, sans modification du monde principal.", "Un monde existant ne sera pas écrasé."), edit(player, () -> confirm(player, "Générer le village ?", () -> {
+        menu.button(10, Material.AMETHYST_SHARD, "Ouvrir l’Observatoire", List.of("24 sièges sous la lune de cuivre.", "Votre carte actuelle reste disponible."), edit(player, () -> confirm(player, "Ouvrir l’Observatoire ?", () -> {
             if (!editable(player)) return;
             arena.generate(error -> { messages.send(player, Component.text(error == null ? "Arène terminée." : error)); if (player.isOnline()) arenas(player); });
         })));
+        String alternate = arena.alternateWorld();
+        if (alternate != null) {
+            menu.button(11, Material.MAP, "Basculer vers l’autre carte", List.of(alternate),
+                    edit(player, () -> confirm(player, "Changer d’arène ?", () ->
+                            arena.selectAlternate(error -> {
+                                messages.send(player, Component.text(error == null ? "Carte active mise à jour." : error));
+                                if (player.isOnline()) arenas(player);
+                            }))));
+        }
         menu.button(12, Material.ENDER_PEARL, "Visiter le centre", List.of(), admin(player, () -> {
             if (!editable(player)) return;
             if (arena.ready()) { player.closeInventory(); player.teleport(arena.center()); }

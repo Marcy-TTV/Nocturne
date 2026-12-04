@@ -8,6 +8,29 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ArenaProtectionTest {
+    @Test void observatorySeatsAndSquareStayClearUnderTheMonuments() {
+        var blocks = ObservatoryLayout.blocks();
+        int floor = ObservatoryLayout.FLOOR;
+        var seats = new HashSet<ObservatoryLayout.Seat>();
+        for (int index = 0; index < ObservatoryLayout.SEATS; index++) {
+            var seat = ObservatoryLayout.seat(index);
+            assertTrue(seats.add(seat));
+            assertEquals(Material.CHISELED_TUFF, blocks.get(new ArenaProtection.Cell(seat.x(), floor, seat.z())));
+        }
+        assertEquals(24, seats.size());
+        for (int x = -16; x <= 16; x++) {
+            for (int z = -16; z <= 16; z++) {
+                if (x * x + z * z > 16 * 16) continue;
+                assertTrue(blocks.containsKey(new ArenaProtection.Cell(x, floor, z)));
+                assertFalse(blocks.containsKey(new ArenaProtection.Cell(x, floor + 1, z)));
+                assertFalse(blocks.containsKey(new ArenaProtection.Cell(x, floor + 2, z)));
+            }
+        }
+        assertTrue(blocks.keySet().stream().allMatch(cell -> ArenaProtection.inside(cell.x(), cell.z())));
+        assertTrue(blocks.values().stream().noneMatch(ArenaManager::isHazard));
+        assertEquals(blocks, ObservatoryLayout.blocks());
+    }
+
     @Test void includesEveryEdgeAndDiagonalWithoutObstructingSeats() {
         var cells = new HashSet<>(ArenaProtection.cells());
         assertEquals(cells.size(), ArenaProtection.cells().size());

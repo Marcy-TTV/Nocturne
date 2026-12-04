@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.presentation;
 
 import fr.marcy.nocturne.world.ArenaManager;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.IntSupplier;
@@ -9,16 +10,20 @@ import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /** Public cues. The score is independent of night turns, inventories and role assignments. */
 public final class ArenaAtmosphere {
     private static final int BEAT_TICKS = 6;
+    private static final int SCENERY_COUNT = 8;
     private record Note(Sound instrument, float pitch) {}
 
     public enum Scene {
@@ -91,6 +96,7 @@ public final class ArenaAtmosphere {
     private int pulse;
     private boolean paused;
     private boolean votePulse;
+    private final List<BlockDisplay> scenery = new ArrayList<>();
 
     public ArenaAtmosphere(JavaPlugin plugin, ArenaManager arena,
                            Supplier<? extends Collection<? extends Player>> audience,
@@ -119,11 +125,10 @@ public final class ArenaAtmosphere {
         int beats = Math.min(scene.notes.size(), 1 + (Math.max(1, phaseSeconds) * 20 - 1) / BEAT_TICKS);
         if (beats == 0) return;
         playBeat(next, 0);
-        if (beats == 1) return;
         int[] beat = {1};
         cue = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            playBeat(next, beat[0]++);
             if (beat[0] >= beats) cancelCue();
+            else playBeat(next, beat[0]++);
         }, BEAT_TICKS, BEAT_TICKS);
     }
 
@@ -134,7 +139,15 @@ public final class ArenaAtmosphere {
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         boolean generated = arena.generatedMap();
         boolean observatory = hasCrescent(center);
-        for (Player player : audience.get()) {
+        var viewers = audience.get();
+        if (observatory && effects > 0 && viewers.stream().anyMatch(player -> stageViewer(player, center))) {
+            animateScenery(center, active, beat);
+        }
+        for (Player player : viewers) {
+            for (BlockDisplay display : scenery) {
+                if (stageViewer(player, center)) player.showEntity(plugin, display);
+                else player.hideEntity(plugin, display);
+            }
             if (!nearby(player, center)) continue;
             if (!soundtrack.supported(player)) sound.play(player, note.instrument(), 0.55f, note.pitch());
             if (!generated || effects == 0 || reducedMotion.test(player)) continue;
@@ -148,6 +161,44 @@ public final class ArenaAtmosphere {
             if (observatory) ring(player, center, active.color, 6.5, 12 + beat * 0.55,
                     -beat * 0.6, 8 * effects, 1.45f);
         }
+    }
+
+    private void animateScenery(Location center, Scene active, int beat) {
+        Material glass = switch (active) {
+            case NIGHT -> Material.BLUE_STAINED_GLASS;
+            case CANDLES, LOVERS -> Material.PURPLE_STAINED_GLASS;
+            case WOLVES, VOTE -> Material.RED_STAINED_GLASS;
+            case DISCUSSION, WHITE_WOLF -> Material.CYAN_STAINED_GLASS;
+            default -> Material.ORANGE_STAINED_GLASS;
+        };
+        boolean inward = active == Scene.NIGHT || active == Scene.CANDLES;
+        double radius = inward ? 9.0 - 1.7 * beat : 3.0 + 1.45 * beat;
+        for (int i = 0; i < SCENERY_COUNT; i++) {
+            double angle = Math.TAU * i / SCENERY_COUNT + (inward ? 1 : -1) * beat * 0.24;
+            Location target = center.clone().add(Math.cos(angle) * radius, 2.5 + 0.45 * beat, Math.sin(angle) * radius);
+            target.setYaw((float) Math.toDegrees(angle));
+            if (i < scenery.size()) {
+                scenery.get(i).teleport(target);
+                continue;
+            }
+            var display = center.getWorld().spawn(target, BlockDisplay.class, entity -> {
+                entity.setVisibleByDefault(false);
+                entity.setPersistent(false);
+                entity.setInvulnerable(true);
+                entity.setTeleportDuration(BEAT_TICKS);
+                entity.setBrightness(new Display.Brightness(15, 15));
+                entity.setBlock(glass.createBlockData());
+                var transform = entity.getTransformation();
+                transform.getScale().set(0.48f);
+                transform.getTranslation().set(-0.24f, -0.24f, -0.24f);
+                entity.setTransformation(transform);
+            });
+            scenery.add(display);
+        }
+    }
+
+    private boolean stageViewer(Player player, Location center) {
+        return !reducedMotion.test(player) && nearby(player, center);
     }
 
     public void ambient(int remainingSeconds) {
@@ -218,5 +269,7 @@ public final class ArenaAtmosphere {
             cue.cancel();
             cue = null;
         }
+        for (BlockDisplay display : scenery) display.remove();
+        scenery.clear();
     }
 }

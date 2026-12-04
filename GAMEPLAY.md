@@ -65,6 +65,8 @@ Avant la partie, le **Plan du Val** dans le Journal permet de rejoindre les six 
 
 Le panneau **Profils de soirée** sélectionne en un clic **Classique**, **Tribunal**, **Veillées du Val** ou **Nuit express** pour la prochaine partie. Les joueurs peuvent essayer le fonctionnement du bulletin via **Journal → Règles et tutoriel → Atelier du vote**.
 
+Dans **Administration → Distribution des rôles → Compositions nommées**, mémorisez la distribution actuelle ou chargez une distribution enregistrée. Le menu indique si son effectif diffère du lobby. Un clic droit ouvre la confirmation de suppression de la composition.
+
 Dans les **Veillées du Val**, si les nominations départagent le village, seuls les finalistes ont la parole publique pendant une courte plaidoirie. Chaque finaliste peut se défendre dans le chat avant l’ouverture du scrutin. Les nominations individuelles restent secrètes.
 
 Avec **Débat ouvert dans le Val**, les vivants peuvent se déplacer dans le village pendant la discussion. Ils regagnent leurs sièges avant les nominations et le scrutin. Le profil **Veillées du Val** active cette option sur la grande carte.

@@ -22,6 +22,10 @@ Mesures ponctuelles de `spark tps`, médiane et 95e centile des durées de tick 
 
 Restent à vérifier dans cette recette le rendu et les sons dans le client officiel, la fin naturelle à 24 bots, la perte des bots avant le lancement et le refus de téléportation injecté sur Paper. Le refus de téléportation est déjà couvert par un test Java.
 
+### Confidentialité de la révélation des rôles
+
+Le JAR de `cb811b5` (SHA-256 `4DA49BA21A1B718BAA2E856C1643359FB12D478F22326616B0FD917E190F17A6`) a joué une révélation réelle sur Paper 26.3 build 242, instance isolée liée à `127.0.0.1:25586`. Six clients de protocole ont reçu chacun une carte privée distincte, ainsi qu’un même objet témoin public du type `ItemDisplay`. La pause au 36e tick a supprimé les six cartes avant leur expiration au 56e tick. Les six clients ont reçu le retrait de leur carte et Paper s’est arrêté avec le code 0. L’écoute et le rendu du client Minecraft officiel restent à vérifier.
+
 ## Évolution des stratégies et de l’expérience
 
 La campagne autonome a terminé naturellement **100 000 parties sur 100 000**, sans exception ni dépassement des limites, en **105,806 s** sur deux threads. Les 190 groupes contiennent chacun 526 ou 527 parties, de 6 à 24 joueurs, avec des compositions équilibrées et aléatoires, les quatre comportements courants et le comportement stratégique historique. La graine de départ est `20261203`. Les résultats globaux comptent 36 866 victoires du Village, 52 844 de la Meute, 8 991 du Loup Blanc, 561 des Amoureux et 738 matchs nuls. La moyenne est de 853,4 secondes virtuelles, avec un maximum de 2 628 secondes.

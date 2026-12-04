@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.config.ConfigService;
+import fr.marcy.nocturne.config.ConfigService.RoleComposition;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.player.Participant;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -21,6 +23,7 @@ import org.bukkit.entity.Player;
 
 /** Configuration and supervision never expose a participant's secret role. */
 public final class AdminMenu {
+    private static final int COMPOSITIONS_PER_PAGE = 45;
     private final GameController game;
     private final ConfigService config;
     private final ArenaManager arena;
@@ -137,6 +140,8 @@ public final class AdminMenu {
                 preset(size); roles(player);
             }));
         }
+        menu.button(34, Material.BOOKSHELF, "Compositions nommées",
+                List.of("Mémorisez et réutilisez vos distributions de rôles."), admin(player, () -> compositions(player, 0)));
         menu.button(35, Material.CRAFTING_TABLE, "Ajuster aux présents", List.of("Complète le palier précédent avec des Villageois."), edit(player, () -> {
             if (count < 6 || count > 24) { messages.send(player, Component.text("Il faut de 6 à 24 participants.")); return; }
             preset(count); roles(player);
@@ -148,6 +153,108 @@ public final class AdminMenu {
         toggle(menu, player, 43, "debate-roaming", "Débat ouvert dans le Val", false, () -> roles(player));
         menu.open(player);
     }
+
+    private void compositions(Player player, int page) {
+        var menu = createMenu(player, "Compositions nommées");
+        var saved = config.roleCompositions();
+        int lastPage = Math.max(0, (saved.size() - 1) / COMPOSITIONS_PER_PAGE);
+        int currentPage = Math.clamp(page, 0, lastPage);
+        int first = currentPage * COMPOSITIONS_PER_PAGE;
+        int end = Math.min(first + COMPOSITIONS_PER_PAGE, saved.size());
+        for (int index = first; index < end; index++) {
+            var composition = saved.get(index);
+            var lore = new ArrayList<String>();
+            lore.add(composition.size() + " rôles");
+            for (RoleId role : RoleId.values()) {
+                int count = composition.counts().get(role);
+                if (count > 0) lore.add(count + " × " + messages.roleName(role));
+            }
+            lore.add("Clic gauche pour charger. Clic droit pour supprimer.");
+            menu.button(index - first, Material.WRITABLE_BOOK, composition.name(), lore, event -> {
+                if (!editable(player)) return;
+                if (event.isLeftClick()) loadComposition(player, composition, currentPage);
+                else if (event.isRightClick()) removeComposition(player, composition, currentPage);
+            });
+        }
+        if (saved.isEmpty()) menu.button(22, Material.BOOK, "Aucune composition mémorisée",
+                List.of("Vous pouvez enregistrer la distribution actuelle du lobby."), null);
+        menu.button(45, Material.ARROW, "Distribution des rôles", List.of(), admin(player, () -> roles(player)));
+        if (currentPage > 0) menu.button(47, Material.ARROW, "Page précédente", List.of(),
+                admin(player, () -> compositions(player, currentPage - 1)));
+        menu.button(49, Material.WRITABLE_BOOK, "Mémoriser la distribution",
+                List.of("Enregistre les rôles configurés pour la prochaine partie."), edit(player, () -> saveComposition(player, currentPage)));
+        if (currentPage < lastPage) menu.button(51, Material.ARROW, "Page suivante", List.of(),
+                admin(player, () -> compositions(player, currentPage + 1)));
+        menu.button(53, Material.BARRIER, "Fermer", List.of(), event -> player.closeInventory());
+        menu.open(player);
+    }
+
+    private void saveComposition(Player player, int page) {
+        Map<RoleId, Integer> snapshot;
+        try { snapshot = config.compositionSnapshot(); }
+        catch (IllegalArgumentException error) {
+            sendCompositionError(player, error);
+            return;
+        }
+        int size = snapshot.values().stream().mapToInt(Integer::intValue).sum();
+        AdminDialogs.text(game.plugin(), player, "Nom de la composition (" + size + " rôles)", "",
+                ConfigService.MAX_COMPOSITION_NAME_LENGTH, compositionDialogGuard(player), name -> {
+                    try {
+                        var saved = config.saveRoleComposition(name, snapshot);
+                        messages.send(player, Component.text("Composition « " + saved.name() + " » mémorisée."));
+                    } catch (IllegalArgumentException error) {
+                        sendCompositionError(player, error);
+                    }
+                    compositions(player, page);
+                }, () -> compositions(player, page));
+    }
+
+    private void loadComposition(Player player, RoleComposition composition, int page) {
+        try { config.applyRoleComposition(composition); }
+        catch (IllegalArgumentException error) {
+            sendCompositionError(player, error);
+            compositions(player, page);
+            return;
+        }
+        messages.send(player, Component.text("Composition « " + composition.name() + " » chargée."));
+        int present = game.session().participants().size();
+        int minimum = config.integer("minimum-players", 6);
+        if (present != composition.size()) {
+            messages.send(player, Component.text(composition.size() + " rôles pour " + present + " participants présents."));
+        }
+        if (composition.size() < minimum) {
+            messages.send(player, Component.text("Le minimum actuel est de " + minimum + " participants."));
+        }
+        roles(player);
+    }
+
+    private void removeComposition(Player player, RoleComposition composition, int page) {
+        AdminDialogs.confirm(game.plugin(), player, "Supprimer « " + composition.name() + " » ?", compositionDialogGuard(player), () -> {
+            try {
+                config.removeRoleComposition(composition);
+                messages.send(player, Component.text("Composition « " + composition.name() + " » supprimée."));
+            } catch (IllegalArgumentException error) {
+                sendCompositionError(player, error);
+            }
+            compositions(player, page);
+        });
+    }
+
+    private BooleanSupplier compositionDialogGuard(Player player) {
+        var session = game.session();
+        var token = session.token();
+        return () -> {
+            if (!editable(player)) return false;
+            if (game.current(session, token)) return true;
+            messages.send(player, Component.text("Le lobby a changé. Rouvrez le menu des compositions."));
+            return false;
+        };
+    }
+
+    private void sendCompositionError(Player player, IllegalArgumentException error) {
+        error.getMessage().lines().forEach(line -> messages.send(player, Component.text(line)));
+    }
+
     private void eveningProfiles(Player player) {
         var menu = back(player, "Profils de soirée");
         menu.button(10, Material.BOOK, "Classique", List.of("Scrutin direct et règles d’origine."),

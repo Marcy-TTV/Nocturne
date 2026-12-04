@@ -3,6 +3,7 @@ package fr.marcy.nocturne.config;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -13,19 +14,28 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutionException;
+import java.util.regex.Pattern;
 
 /** YAML is touched on the server thread; immutable serialized snapshots are written in order. */
 public final class ConfigService implements AutoCloseable {
+    public static final int MAX_COMPOSITION_NAME_LENGTH = 32;
+    private static final String NAMED_COMPOSITIONS = "named-compositions";
+    private static final Pattern COMPOSITION_NAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} _'’-]*");
     private final JavaPlugin plugin;
     private final Map<String, YamlConfiguration> files = new LinkedHashMap<>();
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
@@ -288,6 +298,115 @@ public final class ConfigService implements AutoCloseable {
     public void setRoleCount(String key, int value) {
         if (!key.matches("[A-Za-z_]+")) throw new IllegalArgumentException("Identifiant de rôle invalide");
         roles().set("roles." + key, Math.max(0, Math.min(24, value)));
+    }
+
+    public record RoleComposition(String name, Map<RoleId, Integer> counts) {
+        public RoleComposition { counts = Map.copyOf(counts); }
+        public int size() { return counts.values().stream().mapToInt(Integer::intValue).sum(); }
+    }
+
+    public Map<RoleId, Integer> compositionSnapshot() {
+        return validatedComposition(readCompositionCounts(roles().getConfigurationSection("roles")));
+    }
+
+    public List<RoleComposition> roleCompositions() {
+        var section = roles().getConfigurationSection(NAMED_COMPOSITIONS);
+        if (section == null) return List.of();
+        var result = new ArrayList<RoleComposition>();
+        for (String key : section.getKeys(false)) {
+            // A damaged entry must not prevent access to the other compositions.
+            try { result.add(readComposition(key)); }
+            catch (IllegalArgumentException ignored) { }
+        }
+        result.sort(Comparator.comparing(RoleComposition::name, String.CASE_INSENSITIVE_ORDER));
+        return List.copyOf(result);
+    }
+
+    public RoleComposition saveRoleComposition(String name, Map<RoleId, Integer> snapshot) {
+        String normalized = compositionName(name);
+        Map<RoleId, Integer> counts = validatedComposition(snapshot);
+        String key = normalized.toLowerCase(Locale.ROOT);
+        String path = NAMED_COMPOSITIONS + "." + key;
+        if (roles().isSet(path)) {
+            var existing = readComposition(key);
+            if (!existing.counts().equals(counts)) {
+                throw new IllegalArgumentException("Une autre composition porte déjà ce nom. Choisissez un nom différent.");
+            }
+            saveRoles();
+            return existing;
+        }
+        roles().createSection(path, Map.of("name", normalized, "roles", yamlRoleCounts(counts)));
+        saveRoles();
+        return new RoleComposition(normalized, counts);
+    }
+
+    public void applyRoleComposition(RoleComposition displayed) {
+        var current = requireUnchangedComposition(displayed);
+        roles().createSection("roles", yamlRoleCounts(current.counts()));
+        saveRoles();
+    }
+
+    public void removeRoleComposition(RoleComposition displayed) {
+        var current = requireUnchangedComposition(displayed);
+        roles().set(NAMED_COMPOSITIONS + "." + current.name().toLowerCase(Locale.ROOT), null);
+        saveRoles();
+    }
+
+    private RoleComposition requireUnchangedComposition(RoleComposition displayed) {
+        var current = readComposition(compositionName(displayed.name()).toLowerCase(Locale.ROOT));
+        if (!current.equals(displayed)) throw new IllegalArgumentException("Cette composition a changé. Rouvrez la liste.");
+        return current;
+    }
+
+    private RoleComposition readComposition(String key) {
+        var section = roles().getConfigurationSection(NAMED_COMPOSITIONS + "." + key);
+        if (section == null) throw new IllegalArgumentException("Cette composition est absente ou illisible.");
+        String name = compositionName(section.getString("name", ""));
+        if (!name.toLowerCase(Locale.ROOT).equals(key)) throw new IllegalArgumentException("Le nom de cette composition est incohérent.");
+        return new RoleComposition(name, validatedComposition(readCompositionCounts(section.getConfigurationSection("roles"))));
+    }
+
+    private static String compositionName(String name) {
+        String normalized = Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
+        if (normalized.length() > MAX_COMPOSITION_NAME_LENGTH || !COMPOSITION_NAME.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Choisissez un nom de 1 à 32 caractères avec des lettres, chiffres, espaces, tirets ou apostrophes.");
+        }
+        return normalized;
+    }
+
+    private static Map<RoleId, Integer> readCompositionCounts(ConfigurationSection section) {
+        if (section == null) throw new IllegalArgumentException("La distribution des rôles est absente.");
+        var result = new EnumMap<RoleId, Integer>(RoleId.class);
+        for (String key : section.getKeys(false)) {
+            RoleId role;
+            try { role = RoleId.valueOf(key.strip().toUpperCase(Locale.ROOT).replace('-', '_')); }
+            catch (IllegalArgumentException error) { throw new IllegalArgumentException("La distribution contient un rôle inconnu."); }
+            Object raw = section.get(key);
+            if (!(raw instanceof Number number) || number.doubleValue() < 0 || number.doubleValue() > 24
+                    || number.doubleValue() != Math.rint(number.doubleValue())) {
+                throw new IllegalArgumentException("Quantité invalide pour " + role.name() + ".");
+            }
+            if (result.putIfAbsent(role, number.intValue()) != null) {
+                throw new IllegalArgumentException("La distribution contient deux entrées pour un même rôle.");
+            }
+        }
+        return result;
+    }
+
+    private static Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts) {
+        long total = counts.values().stream().filter(Objects::nonNull).mapToLong(Integer::intValue).sum();
+        if (total < 6 || total > 24) throw new IllegalArgumentException("Une composition doit compter de 6 à 24 rôles.");
+        var errors = new RoleAssignmentService().validate(counts, (int) total, 6);
+        if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
+        var canonical = new EnumMap<RoleId, Integer>(RoleId.class);
+        for (RoleId role : RoleId.values()) canonical.put(role, counts.getOrDefault(role, 0));
+        return Collections.unmodifiableMap(canonical);
+    }
+
+    private static Map<String, Integer> yamlRoleCounts(Map<RoleId, Integer> counts) {
+        var yaml = new LinkedHashMap<String, Integer>();
+        for (RoleId role : RoleId.values()) yaml.put(role.name(), counts.get(role));
+        return yaml;
     }
 
     public void saveConfig() { save("config.yml"); }

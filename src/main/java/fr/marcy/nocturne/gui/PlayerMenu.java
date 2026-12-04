@@ -35,6 +35,8 @@ public final class PlayerMenu {
         void flush();
         default boolean practice() { return false; }
         default boolean genericHead(UUID id) { return false; }
+        default boolean canVisitPanorama(Player player) { return false; }
+        default void visitPanorama(Player player) { }
         default GuiMenu inventory(int size, String title) { return new GuiMenu(size, title); }
         default void pass(Player player, ActionToken token) {
             session().pass(player.getUniqueId(), token);
@@ -79,6 +81,9 @@ public final class PlayerMenu {
         if (!lobby) menu.button(18, Material.WRITABLE_BOOK, "Chronique publique",
                 List.of("Retrouvez les décès annoncés, le Capitaine et les décisions du Tribunal."),
                 e -> publicChronicle(player, game, 0));
+        if (controller.canVisitPanorama(player)) menu.button(19, Material.SPYGLASS, "Tour du Val",
+                List.of("Survolez la place, la cathédrale et les cryptes.", "Déplacez-vous pour reprendre la main."),
+                e -> controller.visitPanorama(player));
         if (!controller.practice()) menu.button(22, Material.NOTE_BLOCK, "Préférences personnelles", List.of("Activer ou couper vos sons"), e -> {
             String path = "personal." + player.getUniqueId() + ".sounds";
             controller.config().set(path, !controller.config().bool(path, true));

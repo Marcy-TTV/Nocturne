@@ -13,6 +13,7 @@ import fr.marcy.nocturne.presentation.ArenaSoundtrack;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
+import fr.marcy.nocturne.presentation.VillagePanorama;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.world.ArenaManager;
 import java.util.ArrayList;
@@ -57,6 +58,7 @@ public final class GameController implements PlayerMenu.Context {
     private final ArenaManager arena;
     private final ArenaAtmosphere atmosphere;
     private final ArenaSoundtrack soundtrack;
+    private final VillagePanorama panorama;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
     private final PlayerMenu menu;
@@ -101,6 +103,7 @@ public final class GameController implements PlayerMenu.Context {
     public GameController(JavaPlugin plugin, ConfigService config, MessageService messages, ArenaManager arena, StatsService stats) {
         this.plugin = plugin; this.config = config; this.messages = messages; this.arena = arena; this.stats = stats;
         this.soundtrack = new ArenaSoundtrack(config, this::packLoaded);
+        this.panorama = new VillagePanorama(plugin, messages);
         this.atmosphere = new ArenaAtmosphere(plugin, arena, this::audience, this::sound, soundtrack,
                 () -> config.integer("effects-intensity", 1));
         this.snapshotStore = new SnapshotStore(plugin,config);
@@ -130,6 +133,17 @@ public final class GameController implements PlayerMenu.Context {
     public boolean connectedTest() { return session == connectedTestSession; }
     public void localBotProfiles(boolean enabled) { localBotProfiles = enabled; }
     @Override public boolean genericHead(UUID id) { return localBotProfiles; }
+    @Override public boolean canVisitPanorama(Player player) {
+        Participant viewer = session.participants().get(player.getUniqueId());
+        return player.getGameMode() == GameMode.SPECTATOR && managed(player.getUniqueId())
+                && (viewer == null || !viewer.alive()) && PhaseStatus.spectatorPanorama(session.phase())
+                && !session.nightHidden() && arena.villageMap() && player.getWorld() == arena.world();
+    }
+    @Override public void visitPanorama(Player player) {
+        GameSession game = session;
+        ActionToken token = game.token();
+        panorama.play(player, arena.panorama(), () -> current(game, token) && canVisitPanorama(player));
+    }
     public void connectedTestEvents(Consumer<GameEvent> observer) { connectedTestEvents = Objects.requireNonNull(observer); }
     public void connectedTestActions(Consumer<ConnectedAction> observer) { connectedTestActions = Objects.requireNonNull(observer); }
     public void openAdmin(Player player) { if (player.hasPermission("nocturne.admin")) admin.accept(player); }
@@ -241,6 +255,7 @@ public final class GameController implements PlayerMenu.Context {
         return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(journalKey, PersistentDataType.BYTE);
     }
     public void quit(Player player) {
+        panorama.stop(player, false);
         soundtrack.stop(player);
         messages.clearTitles(player);
         clearPrivateClock(player);
@@ -409,6 +424,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        panorama.stopAll(true);
         atmosphere.reset();
         if (arena.generatedMap()) setArenaTime(6000);
         announcements = new PhaseAnnouncements(); tieAnnounced = false;
@@ -585,6 +601,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void phaseChanged() {
         if (session.token().equals(presentedToken)) return;
+        panorama.stopAll(true);
         presentedToken = session.token();
         GamePhase phase = session.phase();
         atmosphere.paused(phase == GamePhase.PAUSED);
@@ -766,6 +783,7 @@ public final class GameController implements PlayerMenu.Context {
                 Component.text("Ambiances et illustrations de Nocturne"), false);
     }
     public boolean restore(Player player) {
+        panorama.stop(player, false);
         soundtrack.stop(player);
         UUID id = player.getUniqueId();
         boolean restored = true;
@@ -790,6 +808,7 @@ public final class GameController implements PlayerMenu.Context {
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
         atmosphere.reset();
+        panorama.stopAll(false);
         stats.flushVotes();
         for (Player player : Bukkit.getOnlinePlayers()) { player.closeInventory(); restore(player); }
         seats.clear(); arena.close();

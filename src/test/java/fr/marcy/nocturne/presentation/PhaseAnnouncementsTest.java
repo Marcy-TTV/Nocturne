@@ -11,6 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PhaseAnnouncementsTest {
     @Test
+    void spectatorPanoramasStayOutsidePrivateWindows() {
+        assertTrue(PhaseStatus.spectatorPanorama(GamePhase.DAY_NOMINATION));
+        assertTrue(PhaseStatus.spectatorPanorama(GamePhase.GAME_END));
+        for (GamePhase phase : List.of(GamePhase.ROLE_REVEAL, GamePhase.NIGHT_TRANSITION, GamePhase.NIGHT_ACTIONS,
+                GamePhase.DEATH_RESOLUTION, GamePhase.PAUSED)) {
+            assertFalse(PhaseStatus.spectatorPanorama(phase));
+        }
+    }
+    @Test
     void resumingTheSameNightOrVoteDoesNotReplayTheCinematic() {
         PhaseAnnouncements cues = new PhaseAnnouncements();
         cues.observe(1, List.of(phase(GamePhase.NIGHT_TRANSITION)));

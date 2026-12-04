@@ -1,6 +1,16 @@
 prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> '
 cinematic:
   label: '<color:#6687C4><bold>NOCTURNE</bold></color>'
+panorama:
+  moon:
+    title: '<color:#FFD185><bold>LA PLACE</bold></color>'
+    subtitle: '<gray>Le village se rassemble sous la lune de cuivre.</gray>'
+  cathedral:
+    title: '<color:#B4A7E8><bold>LA CATHÉDRALE</bold></color>'
+    subtitle: '<gray>Les cloches dominent le Val.</gray>'
+  crypt:
+    title: '<color:#79DCC6><bold>LES CRYPTES</bold></color>'
+    subtitle: '<gray>Un second chemin se perd dans la pierre.</gray>'
 lobby:
   welcome: '<color:#E5B95B>Bienvenue à Nocturne.</color> <gray>Prenez la boussole et faites un clic droit pour ouvrir le Journal. Consultez les règles puis indiquez que vous êtes prêt.</gray>'
   spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Le Journal présente les règles et la chronique en fin de partie.</gray>'

@@ -191,7 +191,7 @@ public final class GameController implements PlayerMenu.Context {
             case NIGHT_TRANSITION -> "La nuit tombe"; case NIGHT_ACTIONS -> "Pouvoirs nocturnes";
             case DAWN -> "L'aube"; case MAYOR_ELECTION -> "Élection du Capitaine";
             case DAY_DISCUSSION -> "Discussion du village"; case DAY_NOMINATION -> "Nominations du Tribunal";
-            case DAY_VOTE -> "Vote du village";
+            case DAY_DEFENSE -> "Plaidoiries"; case DAY_VOTE -> "Vote du village";
             case TIE_BREAK -> "Départage"; case DEATH_RESOLUTION -> "Dernières volontés";
             case GAME_END -> "Résultats"; case PAUSED -> "Partie en pause";
         };
@@ -705,6 +705,14 @@ public final class GameController implements PlayerMenu.Context {
                 messages.cinematic(player, "tribunal.title", "tribunal.subtitle", Map.of(), session.remainingSeconds());
             }
         }
+        if (phase == GamePhase.DAY_DEFENSE && announcements.firstAnnouncement(GamePhase.DAY_DEFENSE)) {
+            atmosphere.play(Scene.DEFENSE, session.remainingSeconds());
+            for (Player player : viewers) {
+                messages.cinematic(player, "tribunal.defense-title",
+                        session.canPlead(player.getUniqueId()) ? "tribunal.defense-speak" : "tribunal.defense-listen",
+                        Map.of(), session.remainingSeconds());
+            }
+        }
         if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {
             String votingMode = session.publicVote(config.bool("public-vote", true)) ? "vote.open-ballots" : "vote.secret-ballots";
             atmosphere.play(session.councilEvent() == GameSession.CouncilEvent.CHANDELLES
@@ -799,9 +807,10 @@ public final class GameController implements PlayerMenu.Context {
         if (privateClockViewers.remove(player.getUniqueId()) && player.isOnline()) player.sendActionBar(Component.empty());
     }
     private void updateHolograms() {
+        boolean defense = session.phase() == GamePhase.DAY_DEFENSE;
         boolean publicVote = session.publicVote(config.bool("public-vote",true))
                 && (session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK);
-        if (!publicVote) { clearDisplays(); return; }
+        if (!publicVote && !defense) { clearDisplays(); return; }
         Map<UUID,Integer> counts = session.voteCounts();
         displays.entrySet().removeIf(entry -> {
             if (!counts.containsKey(entry.getKey())) {
@@ -820,9 +829,9 @@ public final class GameController implements PlayerMenu.Context {
                 displays.put(candidate,display);
             }
             int n = count.getValue();
-            String hologramText = (n > 0 && n == maximum ? "◆ " : "") + n + " voix";
+            String hologramText = defense ? "◇ Finaliste" : (n > 0 && n == maximum ? "◆ " : "") + n + " voix";
             if (candidate.equals(session.mayor())) hologramText += " ✦";
-            Component text = Component.text(hologramText, n > 0 && n == maximum ? NamedTextColor.GOLD : NamedTextColor.GRAY);
+            Component text = Component.text(hologramText, defense || n > 0 && n == maximum ? NamedTextColor.GOLD : NamedTextColor.GRAY);
             if (!text.equals(display.text())) display.text(text);
         }
     }

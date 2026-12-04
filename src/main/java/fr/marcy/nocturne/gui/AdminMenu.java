@@ -155,8 +155,8 @@ public final class AdminMenu {
         menu.button(12, Material.GOLDEN_AXE, "Tribunal", List.of("Nominations anonymes puis scrutin entre finalistes."),
                 edit(player, () -> applyEvening(player, true, false, false, false)));
         menu.button(14, Material.SOUL_LANTERN, "Veillées du Val",
-                List.of("Tribunal, interactions nocturnes, Chandelles, Grâce et sceau du Capitaine.",
-                        "Débat ouvert dans le village du Val."),
+                List.of("Tribunal avec plaidoiries, interactions nocturnes et sceau du Capitaine.",
+                        "Chandelles, Grâce et débat ouvert dans le Val."),
                 edit(player, () -> applyEvening(player, true, true, true, false)));
         menu.button(16, Material.CLOCK, "Nuit express",
                 List.of("Scrutin direct, interactions nocturnes et temps forts resserrés."),

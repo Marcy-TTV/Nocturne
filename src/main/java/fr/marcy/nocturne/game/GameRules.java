@@ -111,6 +111,11 @@ public record GameRules(
         return accelerated ? Math.min(duration("day-vote"), 10) : Math.clamp(duration("day-vote") / 3, 12, 25);
     }
 
+    public int defenseSeconds() {
+        int voting = duration("day-vote");
+        return accelerated ? Math.clamp(voting / 4, 1, 3) : Math.clamp(voting / 3, 8, 16);
+    }
+
     public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated) {
         this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, false);
     }

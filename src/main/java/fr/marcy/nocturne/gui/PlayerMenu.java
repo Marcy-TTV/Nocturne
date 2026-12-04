@@ -392,7 +392,11 @@ public final class PlayerMenu {
                 });
             menu.botControl(action.name(), slot++);
         }
-        if (available.isEmpty()) menu.button(13, Material.CLOCK, "Aucune action pour le moment", List.of("Le jeu vous préviendra à votre tour."), null);
+        if (game.phase() == GamePhase.DAY_DEFENSE) {
+            menu.button(13, Material.BELL, "Plaidoiries du Tribunal", List.of(game.canPlead(player.getUniqueId())
+                    ? "Vous avez la parole dans le chat du village." : "Les finalistes ont la parole.",
+                    "Le scrutin s’ouvre après les plaidoiries."), null);
+        } else if (available.isEmpty()) menu.button(13, Material.CLOCK, "Aucune action pour le moment", List.of("Le jeu vous préviendra à votre tour."), null);
         else if (!available.contains(ActionType.REPRIEVE)) menu.button(22, Material.GRAY_DYE, "Passer mon tour", List.of(available.contains(ActionType.VOTE) || available.contains(ActionType.PACK_VOTE)
                 ? "S’abstenir pour ce scrutin." : "Valider sans utiliser de pouvoir."), e -> {
             if (controller.current(game, token)) controller.pass(player, token);

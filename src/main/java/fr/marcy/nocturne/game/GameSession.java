@@ -113,8 +113,12 @@ public final class GameSession {
     public UUID ravenTarget(){return ravenTarget;}
     public CouncilEvent councilEvent() { return councilEvent; }
     public boolean publicVote(boolean configured) {
-        return configured && phase() != GamePhase.DAY_NOMINATION
+        return configured && phase() != GamePhase.DAY_NOMINATION && phase() != GamePhase.DAY_DEFENSE
                 && (phase() != GamePhase.DAY_VOTE || councilEvent != CouncilEvent.CHANDELLES);
+    }
+    public boolean canPlead(UUID actor) {
+        return phase() == GamePhase.DAY_DEFENSE && votes.candidates().contains(actor)
+                && alive(actor) && participants.get(actor).connected();
     }
     public GameResult result(){return result;}
     public Map<UUID,Participant> participants(){return Collections.unmodifiableMap(participants);}
@@ -463,6 +467,11 @@ public final class GameSession {
         }
         if (finalists.size() < alive().size()) {
             emit("tribunal-finalists", null, "players", finalists.stream().map(this::name).collect(Collectors.joining(", ")));
+            if (rules.councilEvents() && finalists.stream().anyMatch(id -> participants.get(id).connected())) {
+                votes = new VoteManager(livingIds(), finalists);
+                enter(GamePhase.DAY_DEFENSE, rules.defenseSeconds());
+                return;
+            }
         } else {
             emit("tribunal-open", null);
         }
@@ -470,8 +479,20 @@ public final class GameSession {
     }
     private void startDayVote(Collection<UUID> finalists){
         votes=new VoteManager(livingIds(),finalists);
+        openDayVote();
+    }
+    private void openDayVote() {
+        int seconds = rules.duration("day-vote");
+        if (phase() == GamePhase.DAY_DEFENSE) {
+            seconds = Math.max(rules.accelerated() ? 1 : 20, seconds - rules.defenseSeconds());
+            if (votes.candidates().isEmpty()) {
+                var living = livingIds();
+                votes = new VoteManager(living, living);
+                emit("tribunal-open", null);
+            }
+        }
         if(alive(ravenTarget)){votes.bonus(ravenTarget,2);emit("raven",null,"player",name(ravenTarget));}
-        enter(GamePhase.DAY_VOTE,rules.duration("day-vote"));
+        enter(GamePhase.DAY_VOTE, seconds);
     }
     private void finishElection(){
         publishVoteResults();
@@ -562,6 +583,7 @@ public final class GameSession {
             case MAYOR_ELECTION -> finishElection();
             case DAY_DISCUSSION -> openTribunal();
             case DAY_NOMINATION -> finishNominations();
+            case DAY_DEFENSE -> openDayVote();
             case DAY_VOTE -> finishDayVote();
             case TIE_BREAK -> {if(electionRunoff)finishElection();else beginNight();}
             case DEATH_RESOLUTION -> {
@@ -635,6 +657,9 @@ public final class GameSession {
             }
             case DAY_NOMINATION -> {
                 if(votes==null||votes.voters().isEmpty()||votes.candidates().isEmpty())timeout();
+            }
+            case DAY_DEFENSE -> {
+                if (votes.candidates().stream().noneMatch(this::canPlead)) openDayVote();
             }
             case MAYOR_ELECTION,DAY_VOTE -> {
                 if(votes==null||votes.voters().isEmpty()||votes.candidates().isEmpty())timeout();

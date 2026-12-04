@@ -300,6 +300,43 @@ class GameSessionTest {
         assertTrue(game.chronicle().stream().noneMatch(entry -> entry.values().containsKey("role") || entry.values().containsKey("voter")));
     }
 
+    @Test void theVeilleesGiveFinalistsTheFloorBeforeASeparateBallot() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, false, true, true);
+        var game = lobby(8, rules);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.VILLAGER, 6));
+        var roster = List.copyOf(game.participants().keySet());
+        UUID first = roster.get(0), second = roster.get(1), observer = roster.get(2);
+        phase(game, GamePhase.DAY_NOMINATION);
+        game.drainEvents();
+        assertTrue(action(game, first, ActionType.VOTE, first));
+        assertTrue(action(game, second, ActionType.VOTE, second));
+        assertTrue(action(game, observer, ActionType.VOTE, first));
+        phase(game, GamePhase.DAY_DEFENSE);
+        assertEquals(rules.defenseSeconds(), game.remainingSeconds());
+        assertEquals(Map.of(first, 0, second, 0), game.voteCounts());
+        assertTrue(game.voteBallots().isEmpty());
+        assertTrue(game.drainEvents().stream().noneMatch(event -> event.values().containsKey("voter")));
+        assertTrue(game.canPlead(first));
+        assertTrue(game.canPlead(second));
+        assertFalse(game.canPlead(observer));
+        var defenseToken = game.token();
+        assertFalse(action(game, first, ActionType.VOTE, second));
+        assertTrue(game.pause());
+        assertFalse(game.canPlead(first));
+        assertTrue(game.resume());
+        assertEquals(rules.defenseSeconds(), game.remainingSeconds());
+        game.disconnect(second);
+        assertFalse(game.canPlead(second));
+        assertTrue(game.join(second, game.name(second)));
+        assertTrue(game.canPlead(second));
+        phase(game, GamePhase.DAY_VOTE);
+        assertFalse(game.canPlead(first));
+        assertEquals(rules.duration("day-vote") - rules.defenseSeconds(), game.remainingSeconds());
+        assertFalse(game.submit(first, ActionType.VOTE, List.of(second), defenseToken));
+        assertTrue(action(game, observer, ActionType.VOTE, second));
+        assertFalse(action(game, observer, ActionType.VOTE, observer));
+    }
+
     @Test void councilEventsHideCandleBallotsAndRequireLivingSupportForGrace() {
         var rules = new GameRules(Map.of(), 6, 60, false, false, false, false, true).withExpressPace();
         var game = lobby(8, rules);

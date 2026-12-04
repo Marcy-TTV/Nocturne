@@ -170,8 +170,13 @@ public final class GameListener implements Listener {
         }
         boolean dead = !controller.lobby() && (source == null || !source.alive());
         boolean wolves = packChat(session.phase(), session.turn(), source);
+        if (session.phase() == GamePhase.DAY_DEFENSE && !dead && !session.canPlead(sender.getUniqueId())) {
+            controller.messages().send(sender, "chat.defense-floor");
+            return;
+        }
         boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION
-                || session.phase() == GamePhase.DAY_NOMINATION || session.phase() == GamePhase.DAY_VOTE
+                || session.phase() == GamePhase.DAY_NOMINATION || session.phase() == GamePhase.DAY_DEFENSE
+                || session.phase() == GamePhase.DAY_VOTE
                 || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK
                 || session.phase() == GamePhase.GAME_END;
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }

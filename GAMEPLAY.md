@@ -59,6 +59,8 @@ Avant la partie, le **Plan du Val** dans le Journal permet de rejoindre les six 
 
 Le panneau **Profils de soirée** sélectionne en un clic **Classique**, **Tribunal**, **Veillées du Val** ou **Nuit express** pour la prochaine partie. Les joueurs peuvent essayer le fonctionnement du bulletin via **Journal → Règles et tutoriel → Atelier du vote**.
 
+Dans les **Veillées du Val**, si les nominations départagent le village, seuls les finalistes ont la parole publique pendant une courte plaidoirie. Chaque finaliste peut se défendre dans le chat avant l’ouverture du scrutin. Les nominations individuelles restent secrètes.
+
 Avec **Débat ouvert dans le Val**, les vivants peuvent se déplacer dans le village pendant la discussion. Ils regagnent leurs sièges avant les nominations et le scrutin. Le profil **Veillées du Val** active cette option sur la grande carte.
 
 Pendant ce débat, tapez `~ votre message` pour chuchoter aux autres vivants à 12 blocs ou moins, y compris de l’autre côté d’un mur. Le chat ordinaire reste public. Les chuchotements sont réservés à la durée du débat ouvert.

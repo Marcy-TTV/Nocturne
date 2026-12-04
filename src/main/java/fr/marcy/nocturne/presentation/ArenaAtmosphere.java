@@ -43,6 +43,8 @@ public final class ArenaAtmosphere {
                 note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.19f)),
         TRIBUNAL(0xDFC191, note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f),
                 note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.92f), note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.75f)),
+        DEFENSE(0xFFE5A2, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.82f),
+                note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.12f)),
         VOTE(0xFF815D, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.71f),
                 note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.84f),
                 note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f)),
@@ -75,6 +77,7 @@ public final class ArenaAtmosphere {
                 case VERDICT -> "village";
                 case CANDLES -> "vote";
                 case GRACE -> "dawn";
+                case DEFENSE -> "election";
                 default -> name().toLowerCase(java.util.Locale.ROOT);
             };
         }

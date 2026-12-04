@@ -4,6 +4,7 @@
 - Périmètre : audit de toutes les familles GUI, comparaison des écrans prioritaires dans Minecraft natif et prototypes manipulables dans une instance Paper locale dédiée. Aucun changement de production avant validation artistique.
 - Livrable : audit de 48 écrans et parcours, code du comparateur sous `tools/v91-preview`, lanceur `Comparer-Nocturne-V9.1.bat`, direction et recette sous `docs/v9.1`.
 - Preuves : compilation Java 25, Paper 26.3 build 242 sur `127.0.0.1:25597`, captures F2 de onze comparaisons et contrôles de préparation, vote et potion. Le client TCP sans permission a reçu zéro conteneur du comparateur. Galerie dans `%LOCALAPPDATA%/Nocturne-V91-UX/recette/comparaison.html`.
+- Correctif de prévisualisation : le nom de la potion de mort est affiché en français dans Minecraft 26.3. Clic vers la grille et retour vérifiés, capture F2 `16-potion-de-mort-corrigee-v91.png`.
 - Prochaine action : attendre la validation artistique. L’intégration de production puis la recette multijoueur jusqu’à 24 joueurs sont conditionnées à cette validation.
 
 # État Nocturne V9

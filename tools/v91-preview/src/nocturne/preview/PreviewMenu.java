@@ -44,7 +44,8 @@ final class PreviewMenu implements InventoryHolder {
 
     private PreviewMenu icon(int slot, Material material, String label, Runnable action, boolean selected, String[] lore) {
         var item = ItemStack.of(material);
-        item.setData(DataComponentTypes.ITEM_NAME, Component.text(label, selected ? SELECTED : PARCHMENT)
+        // Potion tooltips can derive their name from the contents unless a custom name is present.
+        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text(label, selected ? SELECTED : PARCHMENT)
                 .decoration(TextDecoration.ITALIC, false));
         if (lore.length > 0) {
             item.setData(DataComponentTypes.LORE, ItemLore.lore(Arrays.stream(lore)

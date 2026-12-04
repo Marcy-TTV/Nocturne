@@ -2,6 +2,7 @@ package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.ActionToken;
@@ -234,7 +235,8 @@ public final class PlayerMenu {
             return switch (this) {
                 case ALL -> true;
                 case DEATHS -> entry.key().equals("death.announced");
-                case COUNCIL -> !entry.key().equals("death.announced") && !entry.key().equals("events.individual");
+                case COUNCIL -> !entry.isEnding() && !entry.key().equals("death.announced")
+                        && !entry.key().equals("events.individual");
             };
         }
     }
@@ -284,6 +286,7 @@ public final class PlayerMenu {
                 case "death.announced" -> Material.SOUL_LANTERN;
                 case "events.mayor" -> Material.BELL;
                 case "events.raven" -> Material.FEATHER;
+                case "end.village", "end.wolves", "end.white-wolf", "end.lovers", "end.draw" -> Material.FIREWORK_STAR;
                 default -> Material.PAPER;
             };
             var text = controller.messages().text(entry.key(), entry.values());
@@ -294,6 +297,7 @@ public final class PlayerMenu {
                 case "events.mayor" -> "Capitaine";
                 case "events.tribunal-open", "events.tribunal-finalists" -> "Tribunal";
                 case "chronicle.vote-result" -> "Scrutin";
+                case "end.village", "end.wolves", "end.white-wolf", "end.lovers", "end.draw" -> "Résultat final";
                 default -> "Annonce";
             };
             menu.button(index - first, icon, heading + " · cycle " + entry.night(), List.of(plain), null);
@@ -607,6 +611,7 @@ public final class PlayerMenu {
     public void results(Player player) {
         GameSession game = controller.session();
         if (game.phase() != GamePhase.GAME_END || game.result() == null) return;
+        if (game.result().outcome() == GameResult.Outcome.FORCED) return;
         GuiMenu menu = controller.inventory(36, "La chronique de cette partie"); int slot = 0;
         for (Participant participant : game.participants().values()) {
             menu.button(slot++, head(participant.id(), participant.name(), List.of(participant.role() == null ? "Spectateur" : controller.messages().roleName(participant.role()),

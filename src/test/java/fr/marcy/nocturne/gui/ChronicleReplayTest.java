@@ -16,13 +16,18 @@ class ChronicleReplayTest {
         var privateClue = new ChronicleEntry(1, "events.inspect", Map.of("target", "Ana", "role", "WITCH"));
         var malformed = new ChronicleEntry(1, "events.raven", Map.of("role", "RAVEN"));
         var vote = new ChronicleEntry(1, "chronicle.vote-result", Map.of("result", "Égalité", "voter", "Sam"));
+        var forced = new ChronicleEntry(1, "end.forced", Map.of());
+        var ending = new ChronicleEntry(1, "end.lovers", Map.of("player", "Sam", "role", "WITCH"));
 
-        var timeline = new ChronicleReplay.Timeline(List.of(death, privateClue, malformed, vote));
+        var timeline = new ChronicleReplay.Timeline(List.of(death, privateClue, malformed, vote, forced, ending));
 
-        assertEquals(2, timeline.size());
+        assertEquals(3, timeline.size());
         assertEquals(Map.of("player", "Ana"), timeline.entry().values());
         assertTrue(timeline.advance(ChronicleReplay.SCENE_TICKS));
         assertEquals(Map.of("result", "Égalité"), timeline.entry().values());
+        assertTrue(timeline.advance(ChronicleReplay.SCENE_TICKS));
+        assertEquals(new ChronicleEntry(1, "end.lovers", Map.of()), timeline.entry());
+        assertFalse(timeline.hasNext());
     }
 
     @Test

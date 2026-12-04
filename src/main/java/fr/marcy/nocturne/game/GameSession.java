@@ -25,12 +25,20 @@ public final class GameSession {
     private static final int MAX_NIGHT_CLUES = 63;
     public record NightClue(int night, GameEvent event) {}
     public record ChronicleEntry(int night, String key, Map<String, String> values) {
+        public static ChronicleEntry ending(int night, GameResult.Outcome outcome) {
+            if (outcome == GameResult.Outcome.FORCED) return null;
+            return visible(night, "end." + outcome.name().toLowerCase(Locale.ROOT).replace('_', '-'), Map.of());
+        }
+
+        public boolean isEnding() { return key.startsWith("end."); }
+
         public static ChronicleEntry visible(int night, String key, Map<?, ?> source) {
             String field = switch (key) {
                 case "death.announced", "events.mayor", "events.raven", "events.individual", "events.reprieve-used" -> "player";
                 case "events.tribunal-finalists" -> "players";
                 case "events.council-grace" -> "minimum";
                 case "chronicle.vote-result" -> "result";
+                case "end.village", "end.wolves", "end.white-wolf", "end.lovers", "end.draw" -> "";
                 case "events.tribunal-open", "events.council-candles", "events.council-reprieve" -> "";
                 default -> null;
             };
@@ -709,12 +717,18 @@ public final class GameSession {
         return event;
     }
     private void recordPublicEvent(GameEvent event) {
+        if (event.key().equals("game-end")) {
+            appendChronicle(ChronicleEntry.ending(night, result.outcome()));
+            return;
+        }
         String key = switch (event.key()) {
             case "death" -> "death.announced";
             case "vote-results" -> "chronicle.vote-result";
             default -> "events." + event.key();
         };
-        var entry = ChronicleEntry.visible(night, key, event.values());
+        appendChronicle(ChronicleEntry.visible(night, key, event.values()));
+    }
+    private void appendChronicle(ChronicleEntry entry) {
         if (entry == null) return;
         chronicle.addFirst(entry);
         if (chronicle.size() > MAX_CHRONICLE_ENTRIES) chronicle.removeLast();

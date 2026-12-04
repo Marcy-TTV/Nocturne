@@ -150,6 +150,16 @@ final class ChronicleReplay {
             Material.YELLOW_STAINED_GLASS_PANE, Material.CHISELED_TUFF, Material.CANDLE);
     private static final Scene OUTCOME = new Scene("Victoire individuelle", Material.FIREWORK_STAR,
             Material.MAGENTA_STAINED_GLASS_PANE, Material.AMETHYST_CLUSTER, Material.CANDLE);
+    private static final Scene VILLAGE = new Scene("Résultat final", Material.LANTERN,
+            Material.YELLOW_STAINED_GLASS_PANE, Material.CANDLE, Material.BELL);
+    private static final Scene WOLVES = new Scene("Résultat final", Material.REDSTONE,
+            Material.RED_STAINED_GLASS_PANE, Material.BLACKSTONE, Material.NETHER_BRICKS);
+    private static final Scene WHITE_WOLF = new Scene("Résultat final", Material.PACKED_ICE,
+            Material.LIGHT_BLUE_STAINED_GLASS_PANE, Material.SNOW_BLOCK, Material.ICE);
+    private static final Scene LOVERS = new Scene("Résultat final", Material.PINK_TULIP,
+            Material.MAGENTA_STAINED_GLASS_PANE, Material.PEONY, Material.ALLIUM);
+    private static final Scene DRAW = new Scene("Résultat final", Material.CLOCK,
+            Material.GRAY_STAINED_GLASS_PANE, Material.STONE, Material.COBBLESTONE);
 
     private static Scene sceneFor(ChronicleEntry entry) {
         return switch (entry.key()) {
@@ -159,6 +169,11 @@ final class ChronicleReplay {
             case "events.tribunal-open", "events.tribunal-finalists" -> TRIBUNAL;
             case "chronicle.vote-result" -> VOTE;
             case "events.individual" -> OUTCOME;
+            case "end.village" -> VILLAGE;
+            case "end.wolves" -> WOLVES;
+            case "end.white-wolf" -> WHITE_WOLF;
+            case "end.lovers" -> LOVERS;
+            case "end.draw" -> DRAW;
             default -> COUNCIL;
         };
     }

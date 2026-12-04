@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.config.ConfigService;
+import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.gui.PlayerMenu;
 import fr.marcy.nocturne.persistence.StatsService;
@@ -47,6 +48,7 @@ import org.bukkit.SoundCategory;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -89,6 +91,7 @@ public final class GameController implements PlayerMenu.Context {
     private Consumer<GameEvent> connectedTestEvents = event -> {};
     private Consumer<ConnectedAction> connectedTestActions = action -> {};
     private BukkitTask ticker;
+    private BukkitTask finaleResults;
     private Consumer<Player> admin = p -> {};
     private java.util.function.BooleanSupplier practicing = () -> false;
     private Runnable beforeReset = () -> {};
@@ -495,6 +498,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        cancelFinaleResults();
         roleRevealStage.clear();
         clearVillageWaypoints();
         panorama.stopAll(true);
@@ -630,20 +634,8 @@ public final class GameController implements PlayerMenu.Context {
             }
             if (event.key().equals("game-end")) {
                 if (!connectedTest()) stats.record(session);
-                String outcome = session.result() == null ? "DRAW" : session.result().outcome().name();
-                atmosphere.play(switch (outcome) {
-                    case "WOLVES" -> Scene.WOLVES;
-                    case "WHITE_WOLF" -> Scene.WHITE_WOLF;
-                    case "LOVERS" -> Scene.LOVERS;
-                    case "DRAW", "FORCED" -> Scene.DRAW;
-                    default -> Scene.VERDICT;
-                }, session.remainingSeconds());
-                for (Player player : audience()) {
-                    boolean won = session.result() != null && (session.result().winners().contains(player.getUniqueId()) || session.result().individualWinners().contains(player.getUniqueId()));
-                    String resultKey = outcome.toLowerCase(java.util.Locale.ROOT).replace('_','-');
-                    messages.cinematic(player,"end." + resultKey,won ? "end.you-won" : "end.you-lost",Map.of(),session.remainingSeconds());
-                    if (!viewingConnectedAdminMenu(player)) menu.results(player);
-                }
+                GameResult result = session.result();
+                if (result != null && result.outcome() != GameResult.Outcome.FORCED) presentFinale(result);
             }
             if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")) {
                 Player actor = Bukkit.getPlayer(event.recipient());
@@ -674,6 +666,52 @@ public final class GameController implements PlayerMenu.Context {
                 }
             } else for (Player player : audience()) messages.send(player,"events." + event.key(),values);
         }
+    }
+    private void presentFinale(GameResult result) {
+        Scene scene = switch (result.outcome()) {
+            case VILLAGE -> Scene.VERDICT;
+            case WOLVES -> Scene.WOLVES;
+            case WHITE_WOLF -> Scene.WHITE_WOLF;
+            case LOVERS -> Scene.LOVERS;
+            case DRAW, FORCED -> Scene.DRAW;
+        };
+        int seconds = session.remainingSeconds();
+        int delay = ArenaAtmosphere.finaleResultsDelay(scene, seconds);
+        String resultKey = result.outcome().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+        atmosphere.play(scene, seconds);
+        var delayed = new ArrayList<Player>();
+        for (Player player : audience()) {
+            UUID id = player.getUniqueId();
+            boolean won = result.winners().contains(id) || result.individualWinners().contains(id);
+            messages.cinematic(player, "end." + resultKey, won ? "end.you-won" : "end.you-lost", Map.of(), seconds);
+            if (viewingConnectedAdminMenu(player)) continue;
+            if (delay > 0 && atmosphere.canSeeFinale(player)) delayed.add(player);
+            else menu.results(player);
+        }
+        openFinaleResults(delayed, delay);
+    }
+
+    private void openFinaleResults(List<Player> viewers, int delay) {
+        cancelFinaleResults();
+        if (viewers.isEmpty()) return;
+        var game = session;
+        var token = game.token();
+        finaleResults = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            finaleResults = null;
+            if (!current(game, token)) return;
+            for (Player player : viewers) {
+                if (Bukkit.getPlayer(player.getUniqueId()) == player && managed(player.getUniqueId())
+                        && player.getOpenInventory().getTopInventory().getType() == InventoryType.CRAFTING) {
+                    menu.results(player);
+                }
+            }
+        }, delay);
+    }
+
+    private void cancelFinaleResults() {
+        if (finaleResults == null) return;
+        finaleResults.cancel();
+        finaleResults = null;
     }
     private <T> void observe(Consumer<T> observer, T event) {
         try { observer.accept(event); }
@@ -953,6 +991,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        cancelFinaleResults();
         roleRevealStage.clear();
         atmosphere.reset();
         panorama.stopAll(false);

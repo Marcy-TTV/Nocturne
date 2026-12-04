@@ -8,6 +8,7 @@ import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.role.RoleId;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -46,6 +47,8 @@ class StatsServiceTest {
             assertTrue(session.submit(player.id(), ActionType.VOTE, List.of(wolf.id()), session.token()));
         }
         assertEquals(GamePhase.GAME_END, session.phase());
+        var ending = new GameSession.ChronicleEntry(1, "end.village", Map.of());
+        assertEquals(ending, session.chronicle().getFirst());
         stats.record(session);
         stats.record(session);
         assertEquals(5, stats.personal(viewer, "Villageois0").played());
@@ -63,17 +66,57 @@ class StatsServiceTest {
         var replay = stats.replay(viewer, entry.match());
         assertTrue(replay.stream().anyMatch(row -> row.key().equals("death.announced")));
         assertTrue(replay.stream().anyMatch(row -> row.key().equals("chronicle.vote-result")));
+        assertEquals(ending, replay.getLast());
+        assertEquals(1, replay.stream().filter(GameSession.ChronicleEntry::isEnding).count());
         assertTrue(stats.replay(UUID.randomUUID(), entry.match()).isEmpty());
         assertTrue(replay.stream().noneMatch(row -> row.values().containsKey("role") || row.values().containsKey("uuid")));
         yaml.set("chronicles." + entry.match(), List.of(
                 Map.of("night", 1, "key", "events.inspect", "values", Map.of("role", "WEREWOLF")),
                 Map.of("night", 1, "key", "death.announced", "values", Map.of("player", "Habitant", "role", "WEREWOLF"))));
         assertEquals(Map.of("player", "Habitant"), stats.replay(viewer, entry.match()).getFirst().values());
-        assertEquals(1, stats.replay(viewer, entry.match()).size());
+        assertEquals(2, stats.replay(viewer, entry.match()).size());
         var reloaded = new YamlConfiguration();
         reloaded.loadFromString(yaml.saveToString());
-        assertEquals(stats.roleStats(viewer), new StatsService(reloaded, () -> fail("Lecture seule")).roleStats(viewer));
+        var reloadedStats = new StatsService(reloaded, () -> fail("Lecture seule"));
+        assertEquals(stats.roleStats(viewer), reloadedStats.roleStats(viewer));
+        assertEquals(ending, reloadedStats.replay(viewer, entry.match()).getLast());
+        reloaded.set("chronicles." + entry.match(), null);
+        assertTrue(reloadedStats.replay(viewer, entry.match()).isEmpty());
         assertEquals(List.of(1), saves);
+    }
+
+    @Test
+    void earlyNaturalVictoryIsArchivedButAdministrativeStopIsNot() {
+        var stats = new StatsService(new YamlConfiguration(), () -> {});
+        var roles = Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5);
+        var rules = new GameRules(Map.of("role-reveal", 10), 6, 5);
+        var early = new GameSession(rules, 21);
+        var stopped = new GameSession(rules, 21);
+        var viewer = new UUID(0, 1);
+        for (var session : List.of(early, stopped)) {
+            for (int index = 0; index < 6; index++) {
+                UUID id = new UUID(0, index + 1);
+                session.join(id, "Villageois" + index);
+                session.ready(id, true);
+            }
+            session.start(roles);
+        }
+        stopped.stop();
+        stats.record(stopped);
+        assertTrue(stopped.chronicle().stream().noneMatch(GameSession.ChronicleEntry::isEnding));
+        assertTrue(stats.recentGames(viewer).isEmpty());
+        assertTrue(stats.replay(viewer, stopped.sessionId()).isEmpty());
+
+        var wolf = early.alive().stream().filter(player -> player.role().isWolf()).findFirst().orElseThrow();
+        early.disconnect(wolf.id());
+        for (int second = 0; second < rules.reconnectGraceSeconds(); second++) early.tick();
+
+        assertEquals(GameResult.Outcome.VILLAGE, early.result().outcome());
+        assertEquals(0, early.night());
+        stats.record(early);
+        assertEquals(1, stats.recentGames(viewer).size());
+        assertEquals(new GameSession.ChronicleEntry(0, "end.village", Map.of()),
+                stats.replay(viewer, early.sessionId()).getLast());
     }
 
     @Test

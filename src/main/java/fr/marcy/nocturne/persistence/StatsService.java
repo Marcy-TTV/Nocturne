@@ -205,15 +205,24 @@ public final class StatsService {
     }
 
     public List<ChronicleEntry> replay(UUID viewer, UUID match) {
-        if (match == null || recentGames(viewer).stream().noneMatch(g -> match.equals(g.match()))) return List.of();
+        if (match == null) return List.of();
+        var game = recentGames(viewer).stream().filter(g -> match.equals(g.match())).findFirst().orElse(null);
+        if (game == null) return List.of();
+        var ending = ChronicleEntry.ending(game.nights(), game.outcome());
+        boolean recordedEnding = false;
         var ordered = new ArrayList<ChronicleEntry>();
         for (Map<?, ?> entry : stats.getMapList("chronicles." + match)) {
             if (!(entry.get("night") instanceof Number night) || !(entry.get("key") instanceof String key)
                     || !(entry.get("values") instanceof Map<?, ?> values)) continue;
             var visible = ChronicleEntry.visible(night.intValue(), key, values);
-            if (visible != null) ordered.add(visible);
-            if (ordered.size() == 84) break;
+            if (visible == null) continue;
+            if (visible.isEnding()) recordedEnding |= visible.equals(ending);
+            else ordered.add(visible);
+            if (ordered.size() == 83) break;
         }
+        // Close legacy archives too, but keep expired ones unavailable.
+        if (ordered.isEmpty() && !recordedEnding) return List.of();
+        ordered.addFirst(ending);
         return List.copyOf(ordered.reversed());
     }
 
@@ -227,7 +236,7 @@ public final class StatsService {
         var result = new ArrayList<RecentGame>();
         for (Map<?, ?> entry : stats.getMapList("players." + id + ".recent")) {
             try {
-                if (!(entry.get("nights") instanceof Number count) || count.intValue() < 1
+                if (!(entry.get("nights") instanceof Number count) || count.intValue() < 0
                         || !(entry.get("won") instanceof Boolean winner)) continue;
                 var outcome = GameResult.Outcome.valueOf(String.valueOf(entry.get("outcome")));
                 if (outcome == GameResult.Outcome.FORCED) continue;

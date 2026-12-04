@@ -24,44 +24,45 @@ import org.bukkit.scheduler.BukkitTask;
 public final class ArenaAtmosphere {
     public static final int COUNCIL_CALL_SECONDS = 8;
     private static final int BEAT_TICKS = 6;
+    private static final int FINALE_HOLD_TICKS = 20;
     private static final int SCENERY_COUNT = 8;
-    private record Note(Sound instrument, float pitch) {}
+    private record Note(Supplier<Sound> instrument, float pitch) {}
 
     public enum Scene {
         LOBBY(0xE9BC73),
-        INTRO(0xDDC486, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.75f)),
-        NIGHT(0x91A8ED, note(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
-                note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f),
-                note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.50f)),
-        DAWN(0xFFD185, note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.12f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.33f),
-                note(Sound.BLOCK_BELL_USE, 1.18f)),
-        ELECTION(0xE4C982, note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.84f),
-                note(Sound.BLOCK_NOTE_BLOCK_BELL, 1.12f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f)),
-        DISCUSSION(0x79DCC6, note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.19f)),
-        TRIBUNAL(0xDFC191, note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f),
-                note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.92f), note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.75f)),
-        DEFENSE(0xFFE5A2, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.82f),
-                note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.12f)),
-        VOTE(0xFF815D, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.71f),
-                note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.84f),
-                note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f)),
-        CANDLES(0x9E82DC, note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.52f),
-                note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.63f), note(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.61f)),
-        GRACE(0xFFE5A2, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.72f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.36f)),
-        VERDICT(0xFFBF76, note(Sound.BLOCK_NOTE_BLOCK_BELL, 0.84f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.33f)),
-        WOLVES(0xDD6381, note(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
-                note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.71f), note(Sound.BLOCK_NOTE_BLOCK_BASS, 0.50f)),
-        WHITE_WOLF(0xCFEDF5, note(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.41f),
-                note(Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.94f), note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f)),
-        LOVERS(0xE6A2DD, note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 1.19f), note(Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.41f)),
-        DRAW(0xA5AFC7, note(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.73f),
-                note(Sound.BLOCK_NOTE_BLOCK_HARP, 0.67f));
+        INTRO(0xDDC486, note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f), note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 0.75f)),
+        NIGHT(0x91A8ED, note(() -> Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BASS, 0.67f), note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BASS, 0.50f)),
+        DAWN(0xFFD185, note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.12f), note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 1.33f),
+                note(() -> Sound.BLOCK_BELL_USE, 1.18f)),
+        ELECTION(0xE4C982, note(() -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.84f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 1.12f), note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f)),
+        DISCUSSION(0x79DCC6, note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.33f), note(() -> Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.19f)),
+        TRIBUNAL(0xDFC191, note(() -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.92f), note(() -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.75f)),
+        DEFENSE(0xFFE5A2, note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.82f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.12f)),
+        VOTE(0xFF815D, note(() -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.71f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.67f), note(() -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.84f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.71f)),
+        CANDLES(0x9E82DC, note(() -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.52f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 0.63f), note(() -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.61f)),
+        GRACE(0xFFE5A2, note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.72f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.36f)),
+        VERDICT(0xFFBF76, note(() -> Sound.BLOCK_NOTE_BLOCK_BELL, 0.84f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.06f), note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 1.33f)),
+        WOLVES(0xDD6381, note(() -> Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.50f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_BASS, 0.71f), note(() -> Sound.BLOCK_NOTE_BLOCK_BASS, 0.50f)),
+        WHITE_WOLF(0xCFEDF5, note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 1.41f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 0.94f), note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 0.71f)),
+        LOVERS(0xE6A2DD, note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 0.89f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 1.19f), note(() -> Sound.BLOCK_NOTE_BLOCK_FLUTE, 1.41f)),
+        DRAW(0xA5AFC7, note(() -> Sound.BLOCK_NOTE_BLOCK_CHIME, 0.73f),
+                note(() -> Sound.BLOCK_NOTE_BLOCK_HARP, 0.67f));
 
         private final Color color;
         private final List<Note> notes;
@@ -114,10 +115,20 @@ public final class ArenaAtmosphere {
         this.reducedMotion = reducedMotion;
     }
 
-    private static Note note(Sound sound, float pitch) { return new Note(sound, pitch); }
+    private static Note note(Supplier<Sound> sound, float pitch) { return new Note(sound, pitch); }
 
     public void play(Scene next, int phaseSeconds) {
         play(next, phaseSeconds, List.of());
+    }
+
+    public boolean canSeeFinale(Player player) {
+        Location center = arena.center();
+        return center != null && arena.generatedMap() && intensity.getAsInt() > 0 && stageViewer(player, center);
+    }
+
+    public static int finaleResultsDelay(Scene scene, int phaseSeconds) {
+        if (FinaleEmblem.forScene(scene) == null || phaseSeconds < 3) return 0;
+        return (beatCount(scene, phaseSeconds) - 1) * BEAT_TICKS + FINALE_HOLD_TICKS;
     }
 
     public void dawn(int phaseSeconds, List<Location> vacantSeats) {
@@ -134,7 +145,7 @@ public final class ArenaAtmosphere {
         if (center != null && next != Scene.LOBBY) for (Player player : audience.get()) {
             if (nearby(player, center)) soundtrack.play(player, next.score(), SoundCategory.MUSIC, 0.72f);
         }
-        int beats = Math.min(scene.notes.size(), 1 + (Math.max(1, phaseSeconds) * 20 - 1) / BEAT_TICKS);
+        int beats = beatCount(next, phaseSeconds);
         if (beats == 0) return;
         playBeat(next, 0, vacantSeats);
         int[] beat = {1};
@@ -144,6 +155,10 @@ public final class ArenaAtmosphere {
         }, BEAT_TICKS, BEAT_TICKS);
     }
 
+    private static int beatCount(Scene scene, int phaseSeconds) {
+        return Math.min(scene.notes.size(), 1 + (Math.max(1, phaseSeconds) * 20 - 1) / BEAT_TICKS);
+    }
+
     private void playBeat(Scene active, int beat, List<Location> vacantSeats) {
         Location center = arena.center();
         if (center == null) return;
@@ -151,6 +166,8 @@ public final class ArenaAtmosphere {
         int effects = Math.clamp(intensity.getAsInt(), 0, 2);
         boolean generated = arena.generatedMap();
         boolean observatory = hasCrescent(center);
+        FinaleEmblem emblem = FinaleEmblem.forScene(active);
+        var finaleDust = emblem == null ? null : new Particle.DustOptions(active.color, 1.35f + beat * 0.2f);
         var viewers = audience.get();
         if (observatory && effects > 0 && viewers.stream().anyMatch(player -> stageViewer(player, center))) {
             animateScenery(center, active, beat);
@@ -161,8 +178,12 @@ public final class ArenaAtmosphere {
                 else player.hideEntity(plugin, display);
             }
             if (!nearby(player, center)) continue;
-            if (!soundtrack.supported(player)) sound.play(player, note.instrument(), 0.55f, note.pitch());
+            if (!soundtrack.supported(player)) sound.play(player, note.instrument().get(), 0.55f, note.pitch());
             if (!generated || effects == 0 || reducedMotion.test(player)) continue;
+            if (emblem != null) {
+                emblem.show(player, center, finaleDust, beat, effects);
+                continue;
+            }
             double radius = switch (active) {
                 case NIGHT -> 12.5 - 2.8 * beat;
                 case VOTE, CANDLES -> 7 + beat;

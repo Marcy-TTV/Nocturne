@@ -118,7 +118,16 @@ public final class GameController implements PlayerMenu.Context {
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
             session.tick(); flush(); stats.tick(); updateClock(); updatePrivateClocks(); updateHolograms(); updateCaptainBadge();
-            atmosphere.ambient(session.remainingSeconds());
+            int remaining = session.remainingSeconds();
+            boolean closingCouncil = debateOpen() && remaining > 0 && remaining <= ArenaAtmosphere.COUNCIL_CALL_SECONDS;
+            atmosphere.ambient(remaining, closingCouncil);
+            if (closingCouncil) {
+                boolean first = announcements.firstCouncilCall();
+                atmosphere.councilCall(remaining, first);
+                if (first) for (Player player : audience()) {
+                    messages.send(player, "discussion.council-call", Map.of("seconds", remaining));
+                }
+            }
         }, 20L, 20L);
     }
     private GameSession createSession() {

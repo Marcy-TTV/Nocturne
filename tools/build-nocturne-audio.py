@@ -121,6 +121,12 @@ def texture(track: Score, key: str) -> None:
         track.wind(0.47, 229, dusk=False)
         track.melody(1.0, MOTIF[1:], 19, 1.6, 0.105)
         track.tone(8.4, 2.0, 67, "bell", 0.055, 0.6)
+    elif key == "council_call":
+        for start, note, pan in ((0.05, 38, -0.22), (0.78, 45, 0.25), (1.52, 50, 0)):
+            track.tone(start, 1.8, note, "bell", 0.44, pan)
+            track.tone(start + 0.013, 1.7, note + 19, "bell", 0.13, -pan)
+            track.tone(start + 0.24, 1.6, note, "bell", 0.07, -pan)
+        track.chord(0.8, 2.7, (38, 45, 53), 0.027)
     elif key.startswith("vote"):
         track.chord(0.05, track.seconds - 0.1, (34, 41, 49), 0.05)
         time, beat = 0.12, 0
@@ -143,23 +149,25 @@ def texture(track: Score, key: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--encoder", default="ffmpeg")
-    args = parser.parse_args()
     clips = {
         "theme": 7.0, "night": 5.1, "dawn": 4.6, "election": 3.5, "discussion": 4.0,
         "tribunal": 4.1, "village": 7.0, "wolves": 7.1, "white_wolf": 6.9, "lovers": 7.0, "draw": 4.3,
         "night_air": 13.8, "village_air": 12.5, "vote": 5.1, "vote_pulse": 2.1, "role_reveal": 1.65,
         "power_guard": 1.2, "power_seer": 1.24, "power_witch": 1.25, "power_wolf": 1.40,
-        "power_lovers": 1.28, "power_raven": 1.18, "death": 2.8,
+        "power_lovers": 1.28, "power_raven": 1.18, "death": 2.8, "council_call": 3.6,
     }
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--encoder", default="ffmpeg")
+    parser.add_argument("--clip", choices=clips, action="append", help="Render only these clips")
+    args = parser.parse_args()
+    selected = dict.fromkeys(args.clip) if args.clip else clips
     output = ROOT / "sounds" / "score"
     output.mkdir(parents=True, exist_ok=True)
-    manifest = {}
     with tempfile.TemporaryDirectory(prefix="nocturne-score-") as scratch:
-        for key, seconds in clips.items():
+        for key in selected:
+            seconds = clips[key]
             track = Score(seconds)
-            if key.startswith(("power_", "vote")) or key in {"night_air", "village_air", "role_reveal", "death"}:
+            if key.startswith(("power_", "vote")) or key in {"night_air", "village_air", "role_reveal", "death", "council_call"}:
                 texture(track, key)
             else:
                 theme(track, key)
@@ -168,9 +176,10 @@ def main() -> None:
             subprocess.run([args.encoder, "-hide_banner", "-loglevel", "error", "-y", "-i", str(pcm),
                             "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "4",
                             str(output / f"{key}.ogg")], check=True)
-            manifest[f"score.{key}"] = {"sounds": [{"name": f"nocturne:score/{key}", "stream": seconds >= 4}]}
+    manifest = {f"score.{key}": {"sounds": [{"name": f"nocturne:score/{key}", "stream": seconds >= 4}]}
+                for key, seconds in clips.items()}
     (ROOT / "sounds.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(clips)} compositions originales en Ogg Vorbis")
+    print(f"{len(selected)} compositions originales en Ogg Vorbis")
 
 
 if __name__ == "__main__":

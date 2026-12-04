@@ -61,6 +61,17 @@ class PhaseAnnouncementsTest {
         assertFalse(cues.firstAnnouncement(GamePhase.DAWN));
     }
 
+    @Test
+    void theCouncilBellsRingOncePerDayEvenWhenTheDebateIsPaused() {
+        PhaseAnnouncements cues = new PhaseAnnouncements();
+        cues.observe(1, List.of(phase(GamePhase.NIGHT_TRANSITION), phase(GamePhase.DAY_DISCUSSION)));
+        assertTrue(cues.firstCouncilCall());
+        cues.observe(1, List.of(phase(GamePhase.PAUSED), phase(GamePhase.DAY_DISCUSSION)));
+        assertFalse(cues.firstCouncilCall());
+        cues.observe(2, List.of(phase(GamePhase.NIGHT_TRANSITION), phase(GamePhase.DAY_DISCUSSION)));
+        assertTrue(cues.firstCouncilCall());
+    }
+
     private GameEvent phase(GamePhase phase) {
         return new GameEvent("phase", null, Map.of("phase", phase.name()));
     }

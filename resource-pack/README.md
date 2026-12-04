@@ -12,6 +12,8 @@ Depuis la racine du dépôt :
 
 Les pistes produites sont livrées sous `assets/nocturne/sounds/score/`. Pour recomposer les fichiers après une modification de la partition, exécutez `python3 tools/build-nocturne-audio.py --encoder ffmpeg` avant la construction du ZIP. FFmpeg sert uniquement à l’encodage.
 
+Ajoutez `--clip council_call` pour recomposer uniquement les cloches du conseil.
+
 Le menu d’administration **Ambiance et effets** règle le volume de la bande-son. Le **Journal** donne à chaque joueur un niveau de volume personnel.
 
 Le build produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte

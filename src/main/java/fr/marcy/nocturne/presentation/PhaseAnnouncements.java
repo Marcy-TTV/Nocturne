@@ -10,6 +10,7 @@ public final class PhaseAnnouncements {
     private final EnumSet<GamePhase> announced = EnumSet.noneOf(GamePhase.class);
     private int currentNight;
     private boolean nightDeaths;
+    private boolean councilCalled;
 
     public void observe(int night, List<GameEvent> events) {
         for (GameEvent event : events) {
@@ -18,6 +19,7 @@ public final class PhaseAnnouncements {
                 currentNight = night;
                 announced.clear();
                 nightDeaths = false;
+                councilCalled = false;
             }
             if (event.key().equals("death")) nightDeaths = true;
         }
@@ -29,5 +31,11 @@ public final class PhaseAnnouncements {
 
     public boolean peacefulDawn() {
         return !nightDeaths;
+    }
+
+    public boolean firstCouncilCall() {
+        if (councilCalled) return false;
+        councilCalled = true;
+        return true;
     }
 }

@@ -22,6 +22,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** Public cues. The score is independent of night turns, inventories and role assignments. */
 public final class ArenaAtmosphere {
+    public static final int COUNCIL_CALL_SECONDS = 8;
     private static final int BEAT_TICKS = 6;
     private static final int SCENERY_COUNT = 8;
     private record Note(Sound instrument, float pitch) {}
@@ -201,7 +202,7 @@ public final class ArenaAtmosphere {
         return !reducedMotion.test(player) && nearby(player, center);
     }
 
-    public void ambient(int remainingSeconds) {
+    public void ambient(int remainingSeconds, boolean closingCouncil) {
         soundtrack.applyPreferences();
         if (paused) return;
         pulse++;
@@ -222,13 +223,41 @@ public final class ArenaAtmosphere {
                 ring(player, center, scene.color, observatory ? 7.4 : 5.5, observatory ? 13.25 : 1.45,
                         pulse * 0.16, 8 * effects, 1.10f);
             }
-            if (pulse % 15 == 0 && (scene == Scene.NIGHT || scene == Scene.LOBBY || scene == Scene.DISCUSSION)) {
+            if (!closingCouncil && pulse % 15 == 0 && (scene == Scene.NIGHT || scene == Scene.LOBBY || scene == Scene.DISCUSSION)) {
                 if (soundtrack.supported(player)) {
                     soundtrack.play(player, scene == Scene.NIGHT ? "night_air" : "village_air", SoundCategory.AMBIENT, 0.46f);
                 } else if (scene == Scene.NIGHT) {
                     sound.play(player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.18f, 0.50f);
                 }
             }
+        }
+    }
+
+    public void councilCall(int remainingSeconds, boolean first) {
+        Location center = arena.center();
+        if (center == null || !arena.villageMap()) return;
+        var ember = new Particle.DustOptions(Color.fromRGB(0xFFD185), 1.35f);
+        var tip = new Particle.DustOptions(Color.fromRGB(0xFFF1C9), 1.65f);
+        int effects = Math.clamp(intensity.getAsInt(), 0, 2);
+        double radius = 5 + remainingSeconds * 3.5;
+        for (Player player : audience.get()) {
+            if (player.getWorld() != center.getWorld()) continue;
+            if (first) {
+                if (soundtrack.supported(player)) soundtrack.play(player, "council_call", SoundCategory.AMBIENT, 0.92f);
+                else sound.play(player, Sound.BLOCK_BELL_USE, 0.75f, 0.7f);
+            }
+            if (effects == 0 || reducedMotion.test(player)) continue;
+            for (int direction = 0; direction < 4; direction++) {
+                double angle = direction * Math.PI / 2;
+                for (int point = 0; point < 3 * effects; point++) {
+                    double r = radius + point * 0.9;
+                    double y = 0.35 + Math.sin(point * 0.6) * 0.24;
+                    player.spawnParticle(Particle.DUST, center.getX() + Math.cos(angle) * r,
+                            center.getY() + y, center.getZ() + Math.sin(angle) * r,
+                            1, 0, 0, 0, 0, point == 0 ? tip : ember);
+                }
+            }
+            ring(player, center, Color.fromRGB(0xFFD185), 5, 1.35, radius * 0.12, 8 * effects, 1.2f);
         }
     }
 

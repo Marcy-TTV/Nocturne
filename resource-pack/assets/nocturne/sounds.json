@@ -182,5 +182,13 @@
         "stream": false
       }
     ]
+  },
+  "score.council_call": {
+    "sounds": [
+      {
+        "name": "nocturne:score/council_call",
+        "stream": false
+      }
+    ]
   }
 }

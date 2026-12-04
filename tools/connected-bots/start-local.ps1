@@ -11,16 +11,27 @@ $javaCandidates = @(
         }
     }
     if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' }
+    Get-Command java.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }
+    $jetBrainsRoots = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs')
+        (Join-Path $env:ProgramFiles 'JetBrains')
+    )
+    foreach ($root in $jetBrainsRoots) {
+        Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            Join-Path $_.FullName 'jbr/bin/java.exe'
+        }
+    }
 )
-$java = foreach ($candidate in $javaCandidates) {
+$java = foreach ($candidate in ($javaCandidates | Select-Object -Unique)) {
     if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
-    $version = @(& $candidate --version)[0]
+    try { $version = @(& $candidate --version 2>$null)[0] }
+    catch { continue }
     if ($LASTEXITCODE -eq 0 -and $version -match '^(openjdk|java)\s+25([.\s+-]|$)') {
         $candidate
         break
     }
 }
-if (!$java) { throw 'Java 25 est introuvable. Installez un JDK 25 dans .tools ou renseignez JAVA_HOME.' }
+if (!$java) { throw 'Java 25 est introuvable. Renseignez JAVA_HOME ou placez un JDK 25 dans .tools.' }
 if (!(Test-Path $paper) -or !(Test-Path $plugin)) { throw 'Le JAR Paper ou Nocturne est introuvable. Lancez compiler.bat si necessaire.' }
 
 New-Item -ItemType Directory -Force $directory | Out-Null
@@ -67,7 +78,8 @@ try {
         Copy-Item $vanilla $localCache
     }
     Write-Host 'Minecraft Java 26.3 : 127.0.0.1:25576'
-    Write-Host 'Console : op VOTRE_PSEUDO, puis /nocturne test en jeu. Pour arreter : stop.'
+    Write-Host 'Console : op VOTRE_PSEUDO. En jeu : /nocturne admin ou /nocturne test avec les bots.'
+    Write-Host 'Pour arreter le serveur proprement, tapez stop dans cette console.'
     Push-Location $directory
     try {
         & $java '-Dnocturne.localOfflineBots=true' -Xms1G -Xmx3G -jar paper.jar --host 127.0.0.1 --port 25576 --nogui

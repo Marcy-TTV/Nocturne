@@ -62,7 +62,7 @@ Le projet utilise **Gradle** (Kotlin DSL) avec Java 25.
 .\gradlew.bat build
 ```
 
-Pour les utilisateurs Windows disposant du JDK 25 local dans `.tools/`, le script `compiler.bat` configure automatiquement `JAVA_HOME` et lance la compilation complète. Pour tester localement en jeu jusqu'à 24 bots automatisés avec un administrateur spectateur (instance Paper isolée à 30 connexions sur `127.0.0.1:25576`), utilisez `Lancer-serveur-test.bat` puis `Lancer-bots.bat`. Le lanceur de test utilise Java 25 depuis `.tools/` ou, à défaut, depuis le JDK indiqué par `JAVA_HOME`.
+Sous Windows, double-cliquez sur `Lancer-serveur-test.bat`, puis rejoignez `127.0.0.1:25576` dans Minecraft Java 26.3. Le lanceur cherche Java 25 dans `.tools/`, `JAVA_HOME`, `PATH` et les environnements Java des installations JetBrains. Dans la console, tapez `op VOTRE_PSEUDO` pour accéder à `/nocturne admin`. Pour un essai avec des bots, lancez également `Lancer-bots.bat` et utilisez `/nocturne test`. L’instance locale accepte 30 connexions, dont jusqu’à 24 bots et un administrateur spectateur. Pour compiler depuis un JDK 25 local dans `.tools/`, utilisez `compiler.bat`.
 
 ---
 

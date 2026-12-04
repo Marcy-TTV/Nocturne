@@ -43,7 +43,7 @@ Les Amoureux meurent de chagrin si leur partenaire meurt. De même camp, ils peu
 
 Pendant la partie, ouvrez **Journal → Carnet nocturne** pour relire vos indices privés par nuit. Une observation de la Voyante, un lien d’Amoureux et les potions utilisées y restent consultables même après une reconnexion. Le carnet se vide au retour au lobby.
 
-L’administration peut activer **Interactions nocturnes** dans **Distribution des rôles** avant la partie. Lorsqu’une protection repousse l’attaque de la meute, la Sorcière en est informée en privé et conserve sa potion de vie si elle en dispose. Le poison fonctionne toujours. Le Salvateur reçoit un indice lorsqu’il a repoussé une attaque. La cible du Corbeau reçoit un présage privé à l’aube si elle est encore en jeu. Les deux voix supplémentaires s’appliquent au scrutin du village suivant.
+L’administration peut activer **Interactions nocturnes** dans **Distribution des rôles** avant la partie. Lorsqu’une protection repousse l’attaque de la meute, la Sorcière en est informée en privé et conserve sa potion de vie si elle en dispose. Le poison fonctionne toujours. Le Salvateur reçoit un indice lorsqu’il a repoussé une attaque. La cible du Corbeau reçoit un présage privé à l’aube si elle est encore en jeu. Durant le scrutin décisif, elle peut renoncer à son bulletin par **Contester le présage** pour annuler les deux voix du Corbeau.
 
 ## Voter et élire le Capitaine
 

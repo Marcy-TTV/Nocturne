@@ -384,7 +384,7 @@ public final class PlayerMenu {
             }
             menu.button(slot, item, e -> {
                     if (!controller.current(game, token)) return;
-                    if (action == ActionType.HEAL) confirm(player, game, token, action, List.of());
+                    if (action.targetCount() == 0) confirm(player, game, token, action, List.of());
                     else targets(player, game, token, action, List.of());
                 });
             menu.botControl(action.name(), slot++);
@@ -429,6 +429,7 @@ public final class PlayerMenu {
             case SUCCESSOR -> List.of("Transmettez votre insigne à une personne encore en vie.");
             case REPRIEVE -> List.of("Épargnez une autre personne si le scrutin la condamne aujourd’hui.",
                     "Un seul sceau pour la partie. Le choix reste privé jusque-là.");
+            case DEFY_RAVEN -> List.of("Annulez les deux voix du Corbeau.", "Vous perdez votre bulletin pour ce scrutin.");
         };
     }
     private void targets(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected) {
@@ -489,7 +490,9 @@ public final class PlayerMenu {
     private void confirm(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> targets) {
         GuiMenu menu = controller.inventory(27, "Confirmer votre choix").botView("confirm:" + action + ":" + targets);
         String names = targets.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
-        menu.button(11, Material.LIME_DYE, "Confirmer : " + label(action), List.of(names.isEmpty() ? "Sauver la victime de la meute" : names), e -> {
+        String decision = action == ActionType.DEFY_RAVEN ? "Échanger votre bulletin contre l’annulation des deux voix."
+                : names.isEmpty() ? "Sauver la victime de la meute" : names;
+        menu.button(11, Material.LIME_DYE, "Confirmer : " + label(action), List.of(decision), e -> {
             if (!controller.current(game, token)) return;
             player.closeInventory();
             if (controller.submit(player, action, targets, token) && !game.availableActions(player.getUniqueId()).isEmpty()) actions(player);
@@ -525,11 +528,13 @@ public final class PlayerMenu {
         case PACK_VOTE -> "Vote de la meute"; case WHITE_KILL -> "Trahir un Loup"; case HEAL -> "Potion de vie";
         case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
         case REPRIEVE -> "Accorder le sursis";
+        case DEFY_RAVEN -> "Contester le présage";
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
         case INSPECT -> Material.ENDER_EYE; case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
         case POISON -> Material.SPIDER_EYE; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
         case REPRIEVE -> Material.GOLD_NUGGET;
+        case DEFY_RAVEN -> Material.SHEARS;
     }; }
 }

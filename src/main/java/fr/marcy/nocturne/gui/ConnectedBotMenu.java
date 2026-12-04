@@ -425,8 +425,11 @@ public final class ConnectedBotMenu implements AutoCloseable {
                             }, () -> supervise(player)));
             int slot = 9;
             for (ActionType action : bot.actions().stream().sorted().toList()) {
-                if (action == ActionType.HEAL) {
-                    button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of("Sauver la victime de la meute."), () ->
+                if (action.targetCount() == 0) {
+                    String detail = action == ActionType.DEFY_RAVEN
+                            ? "Échanger son bulletin contre l’annulation de la marque."
+                            : "Sauver la victime de la meute.";
+                    button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of(detail), () ->
                             confirmAction(player, match, name, action, List.of(), () -> control(player, id, name)));
                 } else {
                     button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of("Sélectionner une cible légale."), () ->

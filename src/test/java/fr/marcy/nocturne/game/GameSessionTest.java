@@ -349,6 +349,38 @@ class GameSessionTest {
         phase(session, GamePhase.DAY_DISCUSSION);
         assertFalse(session.availableActions(captain).contains(ActionType.REPRIEVE));
     }
+
+    @Test void ravensTargetCanExchangeItsBallotForRemovalOfTheMark() {
+        var game = lobby(8, new GameRules(Map.of(), 6, 60, false, false, true, true));
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.RAVEN, 1, RoleId.VILLAGER, 5));
+        UUID raven = role(game, RoleId.RAVEN);
+        UUID target = role(game, RoleId.VILLAGER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        turn(game, NightTurn.RAVEN);
+        assertTrue(action(game, raven, ActionType.RAVEN, target));
+        phase(game, GamePhase.DAY_NOMINATION);
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN));
+        for (var voter : game.alive()) if (!voter.id().equals(target)) {
+            assertTrue(action(game, voter.id(), ActionType.VOTE, voter.id().equals(raven) ? raven : wolf));
+        }
+        phase(game, GamePhase.DAY_VOTE);
+        assertEquals(2, game.voteCounts().get(target));
+        assertTrue(action(game, target, ActionType.VOTE, wolf));
+        assertFalse(action(game, raven, ActionType.DEFY_RAVEN));
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN, wolf));
+        game.drainEvents();
+        assertTrue(action(game, target, ActionType.DEFY_RAVEN));
+        assertEquals(0, game.voteCounts().get(target));
+        assertEquals(0, game.voteCounts().get(wolf));
+        assertNull(game.selectedVote(target));
+        assertFalse(action(game, target, ActionType.VOTE, wolf));
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN));
+        assertEquals(List.of(new GameEvent("raven-defied", target, Map.of())), game.drainEvents());
+        for (var voter : game.alive()) if (!voter.id().equals(target)) assertTrue(game.pass(voter.id(), game.token()));
+        assertEquals(8, game.remainingSeconds());
+        phase(game, GamePhase.NIGHT_TRANSITION);
+        assertTrue(game.participants().get(target).alive());
+    }
     @Test void eightPlayerFullGameReturnsToLobbyWithoutCommands(){
         GameSession s=game(8);Set<UUID> wolves=new HashSet<>();s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).forEach(p->wolves.add(p.id()));
         for(UUID wolf:wolves){phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());}

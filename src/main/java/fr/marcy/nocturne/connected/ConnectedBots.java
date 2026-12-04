@@ -465,7 +465,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             if (!options.isEmpty()) {
                 Decision decision = bot.policy.choose(game.phase(), game.night(), bot.playerId, options);
                 bot.intent = decision == null ? new Intent(token, null, List.of(), false)
-                        : new Intent(token, decision.action(), decision.action() == ActionType.HEAL ? List.of() : decision.targets(), false);
+                        : new Intent(token, decision.action(), decision.action().targetCount() == 0 ? List.of() : decision.targets(), false);
             }
         }
         if (bot.intent != null && (bot.intent.manual() || (!current.paused && bot.automatic))) {
@@ -478,7 +478,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         Set<ActionType> available = game.availableActions(bot.playerId);
         if (action == null) return targets.isEmpty() && !available.isEmpty();
         if (!available.contains(action)) return false;
-        int count = switch (action) { case HEAL -> 0; case CUPID -> 2; default -> 1; };
+        int count = action.targetCount();
         return targets.size() == count && Set.copyOf(targets).size() == count
                 && game.eligibleTargets(bot.playerId, action).containsAll(targets);
     }

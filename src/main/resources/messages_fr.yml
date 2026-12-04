@@ -147,6 +147,7 @@ events:
   guard-intercepted: '<color:#68B887>Votre protection a repoussé une attaque de loup contre <target>.</color>'
   raven-marked: '<color:#B78BE6>Votre présage désigne <target> pour le prochain scrutin du village.</color>'
   raven-warning: '<color:#B78BE6>Des plumes noires barrent votre seuil. Deux voix pèseront contre vous au scrutin du village.</color>'
+  raven-defied: '<color:#E8BB77>Vous brisez le présage. Les deux voix disparaissent en échange de votre bulletin.</color>'
   hunter-turn: '<color:#E5B95B>Votre dernier tir : choisissez une cible ou passez dans les <seconds> secondes.</color>'
   successor-turn: '<color:#E5B95B>Désignez le prochain Capitaine dans les <seconds> secondes.</color>'
   deterministic-choice: '<gray>Le sort du village désigne <player>.</gray>'

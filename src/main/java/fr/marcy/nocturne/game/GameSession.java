@@ -65,6 +65,7 @@ public final class GameSession {
     private CouncilEvent councilEvent = CouncilEvent.NONE;
     private boolean reprieveGranted;
     private UUID reprieved;
+    private boolean ravenDefied;
     private GameResult result;
     private Snapshot paused,suspended;
     private Continuation continuation;
@@ -85,6 +86,7 @@ public final class GameSession {
         handlers.put(ActionType.SHOOT,this::shoot);
         handlers.put(ActionType.SUCCESSOR,this::successor);
         handlers.put(ActionType.REPRIEVE,this::grantReprieve);
+        handlers.put(ActionType.DEFY_RAVEN,(actor, unused) -> defyRaven(actor));
     }
     public UUID sessionId(){return sessionId;}
     /** Internal diagnostic seed, never a player-facing value. */
@@ -233,7 +235,7 @@ public final class GameSession {
     public boolean submit(UUID actor,ActionType action,List<UUID> targets,ActionToken token){
         if(actor==null||action==null||targets==null||!valid(token)||!availableActions(actor).contains(action))return false;
         if(targets.stream().anyMatch(Objects::isNull))return false;
-        int required=action==ActionType.CUPID?2:action==ActionType.HEAL?0:1;
+        int required=action.targetCount();
         if(action==ActionType.HEAL){if(targets.size()>1||targets.size()==1&&!Objects.equals(targets.getFirst(),packVictim))return false;}
         else if(targets.size()!=required)return false;
         if(new HashSet<>(targets).size()!=targets.size())return false;
@@ -259,6 +261,9 @@ public final class GameSession {
         if(!p.alive())return Set.of();
         if(phase() == GamePhase.DAY_DISCUSSION && rules.councilEvents() && !reprieveGranted
                 && actor.equals(mayor) && alive().size() >= 2) return Set.of(ActionType.REPRIEVE);
+        if (phase() == GamePhase.DAY_VOTE && rules.nightTactics() && actor.equals(ravenTarget)) {
+            return ravenDefied ? Set.of() : Set.of(ActionType.VOTE, ActionType.DEFY_RAVEN);
+        }
         if(phase()==GamePhase.MAYOR_ELECTION||phase()==GamePhase.DAY_NOMINATION||phase()==GamePhase.DAY_VOTE)return Set.of(ActionType.VOTE);
         if(phase()==GamePhase.TIE_BREAK)return electionRunoff||actor.equals(mayor)?Set.of(ActionType.VOTE):Set.of();
         if(phase()!=GamePhase.NIGHT_ACTIONS||acted.contains(actor)||turn==null)return Set.of();
@@ -289,6 +294,7 @@ public final class GameSession {
             case PACK_VOTE -> !participants.get(target).role().isWolf();
             case WHITE_KILL -> !target.equals(actor)&&participants.get(target).role().isWolf();
             case HEAL -> target.equals(packVictim);
+            case DEFY_RAVEN -> false;
         }).toList();
     }
     private boolean valid(ActionToken token){return token!=null&&token.equals(token())&&phase()!=GamePhase.PAUSED&&remainingSeconds()>0;}
@@ -351,6 +357,14 @@ public final class GameSession {
         emit("reprieve-received", target);
         return true;
     }
+    private boolean defyRaven(UUID actor) {
+        if (!votes.abstain(actor)) return false;
+        votes.removeBonus(actor);
+        ravenDefied = true;
+        emit("raven-defied", actor);
+        updateCollectiveDeadline();
+        return true;
+    }
     private void individualDone(UUID actor){acted.add(actor);if(allNightActorsDone())nextNightTurn();}
     private boolean allNightActorsDone(){return nightActors().stream().allMatch(acted::contains);}
     private void updateCollectiveDeadline() {
@@ -380,6 +394,7 @@ public final class GameSession {
     }
     private void beginNight(){
         reprieved = null;
+        ravenDefied = false;
         councilEvent = CouncilEvent.NONE;
         night++;turn=null;nightTurnIndex=-1;acted.clear();protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();
         packVictim=null;whiteVictim=null;ravenTarget=null;votes=null;electionRunoff=false;
@@ -649,7 +664,7 @@ public final class GameSession {
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
         auditTrail.clear();nightClues.clear();chronicle.clear();councilEvent=CouncilEvent.NONE;random.setSeed(seed);
-        reprieveGranted=false;reprieved=null;
+        reprieveGranted=false;reprieved=null;ravenDefied=false;
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
     private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}

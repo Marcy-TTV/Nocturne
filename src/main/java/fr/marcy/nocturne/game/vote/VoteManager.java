@@ -16,6 +16,7 @@ public final class VoteManager {
     public boolean abstain(UUID voter){if(!voters.contains(voter))return false;ballots.remove(voter);abstained.add(voter);return true;}
     public void remove(UUID player){voters.remove(player);candidates.remove(player);ballots.remove(player);ballots.values().removeIf(player::equals);abstained.remove(player);bonuses.remove(player);}
     public void bonus(UUID candidate,int count){if(candidates.contains(candidate)&&count>0)bonuses.put(candidate,count);}
+    public void removeBonus(UUID candidate){bonuses.remove(candidate);}
     public Map<UUID,Integer> totals(){
         Map<UUID,Integer> result=new LinkedHashMap<>();candidates.forEach(id->result.put(id,bonuses.getOrDefault(id,0)));
         ballots.values().forEach(id->result.merge(id,1,Integer::sum));return Collections.unmodifiableMap(result);

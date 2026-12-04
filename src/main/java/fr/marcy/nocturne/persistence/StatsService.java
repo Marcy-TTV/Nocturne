@@ -2,6 +2,7 @@ package fr.marcy.nocturne.persistence;
 
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.GameSession.ChronicleEntry;
 import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.RoleId;
@@ -32,7 +33,7 @@ public final class StatsService {
             long individualWins,
             long votes,
             boolean onlineInLobby) {}
-    public record RecentGame(Instant finishedAt, RoleId role, GameResult.Outcome outcome, boolean won, int nights) {}
+    public record RecentGame(Instant finishedAt, RoleId role, GameResult.Outcome outcome, boolean won, int nights, UUID match) {}
     public enum Distinction {
         COPPER("Cercle de cuivre", 5, "parties terminées"),
         VILLAGE("Gardien du Val", 3, "victoires du Village"),
@@ -61,6 +62,7 @@ public final class StatsService {
         public boolean unlocked(PlayerStats stats) { return progress(stats) >= threshold; }
     }
     private static final int RECENT_LIMIT = 12;
+    private static final int CHRONICLE_LIMIT = 64;
 
     private static final int VOTE_SAVE_INTERVAL_SECONDS = 5;
     private final YamlConfiguration stats;
@@ -125,7 +127,8 @@ public final class StatsService {
                 String recent = "players." + id + ".recent";
                 var history = new ArrayList<Map<?, ?>>();
                 history.add(Map.of("finished-at", finishedAt, "role", participant.role().name(),
-                        "outcome", result.outcome().name(), "won", teamWin || individualWin, "nights", session.night()));
+                        "outcome", result.outcome().name(), "won", teamWin || individualWin, "nights", session.night(),
+                        "match", session.sessionId().toString()));
                 history.addAll(stats.getMapList(recent).stream().limit(RECENT_LIMIT - 1L).toList());
                 stats.set(recent, history);
             }
@@ -139,7 +142,44 @@ public final class StatsService {
         // Written only after the outcome; never expose this audit in player/admin menus.
         stats.set("games." + session.sessionId() + ".draws", draws);
         stats.set("games." + session.sessionId() + ".outcome", result.outcome().name());
+        rememberChronicle(session);
         save();
+    }
+
+    private void rememberChronicle(GameSession session) {
+        String id = session.sessionId().toString();
+        var entries = session.chronicle().stream().map(entry -> Map.of(
+                "night", entry.night(), "key", entry.key(), "values", entry.values())).toList();
+        if (entries.isEmpty()) return;
+        stats.set("chronicles." + id, entries);
+        var previous = stats.getStringList("chronicle-order");
+        var retained = new LinkedHashSet<String>();
+        retained.add(id);
+        for (String older : previous) {
+            if (parseId(older) == null || retained.contains(older)) continue;
+            if (retained.size() < CHRONICLE_LIMIT) retained.add(older);
+            else stats.set("chronicles." + older, null);
+        }
+        stats.set("chronicle-order", List.copyOf(retained));
+    }
+
+    public List<ChronicleEntry> replay(UUID viewer, UUID match) {
+        if (match == null || recentGames(viewer).stream().noneMatch(g -> match.equals(g.match()))) return List.of();
+        var ordered = new ArrayList<ChronicleEntry>();
+        for (Map<?, ?> entry : stats.getMapList("chronicles." + match)) {
+            if (!(entry.get("night") instanceof Number night) || !(entry.get("key") instanceof String key)
+                    || !(entry.get("values") instanceof Map<?, ?> values)) continue;
+            var visible = ChronicleEntry.visible(night.intValue(), key, values);
+            if (visible != null) ordered.add(visible);
+            if (ordered.size() == 84) break;
+        }
+        return List.copyOf(ordered.reversed());
+    }
+
+    private static UUID parseId(Object raw) {
+        if (!(raw instanceof String id) || id.length() != 36) return null;
+        try { return UUID.fromString(id); }
+        catch (IllegalArgumentException ignored) { return null; }
     }
 
     public List<RecentGame> recentGames(UUID id) {
@@ -151,7 +191,8 @@ public final class StatsService {
                 var outcome = GameResult.Outcome.valueOf(String.valueOf(entry.get("outcome")));
                 if (outcome == GameResult.Outcome.FORCED) continue;
                 result.add(new RecentGame(Instant.parse(String.valueOf(entry.get("finished-at"))),
-                        RoleId.valueOf(String.valueOf(entry.get("role"))), outcome, winner, count.intValue()));
+                        RoleId.valueOf(String.valueOf(entry.get("role"))), outcome, winner, count.intValue(),
+                        parseId(entry.get("match"))));
                 if (result.size() == RECENT_LIMIT) break;
             } catch (IllegalArgumentException | DateTimeParseException ignored) {
                 // A damaged historical entry should not make the player's dossier unreadable.

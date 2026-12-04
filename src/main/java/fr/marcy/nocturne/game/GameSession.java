@@ -24,7 +24,22 @@ public final class GameSession {
     private final Map<UUID, ArrayDeque<NightClue>> nightClues = new HashMap<>();
     private static final int MAX_NIGHT_CLUES = 63;
     public record NightClue(int night, GameEvent event) {}
-    public record ChronicleEntry(int night, String key, Map<String, String> values) {}
+    public record ChronicleEntry(int night, String key, Map<String, String> values) {
+        public static ChronicleEntry visible(int night, String key, Map<?, ?> source) {
+            String field = switch (key) {
+                case "death.announced", "events.mayor", "events.raven", "events.individual", "events.reprieve-used" -> "player";
+                case "events.tribunal-finalists" -> "players";
+                case "events.council-grace" -> "minimum";
+                case "chronicle.vote-result" -> "result";
+                case "events.tribunal-open", "events.council-candles", "events.council-reprieve" -> "";
+                default -> null;
+            };
+            if (field == null || night < 0) return null;
+            if (field.isEmpty()) return new ChronicleEntry(night, key, Map.of());
+            if (!(source.get(field) instanceof String value) || value.isBlank() || value.length() > 512) return null;
+            return new ChronicleEntry(night, key, Map.of(field, value));
+        }
+    }
     private final ArrayDeque<ChronicleEntry> chronicle = new ArrayDeque<>();
     private static final int MAX_CHRONICLE_ENTRIES = 84;
     private final List<AuditRecord> auditTrail=new ArrayList<>();
@@ -655,14 +670,12 @@ public final class GameSession {
         return event;
     }
     private void recordPublicEvent(GameEvent event) {
-        var entry = switch (event.key()) {
-            case "death" -> new ChronicleEntry(night, "death.announced", Map.of("player", event.values().get("player")));
-            case "individual" -> new ChronicleEntry(night, "events.individual", Map.of("player", event.values().get("player")));
-            case "mayor", "raven", "tribunal-finalists", "tribunal-open",
-                 "council-candles", "council-grace", "council-reprieve", "reprieve-used" ->
-                    new ChronicleEntry(night, "events." + event.key(), event.values());
-            default -> null;
+        String key = switch (event.key()) {
+            case "death" -> "death.announced";
+            case "vote-results" -> "chronicle.vote-result";
+            default -> "events." + event.key();
         };
+        var entry = ChronicleEntry.visible(night, key, event.values());
         if (entry == null) return;
         chronicle.addFirst(entry);
         if (chronicle.size() > MAX_CHRONICLE_ENTRIES) chronicle.removeLast();

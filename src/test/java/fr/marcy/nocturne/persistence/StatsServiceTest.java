@@ -49,6 +49,17 @@ class StatsServiceTest {
         assertEquals(session.result().winners().contains(viewer), entry.won());
         assertEquals(1, stats.recentGames(viewer).size());
         assertTrue(stats.recentGames(UUID.randomUUID()).isEmpty());
+        assertEquals(session.sessionId(), entry.match());
+        var replay = stats.replay(viewer, entry.match());
+        assertTrue(replay.stream().anyMatch(row -> row.key().equals("death.announced")));
+        assertTrue(replay.stream().anyMatch(row -> row.key().equals("chronicle.vote-result")));
+        assertTrue(stats.replay(UUID.randomUUID(), entry.match()).isEmpty());
+        assertTrue(replay.stream().noneMatch(row -> row.values().containsKey("role") || row.values().containsKey("uuid")));
+        yaml.set("chronicles." + entry.match(), List.of(
+                Map.of("night", 1, "key", "events.inspect", "values", Map.of("role", "WEREWOLF")),
+                Map.of("night", 1, "key", "death.announced", "values", Map.of("player", "Habitant", "role", "WEREWOLF"))));
+        assertEquals(Map.of("player", "Habitant"), stats.replay(viewer, entry.match()).getFirst().values());
+        assertEquals(1, stats.replay(viewer, entry.match()).size());
         assertEquals(List.of(1), saves);
     }
 

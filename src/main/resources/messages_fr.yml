@@ -1,6 +1,8 @@
 prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> '
 cinematic:
   label: '<color:#6687C4><bold>NOCTURNE</bold></color>'
+chronicle:
+  vote-result: '<gray>À la clôture du scrutin : <result>.</gray>'
 panorama:
   landmark-title: '<color:#E5B95B><bold><place></bold></color>'
   landmark-subtitle: '<gray>Explorez le Val avant la partie.</gray>'

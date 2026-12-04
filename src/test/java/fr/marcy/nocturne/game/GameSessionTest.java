@@ -299,6 +299,32 @@ class GameSessionTest {
         assertTrue(game.chronicle().stream().anyMatch(entry -> entry.key().equals("events.tribunal-finalists")));
         assertTrue(game.chronicle().stream().noneMatch(entry -> entry.values().containsKey("role") || entry.values().containsKey("voter")));
     }
+
+    @Test void councilEventsHideCandleBallotsAndRequireLivingSupportForGrace() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, false, false, true).withExpressPace();
+        var game = lobby(8, rules);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.RAVEN, 1, RoleId.VILLAGER, 5));
+        UUID voter = role(game, RoleId.VILLAGER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        until(game, state -> state.night() == 2 && state.phase() == GamePhase.DAY_VOTE);
+        assertEquals(GameSession.CouncilEvent.CHANDELLES, game.councilEvent());
+        assertFalse(game.publicVote(true));
+        assertEquals(28, game.remainingSeconds());
+        game.drainEvents();
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        assertTrue(game.drainEvents().isEmpty());
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        until(game, state -> state.night() == 4 && state.turn() == NightTurn.RAVEN);
+        assertTrue(action(game, role(game, RoleId.RAVEN), ActionType.RAVEN, wolf));
+        phase(game, GamePhase.DAY_VOTE);
+        assertEquals(GameSession.CouncilEvent.GRACE, game.councilEvent());
+        assertEquals(3, game.graceMinimum());
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        assertEquals(3, game.voteCounts().get(wolf));
+        phase(game, GamePhase.NIGHT_TRANSITION);
+        assertTrue(game.participants().get(wolf).alive());
+        assertTrue(game.chronicle().stream().anyMatch(entry -> entry.key().equals("events.council-reprieve")));
+    }
     @Test void eightPlayerFullGameReturnsToLobbyWithoutCommands(){
         GameSession s=game(8);Set<UUID> wolves=new HashSet<>();s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).forEach(p->wolves.add(p.id()));
         for(UUID wolf:wolves){phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());}

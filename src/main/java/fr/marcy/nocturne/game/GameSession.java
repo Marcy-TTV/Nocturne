@@ -46,6 +46,8 @@ public final class GameSession {
     private int nightTurnIndex=-1;
     private UUID mayor,packVictim,whiteVictim,ravenTarget,pendingHunter,pendingSuccessor;
     private boolean electionRunoff;
+    public enum CouncilEvent { NONE, CHANDELLES, GRACE }
+    private CouncilEvent councilEvent = CouncilEvent.NONE;
     private GameResult result;
     private Snapshot paused,suspended;
     private Continuation continuation;
@@ -89,6 +91,11 @@ public final class GameSession {
     }
     public List<ChronicleEntry> chronicle() { return List.copyOf(chronicle); }
     public UUID ravenTarget(){return ravenTarget;}
+    public CouncilEvent councilEvent() { return councilEvent; }
+    public boolean publicVote(boolean configured) {
+        return configured && phase() != GamePhase.DAY_NOMINATION
+                && (phase() != GamePhase.DAY_VOTE || councilEvent != CouncilEvent.CHANDELLES);
+    }
     public GameResult result(){return result;}
     public Map<UUID,Participant> participants(){return Collections.unmodifiableMap(participants);}
     public List<Participant> alive(){return participants.values().stream().filter(Participant::alive).toList();}
@@ -277,7 +284,8 @@ public final class GameSession {
             return true;
         }
         if(votes.choice(actor)!=null)participants.get(actor).recordVote();
-        emit("vote",null,"voter",name(actor),"target",name(votes.choice(actor)));updateCollectiveDeadline();return true;
+        if (publicVote(true)) emit("vote",null,"voter",name(actor),"target",name(votes.choice(actor)));
+        updateCollectiveDeadline();return true;
     }
     private boolean packVote(UUID actor,List<UUID> targets){
         UUID previous = votes.choice(actor);
@@ -343,6 +351,7 @@ public final class GameSession {
         return witch.lifePotion() && packVictim != null && !packAttackWarded();
     }
     private void beginNight(){
+        councilEvent = CouncilEvent.NONE;
         night++;turn=null;nightTurnIndex=-1;acted.clear();protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();
         packVictim=null;whiteVictim=null;ravenTarget=null;votes=null;electionRunoff=false;
         enter(GamePhase.NIGHT_TRANSITION,rules.duration("night-transition"));
@@ -436,6 +445,11 @@ public final class GameSession {
     private void beginDiscussion() {
         votes = null;
         electionRunoff = false;
+        if (rules.councilEvents() && night >= 2 && night % 2 == 0) {
+            councilEvent = Math.floorMod(seed + night / 2, 2) == 0 ? CouncilEvent.CHANDELLES : CouncilEvent.GRACE;
+            if (councilEvent == CouncilEvent.CHANDELLES) emit("council-candles", null);
+            else emit("council-grace", null, "minimum", Integer.toString(graceMinimum()));
+        }
         int seconds = rules.duration("day-discussion");
         if (rules.tribunal() && alive().size() >= 4 && !rules.accelerated()) {
             seconds = Math.max(15, seconds - rules.nominationSeconds());
@@ -443,17 +457,36 @@ public final class GameSession {
         enter(GamePhase.DAY_DISCUSSION, seconds);
     }
     private void finishDayVote(){
-        publishVoteResults();
-        List<UUID> leaders=votes.leaders();
+        List<UUID> leaders = councilEvent == CouncilEvent.GRACE ? leadersWithQuorum() : votes.leaders();
+        publishVoteResults(leaders);
+        if (leaders.isEmpty() && councilEvent == CouncilEvent.GRACE) {
+            emit("council-reprieve", null);
+        }
         if(leaders.size()==1){beginResolution(List.of(new NightActionResolver.Death(leaders.getFirst(),DeathCause.PUBLIC_VOTE)),Continuation.NEXT_NIGHT);return;}
         if(leaders.size()>1&&alive(mayor)){
             electionRunoff=false;votes=new VoteManager(List.of(mayor),leaders);enter(GamePhase.TIE_BREAK,rules.duration("tie-break"));return;
         }
         beginNight();
     }
+    public int graceMinimum() { return Math.ceilDiv(alive().size(), 3); }
+
+    private List<UUID> leadersWithQuorum() {
+        Map<UUID, Long> support = votes.ballots().values().stream().collect(Collectors.groupingBy(
+                java.util.function.Function.identity(), Collectors.counting()));
+        int required = graceMinimum();
+        Map<UUID, Integer> totals = votes.totals();
+        int top = totals.entrySet().stream().filter(entry -> support.getOrDefault(entry.getKey(), 0L) >= required)
+                .mapToInt(Map.Entry::getValue).max().orElse(0);
+        if (top == 0) return List.of();
+        return totals.entrySet().stream().filter(entry -> entry.getValue() == top
+                && support.getOrDefault(entry.getKey(), 0L) >= required).map(Map.Entry::getKey).toList();
+    }
     private void publishVoteResults(){
+        publishVoteResults(votes.leaders());
+    }
+    private void publishVoteResults(List<UUID> qualified){
         String totals=votes.totals().entrySet().stream().map(e->name(e.getKey())+" : "+e.getValue()).collect(Collectors.joining(" · "));
-        String leaders=votes.leaders().stream().map(this::name).collect(Collectors.joining(", "));
+        String leaders=qualified.stream().map(this::name).collect(Collectors.joining(", "));
         emit("vote-results",null,"totals",totals,"result",leaders.isEmpty()?"aucune cible":leaders);
     }
     private UUID deterministicChoice(List<UUID> choices){
@@ -578,7 +611,7 @@ public final class GameSession {
         participants.values().removeIf(p->!p.connected());participants.values().forEach(Participant::reset);
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;
         protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();acted.clear();individualWinners.clear();hunterTriggered.clear();lastProtection.clear();lastProtectionNight.clear();
-        auditTrail.clear();nightClues.clear();chronicle.clear();random.setSeed(seed);
+        auditTrail.clear();nightClues.clear();chronicle.clear();councilEvent=CouncilEvent.NONE;random.setSeed(seed);
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
     private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}
@@ -602,7 +635,8 @@ public final class GameSession {
         var entry = switch (event.key()) {
             case "death" -> new ChronicleEntry(night, "death.announced", Map.of("player", event.values().get("player")));
             case "individual" -> new ChronicleEntry(night, "events.individual", Map.of("player", event.values().get("player")));
-            case "mayor", "raven", "tribunal-finalists", "tribunal-open" ->
+            case "mayor", "raven", "tribunal-finalists", "tribunal-open",
+                 "council-candles", "council-grace", "council-reprieve" ->
                     new ChronicleEntry(night, "events." + event.key(), event.values());
             default -> null;
         };

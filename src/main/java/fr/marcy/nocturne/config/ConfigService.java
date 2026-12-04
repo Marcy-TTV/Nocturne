@@ -180,8 +180,9 @@ public final class ConfigService implements AutoCloseable {
         Map<String, Integer> timers = new LinkedHashMap<>();
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
-        return new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
-                false, false, bool("night-tactics", false), bool("tribunal", false));
+        GameRules rules = new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
+                false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false));
+        return bool("express-pace", false) ? rules.withExpressPace() : rules;
     }
 
     /** Called only by the connected-test launcher, after validating its roster. */
@@ -228,7 +229,7 @@ public final class ConfigService implements AutoCloseable {
             overrides.put(key, number.intValue());
         }
         return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(),
-                true, normal.devMode(), normal.nightTactics(), normal.tribunal());
+                true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents());
     }
 
     public Map<RoleId, Integer> presetRoles(int size) {

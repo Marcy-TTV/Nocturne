@@ -17,6 +17,8 @@ reveal-dead-roles: true
 # Variante : le Salvateur préserve la potion de vie et le Corbeau avertit sa cible à l’aube.
 night-tactics: false
 tribunal: false
+council-events: false
+express-pace: false
 sounds: true
 soundtrack-volume: 75
 effects-intensity: 1

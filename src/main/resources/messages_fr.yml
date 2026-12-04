@@ -99,6 +99,9 @@ chat:
   spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
   muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
 events:
+  council-candles: '<color:#B4A7E8>Les Chandelles s’éteignent. Les bulletins du scrutin restent secrets jusqu’à la clôture.</color>'
+  council-grace: '<color:#E8BB77>La Grâce du village est proclamée. Une condamnation requiert au moins <minimum> bulletins de vivants.</color>'
+  council-reprieve: '<color:#E8BB77>La Grâce est accordée. Aucune cible ne réunit assez de bulletins.</color>'
   tribunal-finalists: '<color:#E8BB77>Le Tribunal retient <players> pour le scrutin.</color>'
   tribunal-open: '<gray>Le Tribunal laisse le scrutin ouvert à tous les vivants.</gray>'
   inspect: '<color:#B78BE6>Les étoiles révèlent que <target> est <role>.</color>'

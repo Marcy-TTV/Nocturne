@@ -15,7 +15,8 @@ public record GameRules(
         boolean accelerated,
         boolean devMode,
         boolean nightTactics,
-        boolean tribunal) {
+        boolean tribunal,
+        boolean councilEvents) {
     public static final String ACCELERATED_TEST_PROPERTY = "nocturne.acceleratedTest";
 
     private static final Map<String, Integer> DEFAULTS = Map.ofEntries(
@@ -90,6 +91,22 @@ public record GameRules(
         this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics, false);
     }
 
+    public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds,
+                     boolean accelerated, boolean devMode, boolean nightTactics, boolean tribunal) {
+        this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics, tribunal, false);
+    }
+
+    public GameRules withExpressPace() {
+        Map<String, Integer> tempo = new LinkedHashMap<>(timers);
+        Map.ofEntries(Map.entry("role-reveal", 8), Map.entry("night-transition", 4),
+                Map.entry("dawn", 4), Map.entry("day-discussion", 42), Map.entry("mayor-election", 22),
+                Map.entry("day-vote", 28), Map.entry("pack", 16), Map.entry("witch", 12),
+                Map.entry("tie-break", 12), Map.entry("game-end", 10))
+                .forEach((phase, limit) -> tempo.computeIfPresent(phase, (key, original) -> Math.min(original, limit)));
+        return new GameRules(tempo, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics,
+                tribunal, councilEvents);
+    }
+
     public int nominationSeconds() {
         return accelerated ? Math.min(duration("day-vote"), 10) : Math.clamp(duration("day-vote") / 3, 12, 25);
     }
@@ -129,7 +146,8 @@ public record GameRules(
                 }
             }
         }
-        return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode, nightTactics, tribunal);
+        return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode, nightTactics,
+                tribunal, councilEvents);
     }
 
     private static Map<String, Integer> fastTimers() {

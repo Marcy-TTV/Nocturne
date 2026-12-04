@@ -248,6 +248,11 @@ public final class PlayerMenu {
                 ? "S’abstenir pour ce scrutin." : "Valider sans utiliser de pouvoir."), e -> {
             if (controller.current(game, token)) controller.pass(player, token);
         }).botControl("pass", 22);
+        if (game.phase() == GamePhase.DAY_VOTE && game.councilEvent() == GameSession.CouncilEvent.GRACE) {
+            menu.button(15, Material.BELL, "La Grâce du village",
+                    List.of(game.graceMinimum() + " bulletins de vivants pour qu’une cible puisse être condamnée.",
+                            "Les deux voix du Corbeau s’ajoutent ensuite au classement."), null);
+        }
         Participant playerState = game.participants().get(player.getUniqueId());
         if (game.turn() == NightTurn.WITCH && playerState != null && playerState.alive()
                 && playerState.role() == RoleId.WITCH && game.packAttackWarded()) {
@@ -282,8 +287,7 @@ public final class PlayerMenu {
         if (!controller.current(game, token)) return;
         GuiMenu menu = controller.inventory(36, actionLabel(game, action)).botView("targets:" + action + ":" + selected);
         boolean showCounts = action == ActionType.PACK_VOTE
-                || action == ActionType.VOTE && game.phase() != GamePhase.DAY_NOMINATION
-                    && controller.config().bool("public-vote", true);
+                || action == ActionType.VOTE && game.publicVote(controller.config().bool("public-vote", true));
         var counts = showCounts ? game.voteCounts() : Map.<UUID, Integer>of();
         int slot = 0;
         for (UUID target : game.eligibleTargets(player.getUniqueId(), action)) {

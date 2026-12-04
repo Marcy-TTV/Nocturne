@@ -141,6 +141,8 @@ public final class AdminMenu {
             if (count < 6 || count > 24) { messages.send(player, Component.text("Il faut de 6 à 24 participants.")); return; }
             preset(count); roles(player);
         }));
+        toggle(menu, player, 37, "council-events", "Veillées du Val", false, () -> roles(player));
+        toggle(menu, player, 39, "express-pace", "Tempo express", false, () -> roles(player));
         menu.open(player);
     }
     private void preset(int size) {

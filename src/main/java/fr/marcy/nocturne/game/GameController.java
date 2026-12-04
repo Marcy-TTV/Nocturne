@@ -472,7 +472,7 @@ public final class GameController implements PlayerMenu.Context {
         submit(actor,ActionType.VOTE,List.of(target),session.token());
     }
     public boolean canPublicVote(UUID actor) {
-        return session.phase() != GamePhase.DAY_NOMINATION && session.availableActions(actor).contains(ActionType.VOTE);
+        return session.publicVote(true) && session.availableActions(actor).contains(ActionType.VOTE);
     }
     public boolean managed(UUID id) { return snapshots.containsKey(id); }
     public boolean seated(UUID id) { Participant p = session.participants().get(id); return !lobby() && session.phase() != GamePhase.GAME_END && p != null && p.alive() && p.connected(); }
@@ -638,7 +638,7 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         if (phase == GamePhase.DAY_VOTE && announcements.firstAnnouncement(GamePhase.DAY_VOTE)) {
-            String votingMode = config.bool("public-vote", true) ? "vote.open-ballots" : "vote.secret-ballots";
+            String votingMode = session.publicVote(config.bool("public-vote", true)) ? "vote.open-ballots" : "vote.secret-ballots";
             atmosphere.play(Scene.VOTE, session.remainingSeconds());
             for (Player player : viewers) {
                 messages.cinematic(player,"vote.title","vote.subtitle",Map.of(),session.remainingSeconds());
@@ -712,7 +712,8 @@ public final class GameController implements PlayerMenu.Context {
         if (privateClockViewers.remove(player.getUniqueId()) && player.isOnline()) player.sendActionBar(Component.empty());
     }
     private void updateHolograms() {
-        boolean publicVote = config.bool("public-vote",true) && (session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK);
+        boolean publicVote = session.publicVote(config.bool("public-vote",true))
+                && (session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK);
         if (!publicVote) { clearDisplays(); return; }
         Map<UUID,Integer> counts = session.voteCounts();
         displays.entrySet().removeIf(entry -> {

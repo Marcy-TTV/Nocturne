@@ -33,6 +33,7 @@ public final class PresetYaml {
         rules.set("dev-mode", preset.rules().devMode());
         if (preset.rules().nightTactics()) rules.set("night-tactics", true);
         if (preset.rules().tribunal()) rules.set("tribunal", true);
+        if (preset.rules().councilEvents()) rules.set("council-events", true);
         rules.createSection("timers", preset.rules().timers());
     }
 
@@ -49,14 +50,16 @@ public final class PresetYaml {
         boolean devMode = ruleSection.contains("dev-mode") ? bool(ruleSection, "dev-mode") : minimum < 6;
         boolean nightTactics = ruleSection.contains("night-tactics") && bool(ruleSection, "night-tactics");
         boolean tribunal = ruleSection.contains("tribunal") && bool(ruleSection, "tribunal");
+        boolean councilEvents = ruleSection.contains("council-events") && bool(ruleSection, "council-events");
         GameRules rules;
         if (ruleSection.contains("accelerated")) {
-            rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics, tribunal);
+            rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics,
+                    tribunal, councilEvents);
         } else {
             try {
-                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal);
+                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal, councilEvents);
             } catch (IllegalArgumentException normalRulesError) {
-                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal);
+                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal, councilEvents);
             }
         }
         return SimulationPreset.builder()

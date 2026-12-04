@@ -76,6 +76,6 @@ Les recettes Paper utilisent de véritables clients TCP sans rendu, des chronos 
 
 ### Contrôles et vérifications manuelles
 
-Le client officiel Java 26.3 s’est connecté à l’instance authentifiée, a chargé le pack puis ouvert le Journal, son plan et le conseil. Les vues du conseil de jour et de nuit sont des captures F2 de cette instance, conservées dans `%LOCALAPPDATA%\Nocturne-V9-Paper\recette`. L’instance de test a aussi lancé une partie classique depuis le client officiel avec un joueur humain et onze bots. Le refus du pack a permis d’exercer le repli vanilla.
+Le client officiel Java 26.3 s’est connecté à l’instance authentifiée, a chargé le pack puis ouvert le Journal, son plan et le conseil. Les vues du conseil de jour et de nuit sont des captures F2 de cette instance, conservées dans `%LOCALAPPDATA%\Nocturne-V9-Paper\recette`. La partie classique lancée via le second lanceur avec un joueur humain et onze bots s’est achevée sur une victoire de la Meute, puis le joueur a retrouvé l’accueil. Le refus du pack a permis d’exercer le repli vanilla.
 
 Une session réunissant 24 personnes et l’écoute subjective de toute la bande-son sur leurs postes restent à vérifier.

@@ -299,7 +299,7 @@ public final class GameController implements PlayerMenu.Context {
         }
         Participant previous = session.participants().get(id);
         boolean rejoining = previous != null && !previous.connected();
-        boolean needsSeat = rejoining && previous.alive() && !lobby() && session.phase() != GamePhase.GAME_END;
+        boolean needsSeat = rejoining && session.publiclyAlive(id) && !lobby() && session.phase() != GamePhase.GAME_END;
         if (needsSeat) {
             if (!rejoinAtSeat(session, player, seats.get(id))) {
                 restore(player);
@@ -311,7 +311,7 @@ public final class GameController implements PlayerMenu.Context {
         giveJournal(player);
         Participant participant = session.participants().get(id);
         if (!lobby()) {
-            if (participant != null && participant.alive()) {
+            if (participant != null && session.publiclyAlive(id)) {
                 Location seat = seats.get(id);
                 if (!needsSeat && seat != null) player.teleport(seat);
                 player.setGameMode(GameMode.ADVENTURE);
@@ -594,7 +594,11 @@ public final class GameController implements PlayerMenu.Context {
         return session.publicVote(true) && session.availableActions(actor).contains(ActionType.VOTE);
     }
     public boolean managed(UUID id) { return snapshots.containsKey(id); }
-    public boolean seated(UUID id) { Participant p = session.participants().get(id); return !lobby() && session.phase() != GamePhase.GAME_END && p != null && p.alive() && p.connected(); }
+    public boolean seated(UUID id) { return seated(session, id); }
+    static boolean seated(GameSession game, UUID id) {
+        Participant player = game.participants().get(id);
+        return game.active() && player != null && game.publiclyAlive(id) && player.connected();
+    }
     public boolean debateOpen() { return debateRoaming && session.phase() == GamePhase.DAY_DISCUSSION; }
     public boolean canWalkDuringDebate(Location destination) {
         return debateOpen() && arena.allowsDebateWalk(destination);
@@ -894,18 +898,18 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void updateVisibility() {
         var players = audience();
-        Map<UUID, Participant> participants = session.participants();
-        boolean inLobby = lobby(), hidden = nightHidden();
         for (Player viewer : players) {
-            Participant observer = participants.get(viewer.getUniqueId());
-            boolean livingViewer = observer != null && observer.alive();
             for (Player other : players) {
                 if (viewer == other) continue;
-                Participant target = participants.get(other.getUniqueId());
-                boolean hide = !inLobby && livingViewer && (hidden || target == null || !target.alive());
+                boolean hide = hiddenFrom(session, viewer.getUniqueId(), other.getUniqueId());
                 if (hide) viewer.hidePlayer(plugin,other); else viewer.showPlayer(plugin,other);
             }
         }
+    }
+    static boolean hiddenFrom(GameSession game, UUID viewer, UUID target) {
+        boolean inLobby = game.phase() == GamePhase.IDLE || game.phase() == GamePhase.LOBBY;
+        return !inLobby && game.publiclyAlive(viewer)
+                && (game.nightHidden() || !game.publiclyAlive(target));
     }
     private void updateClock() {
         GamePhase phase = session.phase();

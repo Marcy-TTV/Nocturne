@@ -360,10 +360,10 @@ public final class AdminMenu {
         boolean officialProfile = config.ruleProfile() == RuleProfile.THIERCELIEUX;
         String[] keys = timerKeys(config.ruleProfile()).toArray(String[]::new);
         String[] labels = officialProfile
-                ? new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Électorat du Bouc", "Fin de partie"}
+                ? new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Renard", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Électorat du Bouc", "Fin de partie"}
                 : new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Fin de partie"};
         int[] defaults = officialProfile
-                ? new int[]{12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 25, 20}
+                ? new int[]{12, 8, 15, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 25, 20}
                 : new int[]{12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 20};
         for (int i = 0; i < keys.length; i++) {
             String key = keys[i]; String label = labels[i]; String configKey = key.equals("HUNTER") ? "shoot" : key.toLowerCase(java.util.Locale.ROOT).replace('_', '-'); int fallback = defaults[i];
@@ -396,7 +396,10 @@ public final class AdminMenu {
         var keys = new ArrayList<>(List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK",
                 "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION", "DAY_VOTE",
                 "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END"));
-        if (profile == RuleProfile.THIERCELIEUX) keys.add(keys.size() - 1, "SCAPEGOAT");
+        if (profile == RuleProfile.THIERCELIEUX) {
+            keys.add(keys.indexOf("SEER") + 1, "FOX");
+            keys.add(keys.size() - 1, "SCAPEGOAT");
+        }
         return List.copyOf(keys);
     }
 

@@ -36,6 +36,18 @@ class GameRulesTest {
     }
 
     @Test
+    void foxChoiceHasBoundedConfigurableDeadlineAndPreservesExplicitRecipeOverrides() {
+        assertEquals(15, GameRules.defaults().duration("fox"));
+        assertEquals(2, GameRules.acceleratedDefaults().duration("fox"));
+        assertEquals(42, new GameRules(Map.of("fox", 42), 6, 60).duration("fox"));
+        assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of("fox", 4), 6, 60));
+        assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of("fox", 61), 6, 60));
+        assertEquals(4, GameRules.acceleratedDefaults().withConnectedBotMinimums(Set.of()).duration("fox"));
+        assertEquals(1, new GameRules(Map.of("fox", 1), 6, 5, true)
+                .withConnectedBotMinimums(Set.of("fox")).duration("fox"));
+    }
+
+    @Test
     void accelerationJvmPropertyCannotAlterOrdinaryRules() {
         String key = GameRules.ACCELERATED_TEST_PROPERTY;
         String previous = System.getProperty(key);

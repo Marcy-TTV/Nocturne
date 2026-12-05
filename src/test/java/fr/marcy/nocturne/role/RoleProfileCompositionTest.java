@@ -19,7 +19,10 @@ class RoleProfileCompositionTest {
             RoleId.DEVOTED_SERVANT, RoleId.COMEDIAN, RoleId.WILD_CHILD, RoleId.WOLF_DOG,
             RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN, RoleId.GYPSY, RoleId.COLOSSUS,
             RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER);
-    private static final List<RoleId> PLAYABLE_V10_ROLES = List.of(RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT);
+    private static final List<RoleId> PLAYABLE_V10_ROLES = List.of(
+            RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.REVEALED_VILLAGER,
+            RoleId.TWO_SISTERS, RoleId.THREE_BROTHERS, RoleId.FOX, RoleId.BEAR_TAMER,
+            RoleId.RUSTY_SWORD_KNIGHT);
     private final RoleAssignmentService classic = new RoleAssignmentService();
     private final RoleAssignmentService official = new RoleAssignmentService(RuleProfile.THIERCELIEUX);
 
@@ -28,7 +31,7 @@ class RoleProfileCompositionTest {
         var thiercelieux = new RoleRegistry(RuleProfile.THIERCELIEUX);
         assertEquals(RuleProfile.CLASSIC, legacy.profile());
         assertEquals(10, legacy.all().size());
-        assertEquals(11, thiercelieux.all().size());
+        assertEquals(17, thiercelieux.all().size());
         assertTrue(legacy.playable(RoleId.RAVEN));
         assertTrue(thiercelieux.supports(RoleId.RAVEN));
         assertFalse(thiercelieux.playable(RoleId.RAVEN)); // Official buildings are not implemented yet.
@@ -52,9 +55,14 @@ class RoleProfileCompositionTest {
         assertEquals("Idiot du Village", thiercelieux.get(RoleId.IDIOT).frenchName());
     }
 
-    @Test void eachNewRoleIsRejectedInClassicAndAcceptedExactlyOnceInOfficial() {
+    @Test void eachNewRoleIsRejectedInClassicAndAcceptedAtItsRequiredCountInOfficial() {
         for (RoleId role : NEW_ROLES) {
-            var counts = Map.of(RoleId.WEREWOLF, 1, role, 1, RoleId.VILLAGER, 4);
+            int amount = switch (role) {
+                case TWO_SISTERS -> 2;
+                case THREE_BROTHERS -> 3;
+                default -> 1;
+            };
+            var counts = Map.of(RoleId.WEREWOLF, 1, role, amount, RoleId.VILLAGER, 5 - amount);
             var officialErrors = official.validate(counts, 6, 6);
             if (PLAYABLE_V10_ROLES.contains(role)) assertTrue(officialErrors.isEmpty(), role::name);
             else assertTrue(officialErrors.stream().anyMatch(error -> error.contains("pas encore disponible")), role::name);
@@ -138,10 +146,30 @@ class RoleProfileCompositionTest {
                 .stream().anyMatch(error -> error.contains("deux fois")));
         assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.THREE_BROTHERS, 2, RoleId.VILLAGER, 3), 6, 6)
                 .stream().anyMatch(error -> error.contains("trois fois")));
-        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.TWO_SISTERS, 2, RoleId.VILLAGER, 3), 6, 6)
-                .stream().anyMatch(error -> error.contains("pas encore disponible")));
-        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.THREE_BROTHERS, 3, RoleId.VILLAGER, 2), 6, 6)
-                .stream().anyMatch(error -> error.contains("pas encore disponible")));
+        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.TWO_SISTERS, 2, RoleId.VILLAGER, 3), 6, 6).isEmpty());
+        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.THREE_BROTHERS, 3, RoleId.VILLAGER, 2), 6, 6).isEmpty());
+        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.TWO_SISTERS, 4, RoleId.VILLAGER, 1), 6, 6)
+                .stream().anyMatch(error -> error.contains("deux fois")));
+        assertTrue(official.validate(Map.of(RoleId.WEREWOLF, 1, RoleId.THREE_BROTHERS, 4, RoleId.VILLAGER, 1), 6, 6)
+                .stream().anyMatch(error -> error.contains("trois fois")));
+    }
+
+    @Test void lotTwoAssignmentRetainsWholeSiblingGroupsAndPinnedCards() {
+        var players = players(12);
+        var counts = Map.of(RoleId.WEREWOLF, 1, RoleId.REVEALED_VILLAGER, 1, RoleId.TWO_SISTERS, 2,
+                RoleId.THREE_BROTHERS, 3, RoleId.FOX, 1, RoleId.BEAR_TAMER, 1,
+                RoleId.RUSTY_SWORD_KNIGHT, 1, RoleId.VILLAGER, 2);
+        var pinned = Map.of(players.get(0), RoleId.TWO_SISTERS, players.get(1), RoleId.THREE_BROTHERS,
+                players.get(2), RoleId.REVEALED_VILLAGER);
+        assertTrue(official.validate(counts, 12, 6).isEmpty());
+        for (long seed : new long[]{0, 781, Long.MIN_VALUE}) {
+            var assigned = official.assign(players, counts, seed, pinned);
+            assertEquals(assigned, official.assign(players, counts, seed, pinned));
+            pinned.forEach((player, role) -> assertEquals(role, assigned.get(player)));
+            counts.forEach((role, count) -> assertEquals(count.longValue(),
+                    assigned.values().stream().filter(role::equals).count()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> classic.assign(players, counts, 781, pinned));
     }
 
     private static List<UUID> players(int count) {

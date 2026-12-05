@@ -434,15 +434,7 @@ public final class PlayerMenu {
             if (values.containsKey("role")) {
                 values.put("role", controller.messages().roleName(RoleId.valueOf(values.get("role"))));
             }
-            var marker = switch (event.key()) {
-                case "inspect" -> Material.ENDER_EYE;
-                case "lovers" -> Material.PINK_DYE;
-                case "guard-intercepted" -> Material.SHIELD;
-                case "potion-life", "witch-warded" -> Material.HONEY_BOTTLE;
-                case "potion-death" -> Material.POTION;
-                case "raven-marked", "raven-warning" -> Material.FEATHER;
-                default -> Material.PAPER;
-            };
+            var marker = clueIcon(event.key());
             var message = controller.messages().text("events." + event.key(), values);
             var plain = PlainTextComponentSerializer.plainText().serialize(message);
             menu.button(index - first, marker, "Nuit " + clue.night(), List.of(plain), null);
@@ -454,6 +446,20 @@ public final class PlayerMenu {
         if (end < clues.size()) menu.button(23, Material.ARROW, "Notes plus anciennes", List.of(), e -> openClues(player, game, page + 1));
         menu.button(18, Material.ARROW, "Retour", List.of(), e -> open(player));
         menu.open(player);
+    }
+
+    static Material clueIcon(String event) {
+        return switch (event) {
+            case "inspect" -> Material.ENDER_EYE;
+            case "lovers" -> Material.PINK_DYE;
+            case "guard-intercepted" -> Material.SHIELD;
+            case "potion-life", "witch-warded" -> Material.HONEY_BOTTLE;
+            case "potion-death" -> Material.POTION;
+            case "raven-marked", "raven-warning" -> Material.FEATHER;
+            case "fox-result" -> Material.SWEET_BERRIES;
+            case "siblings" -> Material.OAK_SAPLING;
+            default -> Material.PAPER;
+        };
     }
 
     static List<String> statusLore(GameSession game, UUID viewer, String phaseName) {
@@ -499,13 +505,18 @@ public final class PlayerMenu {
     }
     public void participants(Player player) {
         GuiMenu menu = controller.inventory(36, "Le village"); int slot = 0;
-        for (Participant participant : controller.session().participants().values()) {
-            String status = controller.lobby() ? (participant.ready() ? "Prêt" : "En préparation") : (participant.alive() ? "Vivant" : "Spectateur");
+        GameSession game = controller.session();
+        for (Participant participant : game.participants().values()) {
+            String status = participantStatus(game, participant, controller.lobby());
             menu.button(slot++, head(participant.id(), participant.name(), List.of(status, participant.connected() ? "Connecté" : "Emplacement réservé")), null);
         }
         menu.button(27, Material.ARROW, "Retour", List.of(), e -> open(player));
 
         menu.open(player);
+    }
+    static String participantStatus(GameSession game, Participant participant, boolean lobby) {
+        if (lobby) return participant.ready() ? "Prêt" : "En préparation";
+        return game.publiclyAlive(participant.id()) ? "Vivant" : "Spectateur";
     }
     public void rules(Player player) {
         GuiMenu menu = controller.inventory(27, "Les règles de Nocturne");
@@ -702,6 +713,7 @@ public final class PlayerMenu {
             case CUPID -> List.of("Choisissez deux personnes distinctes.");
             case PROTECT -> List.of("Changez de cible chaque nuit.");
             case INSPECT -> List.of("Vous seul voyez l’identité.");
+            case FOX_SNIFF -> List.of("Choisissez le centre du trio à flairer.", "Vous seul recevez le résultat.");
             case WHITE_KILL -> List.of("Choisissez un autre Loup.");
             case HEAL -> List.of("Sauver " + game.name(game.wolfVictim()) + ".");
             case POISON -> List.of("Le poison traverse les protections.");
@@ -869,12 +881,7 @@ public final class PlayerMenu {
     private void confirm(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> targets) {
         if (!controller.current(game, token) || !game.availableActions(player.getUniqueId()).contains(action)) return;
         var choice = List.copyOf(targets);
-        String names = choice.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
-        String decision = switch (action) {
-            case DEFY_RAVEN -> "Annuler les deux voix du Corbeau en renonçant à votre bulletin.";
-            case HEAL -> "Sauver " + game.name(game.wolfVictim()) + " avec votre potion de vie.";
-            default -> names;
-        };
+        String decision = confirmationText(game, action, choice);
         JavaPlugin plugin = controller.dialogPlugin();
         if (!controller.clientBot(player) && plugin != null) {
             showActionDialog(plugin, player, game, token, action, choice, decision);
@@ -886,6 +893,16 @@ public final class PlayerMenu {
                 e -> submitConfirmation(player, game, token, action, choice)).botControl("confirm", 11);
         menu.button(15, Material.RED_DYE, "Annuler", List.of(), e -> actions(player)).botControl("back", 15);
         menu.open(player);
+    }
+
+    static String confirmationText(GameSession game, ActionType action, List<UUID> choice) {
+        return switch (action) {
+            case DEFY_RAVEN -> "Annuler les deux voix du Corbeau en renonçant à votre bulletin.";
+            case HEAL -> "Sauver " + game.name(game.wolfVictim()) + " avec votre potion de vie.";
+            case FOX_SNIFF -> "Flairer : " + game.foxTrio(choice.getFirst()).stream().map(game::name)
+                    .collect(java.util.stream.Collectors.joining(", ")) + ".";
+            default -> choice.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
+        };
     }
 
     private void showActionDialog(JavaPlugin plugin, Player player, GameSession game, ActionToken token,
@@ -991,6 +1008,7 @@ public final class PlayerMenu {
     }
     static String label(ActionType action) { return switch (action) {
         case VOTE -> "Voter"; case CUPID -> "Lier deux Amoureux"; case PROTECT -> "Protéger"; case INSPECT -> "Observer les étoiles";
+        case FOX_SNIFF -> "Flairer un trio";
         case PACK_VOTE -> "Vote de la meute"; case WHITE_KILL -> "Trahir un Loup"; case HEAL -> "Potion de vie";
         case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
         case REPRIEVE -> "Accorder le sursis";
@@ -998,7 +1016,8 @@ public final class PlayerMenu {
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
-        case INSPECT -> Material.ENDER_EYE; case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
+        case INSPECT -> Material.ENDER_EYE; case FOX_SNIFF -> Material.SWEET_BERRIES;
+        case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
         case POISON -> Material.POTION; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
         case REPRIEVE -> Material.GOLD_NUGGET;
         case DEFY_RAVEN -> Material.SHEARS; case ELECTORATE -> Material.WRITABLE_BOOK;

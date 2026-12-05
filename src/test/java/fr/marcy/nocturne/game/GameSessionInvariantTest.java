@@ -41,6 +41,7 @@ class GameSessionInvariantTest {
         }
         EnumSet<ActionType> classicActions = EnumSet.allOf(ActionType.class);
         classicActions.remove(ActionType.ELECTORATE);
+        classicActions.remove(ActionType.FOX_SNIFF);
         assertEquals(classicActions, exercised);
         assertTrue(observed.containsAll(Set.of("disconnect", "reconnect", "death", "return-lobby", "tribunal-finalists")));
     }

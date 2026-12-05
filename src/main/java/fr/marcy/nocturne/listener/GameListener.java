@@ -2,9 +2,11 @@ package fr.marcy.nocturne.listener;
 
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.player.Participant;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -171,7 +173,7 @@ public final class GameListener implements Listener {
             whisper(sender, source, body.substring(1).strip());
             return;
         }
-        boolean dead = !controller.lobby() && (source == null || !source.alive());
+        boolean dead = spectatorChat(session, sender.getUniqueId());
         boolean wolves = packChat(session.phase(), session.turn(), source);
         if (session.phase() == GamePhase.DAY_DEFENSE && !dead && !session.canPlead(sender.getUniqueId())) {
             controller.messages().send(sender, "chat.defense-floor");
@@ -190,7 +192,7 @@ public final class GameListener implements Listener {
         for (Player recipient : Bukkit.getOnlinePlayers()) {
             if (!controller.managed(recipient.getUniqueId())) continue;
             Participant target = session.participants().get(recipient.getUniqueId());
-            if (dead && target != null && target.alive()) continue;
+            if (dead && !spectatorChat(session, recipient.getUniqueId())) continue;
             if (wolves && !livingWolf(target)) continue;
             controller.messages().send(recipient, text);
         }
@@ -229,6 +231,11 @@ public final class GameListener implements Listener {
 
     static boolean packChat(GamePhase phase, NightTurn turn, Participant source) {
         return phase == GamePhase.NIGHT_ACTIONS && turn == NightTurn.PACK && livingWolf(source);
+    }
+
+    static boolean spectatorChat(GameSession game, UUID player) {
+        return game.phase() != GamePhase.IDLE && game.phase() != GamePhase.LOBBY
+                && !game.publiclyAlive(player);
     }
 
     private static boolean livingWolf(Participant player) {

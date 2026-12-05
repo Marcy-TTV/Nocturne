@@ -1,6 +1,6 @@
 package fr.marcy.nocturne.game;
 public enum ActionType {
-    VOTE, CUPID, PROTECT, INSPECT, PACK_VOTE, WHITE_KILL, HEAL, POISON, RAVEN, SHOOT, SUCCESSOR, REPRIEVE, DEFY_RAVEN, ELECTORATE;
+    VOTE, CUPID, PROTECT, INSPECT, PACK_VOTE, WHITE_KILL, HEAL, POISON, RAVEN, SHOOT, SUCCESSOR, REPRIEVE, DEFY_RAVEN, ELECTORATE, FOX_SNIFF;
 
     public int targetCount() {
         return switch (this) {

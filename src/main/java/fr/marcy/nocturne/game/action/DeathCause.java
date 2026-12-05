@@ -1,2 +1,2 @@
 package fr.marcy.nocturne.game.action;
-public enum DeathCause { PUBLIC_VOTE, PACK, WHITE_WOLF, POISON, HUNTER, HEARTBREAK, ABANDON }
+public enum DeathCause { PUBLIC_VOTE, PACK, WHITE_WOLF, POISON, HUNTER, HEARTBREAK, ABANDON, RUST }

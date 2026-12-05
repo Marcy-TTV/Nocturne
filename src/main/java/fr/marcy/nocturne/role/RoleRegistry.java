@@ -12,7 +12,9 @@ public final class RoleRegistry {
     private static final EnumSet<RoleId> IMPLEMENTED = EnumSet.of(
             RoleId.VILLAGER, RoleId.WEREWOLF, RoleId.SEER, RoleId.WITCH, RoleId.GUARD,
             RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF, RoleId.JESTER,
-            RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT);
+            RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.REVEALED_VILLAGER,
+            RoleId.TWO_SISTERS, RoleId.THREE_BROTHERS, RoleId.FOX, RoleId.BEAR_TAMER,
+            RoleId.RUSTY_SWORD_KNIGHT);
     private final Map<RoleId, Role> roles = new EnumMap<>(RoleId.class);
     private final RuleProfile profile;
 

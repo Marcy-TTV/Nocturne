@@ -357,6 +357,7 @@ public final class BotPolicy {
                 yield ally ? 0 : herd;
             }
             case ELECTORATE -> 0;
+            default -> throw new IllegalArgumentException("La simulation reste limitée au profil Classique : " + action);
         };
     }
 
@@ -469,6 +470,7 @@ public final class BotPolicy {
             case CUPID, PACK_VOTE, HEAL, POISON, WHITE_KILL -> night - 1;
             case PROTECT, INSPECT, RAVEN, SHOOT, SUCCESSOR, REPRIEVE, DEFY_RAVEN, ELECTORATE -> night + seat - 2;
             case VOTE -> phase == GamePhase.MAYOR_ELECTION ? seat - 1 : night;
+            default -> throw new IllegalArgumentException("La simulation reste limitée au profil Classique : " + action);
         };
         return candidates.get(Math.floorMod(offset, candidates.size()));
     }

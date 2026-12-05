@@ -1,11 +1,14 @@
 package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.role.RoleAssignmentService;
+import fr.marcy.nocturne.role.RoleId;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
@@ -71,6 +74,68 @@ class ArenaSeatingTest {
         assertEquals(assignedRole, participant.role());
         assertEquals(seat, position.get());
         assertEquals(1, game.drainEvents().stream().filter(event -> event.key().equals("reconnect")).count());
+    }
+
+    @Test
+    void aConcealedRustDeathKeepsItsSeatAndNightBlindnessUntilDawnIncludingOnReconnect() {
+        GameSession game = knightAttack();
+        UUID living = new UUID(0, 3), knight = new UUID(0, 5);
+        until(game, current -> current.night() == 2 && current.phase() == GamePhase.NIGHT_TRANSITION);
+
+        assertFalse(game.participants().get(returning).alive());
+        assertTrue(game.publiclyAlive(returning));
+        assertTrue(GameController.seated(game, returning));
+        assertTrue(GameController.hiddenFrom(game, returning, living));
+        assertFalse(GameController.hiddenFrom(game, knight, living));
+        assertTrue(game.availableActions(returning).isEmpty());
+
+        assertTrue(game.pause());
+        assertTrue(GameController.seated(game, returning));
+        assertTrue(GameController.hiddenFrom(game, returning, living));
+        assertTrue(game.resume());
+
+        game.disconnect(returning);
+        assertFalse(GameController.seated(game, returning));
+        var position = new AtomicReference<>(lobby);
+        assertFalse(GameController.rejoinAtSeat(game, player(position, true), seat));
+        assertFalse(game.participants().get(returning).connected());
+        assertTrue(GameController.rejoinAtSeat(game, player(position, false), seat));
+        assertEquals(seat, position.get());
+        assertFalse(game.participants().get(returning).alive());
+        assertTrue(GameController.seated(game, returning));
+        assertTrue(GameController.hiddenFrom(game, returning, living));
+
+        until(game, current -> current.night() == 2 && current.phase() == GamePhase.DAWN);
+        assertFalse(GameController.seated(game, returning));
+        assertFalse(GameController.hiddenFrom(game, returning, living));
+        assertTrue(GameController.hiddenFrom(game, living, returning));
+    }
+
+    private GameSession knightAttack() {
+        var game = new GameSession(GameRules.acceleratedDefaults()
+                .withRuleProfile(RuleProfile.THIERCELIEUX), 9041L);
+        UUID knight = new UUID(0, 5), otherWolf = new UUID(0, 8);
+        for (int index = 1; index <= 10; index++) {
+            UUID id = new UUID(0, index);
+            assertTrue(game.join(id, "Habitant " + index));
+            assertTrue(game.ready(id, true));
+        }
+        game.start(Map.of(RoleId.RUSTY_SWORD_KNIGHT, 1, RoleId.WEREWOLF, 2, RoleId.VILLAGER, 7),
+                Map.of(knight, RoleId.RUSTY_SWORD_KNIGHT,
+                        returning, RoleId.WEREWOLF, otherWolf, RoleId.WEREWOLF));
+        until(game, current -> current.phase() == GamePhase.NIGHT_ACTIONS && current.turn() == NightTurn.PACK);
+        for (UUID wolf : List.of(returning, otherWolf)) {
+            assertTrue(game.submit(wolf, ActionType.PACK_VOTE, List.of(knight), game.token()));
+        }
+        return game;
+    }
+
+    private static void until(GameSession game, Predicate<GameSession> condition) {
+        for (int tick = 0; tick < 300; tick++) {
+            if (condition.test(game)) return;
+            game.tick();
+        }
+        fail("Étape non atteinte : " + game.phase() + " / " + game.turn() + " / nuit " + game.night());
     }
 
     private Player player(AtomicReference<Location> position, boolean refuse) {

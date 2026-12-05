@@ -28,13 +28,17 @@ class RuleProfileConfigTest {
 
     @Test
     void configurationChangesCannotModifyExistingRulesOrLoseProfileInTestCopies() throws Exception {
-        var config = yaml("rule-profile: THIERCELIEUX\nexpress-pace: true\naccelerated-timers: { scapegoat: 9 }");
+        var config = yaml("rule-profile: THIERCELIEUX\nexpress-pace: true\ntimers: { fox: 23 }\naccelerated-timers: { scapegoat: 9, fox: 7 }");
         try (var service = new ConfigService(config, new YamlConfiguration())) {
             GameRules captured = service.rules();
             assertEquals(RuleProfile.THIERCELIEUX, captured.ruleProfile());
+            assertEquals(23, captured.duration("fox"));
             var fast = ConfigService.acceleratedRules(config, captured);
             assertEquals(RuleProfile.THIERCELIEUX, fast.ruleProfile());
             assertEquals(9, fast.duration("scapegoat"));
+            assertEquals(7, fast.duration("fox"));
+            config.set("timers.fox", 34);
+            assertEquals(23, captured.duration("fox"));
             service.setRuleProfile(RuleProfile.CLASSIC);
             assertEquals(RuleProfile.CLASSIC, service.rules().ruleProfile());
             assertEquals(RuleProfile.THIERCELIEUX, captured.ruleProfile());

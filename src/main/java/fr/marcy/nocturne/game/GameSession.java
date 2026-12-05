@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.game.action.*;
+import fr.marcy.nocturne.game.seating.LogicalSeating;
 import fr.marcy.nocturne.game.vote.VoteManager;
 import fr.marcy.nocturne.game.win.*;
 import fr.marcy.nocturne.player.Participant;
@@ -36,13 +37,13 @@ public final class GameSession {
         public static ChronicleEntry visible(int night, String key, Map<?, ?> source) {
             String field = switch (key) {
                 case "death.announced", "events.mayor", "events.raven", "events.individual", "events.reprieve-used",
-                        "events.idiot-revealed" -> "player";
+                        "events.idiot-revealed", "events.revealed-villager" -> "player";
                 case "events.tribunal-finalists", "events.electorate-chosen" -> "players";
                 case "events.council-grace" -> "minimum";
                 case "chronicle.vote-result" -> "result";
                 case "end.village", "end.wolves", "end.white-wolf", "end.lovers", "end.draw" -> "";
                 case "events.tribunal-open", "events.council-candles", "events.council-reprieve",
-                        "events.village-powers-lost", "events.captain-abolished" -> "";
+                        "events.village-powers-lost", "events.captain-abolished", "events.bear-growl" -> "";
                 default -> null;
             };
             if (field == null || night < 0) return null;
@@ -77,6 +78,12 @@ public final class GameSession {
     private int restrictedDay = -1;
     private boolean captainAbolished, verdictRunoff;
     private boolean electionRunoff;
+    private LogicalSeating seating;
+    private Set<UUID> packAttackers = Set.of();
+    private final Map<UUID, Integer> rustDeadlines = new LinkedHashMap<>();
+    private record ConcealedDeath(UUID player, RoleId role, DeathCause cause) {}
+    private final List<ConcealedDeath> concealedDeaths = new ArrayList<>();
+    private boolean concealingDeaths;
     public enum CouncilEvent { NONE, CHANDELLES, GRACE }
     private CouncilEvent councilEvent = CouncilEvent.NONE;
     private boolean reprieveGranted;
@@ -95,6 +102,7 @@ public final class GameSession {
         handlers.put(ActionType.CUPID,this::cupid);
         handlers.put(ActionType.PROTECT,this::protect);
         handlers.put(ActionType.INSPECT,this::inspect);
+        handlers.put(ActionType.FOX_SNIFF,this::foxSniff);
         handlers.put(ActionType.WHITE_KILL,this::whiteKill);
         handlers.put(ActionType.HEAL,this::heal);
         handlers.put(ActionType.POISON,this::poison);
@@ -142,6 +150,18 @@ public final class GameSession {
     public GameResult result(){return result;}
     public Map<UUID,Participant> participants(){return Collections.unmodifiableMap(participants);}
     public List<Participant> alive(){return participants.values().stream().filter(Participant::alive).toList();}
+    /** Public status is held until dawn for deaths that take effect secretly at night. */
+    public boolean publiclyAlive(UUID id) {
+        return alive(id) || concealedDeaths.stream().anyMatch(death -> death.player().equals(id));
+    }
+    public int publicLivingCount() {
+        return (int) participants.keySet().stream().filter(this::publiclyAlive).count();
+    }
+    public List<UUID> foxTrio(UUID center) {
+        if(center==null)return List.of();
+        LogicalSeating circle=seating==null?new LogicalSeating(List.copyOf(participants.keySet())):seating;
+        return circle.trio(center,new LinkedHashSet<>(livingIds()));
+    }
     public String name(UUID id){return id==null?"—":participants.containsKey(id)?participants.get(id).name():id.toString();}
     public List<GameEvent> drainEvents(){List<GameEvent> drained=List.copyOf(events);events.clear();return drained;}
     /** Counts for the server's statistics; neither this data nor its identities are public events. */
@@ -215,7 +235,10 @@ public final class GameSession {
                 ? roleService.assignDev(new ArrayList<>(participants.keySet()), counts, seed, fixedRoles)
                 : roleService.assign(new ArrayList<>(participants.keySet()), counts, seed, fixedRoles);
         assignment.forEach((id,role)->participants.get(id).assign(role));
+        seating=new LogicalSeating(List.copyOf(participants.keySet()));
         for(Participant p:participants.values())emit("role",p.id(),"role",p.role().name());
+        if(officialProfile())participants.values().stream().filter(p->p.role()==RoleId.REVEALED_VILLAGER)
+                .forEach(p->emit("revealed-villager",null,"player",p.name()));
         String members=participants.values().stream().filter(p->p.role().isWolf()).map(Participant::name).collect(Collectors.joining(", "));
         participants.values().stream().filter(p->p.role().isWolf()).forEach(p->emit("pack",p.id(),"members",members));
         enter(GamePhase.ROLE_REVEAL,rules.duration("role-reveal"));
@@ -306,6 +329,7 @@ public final class GameSession {
             case CUPID -> p.role()==RoleId.CUPID?Set.of(ActionType.CUPID):Set.of();
             case GUARD -> p.role()==RoleId.GUARD?Set.of(ActionType.PROTECT):Set.of();
             case SEER -> p.role()==RoleId.SEER?Set.of(ActionType.INSPECT):Set.of();
+            case FOX -> p.role()==RoleId.FOX?Set.of(ActionType.FOX_SNIFF):Set.of();
             case PACK -> p.role().isWolf()?Set.of(ActionType.PACK_VOTE):Set.of();
             case WHITE_WOLF -> p.role()==RoleId.WHITE_WOLF?Set.of(ActionType.WHITE_KILL):Set.of();
             case WITCH -> {
@@ -324,7 +348,7 @@ public final class GameSession {
         return candidates.stream().filter(target -> !officialProfile() || !lethalAction(action)
                 || !target.equals(participants.get(actor).lover())).filter(target->switch(action){
             case VOTE -> votes!=null&&votes.candidates().contains(target);
-            case CUPID,SUCCESSOR,SHOOT,ELECTORATE -> true;
+            case CUPID,SUCCESSOR,SHOOT,ELECTORATE,FOX_SNIFF -> true;
             case PROTECT -> lastProtectionNight.getOrDefault(actor,0)!=night-1||!target.equals(lastProtection.get(actor));
             case INSPECT,POISON,RAVEN,REPRIEVE -> !target.equals(actor);
             case PACK_VOTE -> !participants.get(target).role().isWolf();
@@ -368,6 +392,13 @@ public final class GameSession {
     }
     private boolean protect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();protectedPlayers.add(target);lastProtection.put(actor,target);lastProtectionNight.put(actor,night);individualDone(actor);return true;}
     private boolean inspect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();note("inspect",actor,"target",name(target),"role",participants.get(target).role().name());individualDone(actor);return true;}
+    private boolean foxSniff(UUID actor,List<UUID> targets){
+        List<UUID> trio=foxTrio(targets.getFirst());
+        boolean wolf=trio.stream().anyMatch(id->participants.get(id).role().isWolf());
+        note("fox-result",actor,"result",wolf?"oui":"non","players",trio.stream().map(this::name).collect(Collectors.joining(", ")));
+        if(!wolf)participants.get(actor).suppressPowers();
+        individualDone(actor);return true;
+    }
     private boolean whiteKill(UUID actor,List<UUID> targets){whiteVictim=targets.getFirst();individualDone(actor);return true;}
     private boolean heal(UUID actor,List<UUID> targets){
         Participant witch=participants.get(actor);if(!canHeal(witch))return false;
@@ -428,6 +459,7 @@ public final class GameSession {
     private List<UUID> livingIds(){return alive().stream().map(Participant::id).toList();}
     private List<UUID> nightActors(){return alive().stream().filter(p -> !officialProfile()||p.powersActive()||p.role().isWolf()).filter(p->switch(turn){
         case CUPID -> p.role()==RoleId.CUPID;case GUARD -> p.role()==RoleId.GUARD;case SEER -> p.role()==RoleId.SEER;
+        case FOX -> p.role()==RoleId.FOX;
         case PACK -> p.role().isWolf();case WHITE_WOLF -> p.role()==RoleId.WHITE_WOLF;
         case WITCH -> p.role()==RoleId.WITCH;case RAVEN -> p.role()==RoleId.RAVEN;
     }).map(Participant::id).toList();}
@@ -450,9 +482,25 @@ public final class GameSession {
         night++;turn=null;nightTurnIndex=-1;acted.clear();protectedPlayers.clear();savedPlayers.clear();poisonedPlayers.clear();
         packVictim=null;whiteVictim=null;ravenTarget=null;votes=null;electionRunoff=false;
         enter(GamePhase.NIGHT_TRANSITION,rules.duration("night-transition"));
+        if(officialProfile()){
+            if(night==1)recognizeSiblings();
+            concealingDeaths=true;
+            for(var entry:rustDeadlines.entrySet())if(entry.getValue()<=night)enqueueDeath(entry.getKey(),DeathCause.RUST);
+            rustDeadlines.entrySet().removeIf(entry->entry.getValue()<=night);
+            drainDeaths();
+            concealingDeaths=false;
+        }
+    }
+    private void recognizeSiblings(){
+        for(RoleId role:List.of(RoleId.TWO_SISTERS,RoleId.THREE_BROTHERS)){
+            List<Participant> siblings=alive().stream().filter(p->p.role()==role&&p.powersActive()).toList();
+            for(Participant member:siblings)note("siblings",member.id(),"members",siblings.stream()
+                    .filter(other->!other.id().equals(member.id())).map(Participant::name).collect(Collectors.joining(", ")));
+        }
     }
     private void nextNightTurn(){
-        if(turn==NightTurn.PACK&&votes!=null){List<UUID> leaders=votes.leaders();packVictim=leaders.size()==1?leaders.getFirst():null;}
+        if(turn==NightTurn.PACK&&votes!=null){List<UUID> leaders=votes.leaders();packVictim=leaders.size()==1?leaders.getFirst():null;
+            packAttackers=alive().stream().filter(p->p.role().isWolf()).map(Participant::id).collect(Collectors.toCollection(LinkedHashSet::new));}
         acted.clear();votes=null;
         while(++nightTurnIndex<NightTurn.values().length){
             turn=NightTurn.values()[nightTurnIndex];
@@ -704,6 +752,7 @@ public final class GameSession {
         }
     }
     private void beginResolution(List<NightActionResolver.Death> deaths,Continuation requested){
+        if(requested==Continuation.DAWN)revealConcealedDeaths();
         boolean alreadyResolving=phase()==GamePhase.DEATH_RESOLUTION;
         if(!alreadyResolving){suspended=snapshot();continuation=requested;controller.transition(GamePhase.DEATH_RESOLUTION);revision++;remainingSeconds=0;reviewSeconds=-1;phaseEvent();}
         for(var death:deaths)if(alive(death.player()))deathQueue.addLast(death);
@@ -717,6 +766,8 @@ public final class GameSession {
         while(!deathQueue.isEmpty()){
             var death=deathQueue.removeFirst();Participant p=participants.get(death.player());
             if(p==null||!p.alive())continue;
+            if(officialProfile()&&p.role()==RoleId.RUSTY_SWORD_KNIGHT&&p.powersActive()&&death.causes().contains(DeathCause.PACK))
+                seating.firstLeft(p.id(),packAttackers).ifPresent(target->rustDeadlines.putIfAbsent(target,night+1));
             if(officialProfile()&&p.role()==RoleId.ELDER&&p.powersActive()
                     &&death.causes().stream().anyMatch(c -> c==DeathCause.PUBLIC_VOTE||c==DeathCause.POISON||c==DeathCause.HUNTER)) {
                 participants.values().stream().filter(v -> v.role()!=null&&v.role().camp()==Camp.VILLAGE).forEach(Participant::suppressPowers);
@@ -724,13 +775,19 @@ public final class GameSession {
             }
             p.die();disconnected.remove(p.id());if(votes!=null)votes.remove(p.id());
             if(p.id().equals(packVictim))packVictim=null;
-            emit("death",null,"player",p.name(),"uuid",p.id().toString(),"role",p.role().name(),"cause",death.cause().name());
-            if(p.role()==RoleId.JESTER&&death.cause()==DeathCause.PUBLIC_VOTE&&individualWinners.add(p.id()))emit("individual",null,"player",p.name(),"uuid",p.id().toString());
-            if(p.role()==RoleId.HUNTER&&(!officialProfile()||p.powersActive())&&death.cause()!=DeathCause.ABANDON&&hunterTriggered.add(p.id()))hunters.addLast(p.id());
-            if(officialProfile()&&p.role()==RoleId.SCAPEGOAT&&p.powersActive()&&death.cause()!=DeathCause.ABANDON)scapegoats.addLast(p.id());
-            if(p.id().equals(mayor)){successions.addLast(p.id());mayor=null;}
+            if(concealingDeaths)concealedDeaths.add(new ConcealedDeath(p.id(),p.role(),death.cause()));
+            else {
+                announceDeath(p.id(),p.role(),death.cause());
+                queueDeathReactions(p,death.cause());
+            }
             if(alive(p.lover()))enqueueDeath(p.lover(),DeathCause.HEARTBREAK);
         }
+    }
+    private void queueDeathReactions(Participant p,DeathCause cause){
+        if(p.role()==RoleId.JESTER&&cause==DeathCause.PUBLIC_VOTE&&individualWinners.add(p.id()))emit("individual",null,"player",p.name(),"uuid",p.id().toString());
+        if(p.role()==RoleId.HUNTER&&(!officialProfile()||p.powersActive())&&cause!=DeathCause.ABANDON&&hunterTriggered.add(p.id()))hunters.addLast(p.id());
+        if(officialProfile()&&p.role()==RoleId.SCAPEGOAT&&p.powersActive()&&cause!=DeathCause.ABANDON)scapegoats.addLast(p.id());
+        if(p.id().equals(mayor)){successions.addLast(p.id());mayor=null;}
     }
     private void nextDeathPrompt(){
         if(phase()!=GamePhase.DEATH_RESOLUTION)return;
@@ -753,12 +810,33 @@ public final class GameSession {
             pendingSuccessor=previous;pendingHunter=null;setPrompt(rules.duration("successor"));emit("successor-turn",previous,"seconds",Integer.toString(remainingSeconds));return;
         }
         pendingHunter=null;pendingSuccessor=null;
-        Optional<GameResult> outcome=new WinConditionEvaluator().evaluate(participants.values(),individualWinners,rules.ruleProfile());
+        if(continuation==Continuation.DAWN)announceBear();
+        Optional<GameResult> outcome=concealedDeaths.isEmpty()
+                ?new WinConditionEvaluator().evaluate(participants.values(),individualWinners,rules.ruleProfile())
+                :Optional.empty();
         if(outcome.isPresent()){finish(outcome.get());return;}
         Continuation next=continuation;Snapshot original=suspended;suspended=null;continuation=null;
         if(next==Continuation.NEXT_NIGHT){controller.restore(GamePhase.DAY_VOTE);beginNight();}
         else if(next==Continuation.DAWN){controller.restore(GamePhase.DAWN);turn=null;remainingSeconds=rules.duration("dawn");phaseDuration=remainingSeconds;revision++;phaseEvent();}
         else{restore(original);resumeInterruptedPhase();}
+    }
+    private void announceDeath(UUID id,RoleId role,DeathCause cause){
+        emit("death",null,"player",name(id),"uuid",id.toString(),"role",role.name(),"cause",cause.name());
+    }
+    private void revealConcealedDeaths(){
+        for(var death:concealedDeaths){
+            announceDeath(death.player(),death.role(),death.cause());
+            queueDeathReactions(participants.get(death.player()),death.cause());
+        }
+        concealedDeaths.clear();
+    }
+    private void announceBear(){
+        if(!officialProfile())return;
+        Set<UUID> living=new LinkedHashSet<>(livingIds());
+        boolean growl=alive().stream().filter(p->p.role()==RoleId.BEAR_TAMER&&p.powersActive())
+                .anyMatch(bear->bear.role().isWolf()||seating.neighbors(bear.id(),living).stream()
+                        .anyMatch(id->participants.get(id).role().isWolf()));
+        if(growl)emit("bear-growl",null);
     }
     private void resumeInterruptedPhase(){
         switch(phase()){
@@ -819,6 +897,7 @@ public final class GameSession {
         auditTrail.clear();nightClues.clear();chronicle.clear();closedBallots.clear();councilEvent=CouncilEvent.NONE;random.setSeed(seed);
         reprieveGranted=false;reprieved=null;ravenDefied=false;
         scapegoats.clear();pendingScapegoat=null;restrictedElectorate=Set.of();restrictedDay=-1;captainAbolished=false;verdictRunoff=false;
+        seating=null;packAttackers=Set.of();rustDeadlines.clear();concealedDeaths.clear();concealingDeaths=false;
         enter(participants.isEmpty()?GamePhase.IDLE:GamePhase.LOBBY,0);emit("return-lobby",null);
     }
     private Snapshot snapshot(){return new Snapshot(phase(),turn,remainingSeconds,phaseDuration,reviewSeconds);}

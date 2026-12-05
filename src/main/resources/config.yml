@@ -38,6 +38,7 @@ timers:
   cupid: 15
   guard: 15
   seer: 15
+  fox: 15
   pack: 30
   white-wolf: 15
   witch: 20

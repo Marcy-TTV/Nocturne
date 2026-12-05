@@ -5,6 +5,7 @@ import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.presentation.TextLayout;
 import fr.marcy.nocturne.role.RoleId;
@@ -58,16 +59,17 @@ class GuiMenuTest {
     }
 
     @Test
-    void timersKeepTheClassicOrderAndOnlyOfferTheScapegoatInTheOfficialProfile() {
+    void timersKeepTheClassicOrderAndReserveNewRolesForTheOfficialProfile() {
         var classic = List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK",
                 "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION",
                 "DAY_VOTE", "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END");
         assertEquals(classic, AdminMenu.timerKeys(RuleProfile.CLASSIC));
 
         var official = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
-        assertEquals(classic, official.stream().filter(key -> !key.equals("SCAPEGOAT")).toList());
+        assertEquals(classic, official.stream()
+                .filter(key -> !java.util.Set.of("SCAPEGOAT", "FOX").contains(key)).toList());
         assertEquals(1L, official.stream().filter("SCAPEGOAT"::equals).count());
-        assertEquals("SCAPEGOAT", official.get(official.size() - 2));
+        assertEquals(1L, official.stream().filter("FOX"::equals).count());
         assertEquals("GAME_END", official.getLast());
     }
 
@@ -88,6 +90,62 @@ class GuiMenuTest {
             assertEquals("<gray>Aucun joueur ne peut prendre part à ce scrutin.</gray>",
                     messages.getString("events.no-electorate"));
         }
+    }
+
+    @Test
+    void foxConfirmationNamesEveryLivingTargetWithoutTheirRoles() {
+        var game = seatingSession();
+        var choice = List.of(new UUID(0, 2));
+        assertEquals("Flairer : Aube, Brume, Cèdre.",
+                PlayerMenu.confirmationText(game, ActionType.FOX_SNIFF, choice));
+
+        game.participants().get(new UUID(0, 1)).assign(RoleId.WHITE_WOLF);
+        game.participants().get(new UUID(0, 2)).assign(RoleId.SEER);
+        game.participants().get(new UUID(0, 3)).assign(RoleId.WITCH);
+        assertEquals("Flairer : Aube, Brume, Cèdre.",
+                PlayerMenu.confirmationText(game, ActionType.FOX_SNIFF, choice));
+        assertEquals(List.of(new UUID(0, 2)), choice);
+    }
+
+    @Test
+    void foxConfirmationListsOnlyDistinctSurvivorsInSmallCircles() {
+        var game = seatingSession();
+        var choice = List.of(new UUID(0, 2));
+        for (int index = 3; index <= 6; index++) {
+            game.participants().get(new UUID(0, index)).die();
+        }
+        assertEquals("Flairer : Aube, Brume.",
+                PlayerMenu.confirmationText(game, ActionType.FOX_SNIFF, choice));
+
+        game.participants().get(new UUID(0, 1)).die();
+        assertEquals("Flairer : Brume.",
+                PlayerMenu.confirmationText(game, ActionType.FOX_SNIFF, choice));
+    }
+
+    @Test
+    void classicConfirmationsKeepTheirExistingWording() {
+        var game = seatingSession();
+        assertEquals("Aube et Brume", PlayerMenu.confirmationText(game, ActionType.CUPID,
+                List.of(new UUID(0, 1), new UUID(0, 2))));
+        assertEquals("Annuler les deux voix du Corbeau en renonçant à votre bulletin.",
+                PlayerMenu.confirmationText(game, ActionType.DEFY_RAVEN, List.of()));
+        assertEquals("Sauver — avec votre potion de vie.",
+                PlayerMenu.confirmationText(game, ActionType.HEAL, List.of()));
+    }
+
+    @Test
+    void newPrivateCluesHaveRecognizableMarkersWithoutChangingExistingOnes() {
+        assertEquals(org.bukkit.Material.SWEET_BERRIES, PlayerMenu.clueIcon("fox-result"));
+        assertEquals(org.bukkit.Material.OAK_SAPLING, PlayerMenu.clueIcon("siblings"));
+        assertEquals(org.bukkit.Material.ENDER_EYE, PlayerMenu.clueIcon("inspect"));
+        assertEquals(org.bukkit.Material.PAPER, PlayerMenu.clueIcon("unknown"));
+    }
+
+    @Test
+    void foxActionExplainsTheCenterSelectionAndThePrivateResult() {
+        assertEquals("Flairer un trio", PlayerMenu.label(ActionType.FOX_SNIFF));
+        assertEquals(List.of("Choisissez le centre du trio à flairer.", "Vous seul recevez le résultat."),
+                PlayerMenu.actionLore(seatingSession(), ActionType.FOX_SNIFF));
     }
 
     @Test
@@ -256,6 +314,62 @@ class GuiMenuTest {
         assertEquals(GamePhase.MAYOR_ELECTION, game.phase());
         assertTrue(PlayerMenu.statusLore(game, villager, "Élection du Capitaine").stream()
                 .anyMatch(text -> text.startsWith("Temps restant")));
+    }
+
+    @Test
+    void villageRosterKeepsRustDeathsHiddenUntilDawnWhileOwnRightsUseTheRealStatus() {
+        var game = new GameSession(GameRules.acceleratedDefaults()
+                .withRuleProfile(RuleProfile.THIERCELIEUX), 9041L);
+        UUID knight = new UUID(0, 5), rustedWolf = new UUID(0, 2), otherWolf = new UUID(0, 8);
+        for (int seat = 1; seat <= 10; seat++) {
+            UUID id = new UUID(0, seat);
+            game.join(id, "Habitant " + seat);
+            game.ready(id, true);
+        }
+        game.start(Map.of(RoleId.RUSTY_SWORD_KNIGHT, 1, RoleId.WEREWOLF, 2, RoleId.VILLAGER, 7),
+                Map.of(knight, RoleId.RUSTY_SWORD_KNIGHT,
+                        rustedWolf, RoleId.WEREWOLF, otherWolf, RoleId.WEREWOLF));
+        for (int tick = 0; tick < 300
+                && !(game.phase() == GamePhase.NIGHT_ACTIONS && game.turn() == NightTurn.PACK); tick++) {
+            game.tick();
+        }
+        assertEquals(GamePhase.NIGHT_ACTIONS, game.phase());
+        assertEquals(NightTurn.PACK, game.turn());
+        for (UUID wolf : List.of(rustedWolf, otherWolf)) {
+            assertTrue(game.submit(wolf, ActionType.PACK_VOTE, List.of(knight), game.token()));
+        }
+        for (int tick = 0; tick < 300
+                && !(game.night() == 2 && game.phase() == GamePhase.NIGHT_TRANSITION); tick++) {
+            game.tick();
+        }
+        assertEquals(2, game.night());
+        assertEquals(GamePhase.NIGHT_TRANSITION, game.phase());
+        var participant = game.participants().get(rustedWolf);
+        assertFalse(participant.alive());
+        assertEquals("Vivant", PlayerMenu.participantStatus(game, participant, false));
+        assertEquals("Vous êtes spectateur.", PlayerMenu.roleLore(game, participant, "Votre rôle").get(1));
+        assertTrue(game.availableActions(rustedWolf).isEmpty());
+
+        for (int tick = 0; tick < 300
+                && !(game.night() == 2 && game.phase() == GamePhase.DAWN); tick++) {
+            game.tick();
+        }
+        assertEquals(2, game.night());
+        assertEquals(GamePhase.DAWN, game.phase());
+        assertEquals("Spectateur", PlayerMenu.participantStatus(game, participant, false));
+    }
+
+    private static GameSession seatingSession() {
+        var game = new GameSession(GameRules.defaults().withRuleProfile(RuleProfile.THIERCELIEUX), 23L);
+        var names = List.of("Aube", "Brume", "Cèdre", "Dune", "Écume", "Flamme");
+        for (int index = 0; index < names.size(); index++) {
+            UUID id = new UUID(0, index + 1);
+            game.join(id, names.get(index));
+            game.ready(id, true);
+        }
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5),
+                Map.of(new UUID(0, 1), RoleId.WEREWOLF));
+        return game;
     }
 
     private static void withMockServer(Runnable test) throws Exception {

@@ -22,7 +22,7 @@ public record GameRules(
 
     private static final Map<String, Integer> DEFAULTS = Map.ofEntries(
             Map.entry("role-reveal", 12), Map.entry("night-transition", 8), Map.entry("cupid", 15),
-            Map.entry("guard", 15), Map.entry("seer", 15), Map.entry("pack", 30),
+            Map.entry("guard", 15), Map.entry("seer", 15), Map.entry("fox", 15), Map.entry("pack", 30),
             Map.entry("white-wolf", 15), Map.entry("witch", 20), Map.entry("raven", 15),
             Map.entry("dawn", 8), Map.entry("mayor-election", 45), Map.entry("day-discussion", 120),
             Map.entry("day-vote", 75), Map.entry("tie-break", 20), Map.entry("shoot", 15),
@@ -36,6 +36,7 @@ public record GameRules(
             Map.entry("day-discussion", 3),
             Map.entry("guard", 4),
             Map.entry("seer", 4),
+            Map.entry("fox", 4),
             Map.entry("white-wolf", 4),
             Map.entry("raven", 4),
             Map.entry("tie-break", 4),

@@ -68,6 +68,7 @@ val engineTest = sourceSets.create("engineTest") {
         "fr/marcy/nocturne/game/ArenaSeatingTest.java",
         "fr/marcy/nocturne/game/GameController*Test.java",
         "fr/marcy/nocturne/simulation/persistence/**",
+        "fr/marcy/nocturne/simulation/preset/VillagePresetYamlTest.java",
         "fr/marcy/nocturne/connected/**",
         "fr/marcy/nocturne/gui/**",
         "fr/marcy/nocturne/presentation/**",

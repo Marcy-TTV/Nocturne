@@ -16,6 +16,8 @@ public final class VoteManager {
     }
     public boolean abstain(UUID voter){if(!voters.contains(voter))return false;ballots.remove(voter);abstained.add(voter);return true;}
     public void remove(UUID player){voters.remove(player);candidates.remove(player);ballots.remove(player);ballots.values().removeIf(player::equals);abstained.remove(player);bonuses.remove(player);}
+    /** Voting restrictions do not make a living player immune to being elected or condemned. */
+    public void removeVoter(UUID player){voters.remove(player);ballots.remove(player);abstained.remove(player);weights.remove(player);}
     public void bonus(UUID candidate,int count){if(candidates.contains(candidate)&&count>0)bonuses.put(candidate,count);}
     public void removeBonus(UUID candidate){bonuses.remove(candidate);}
     public void weight(UUID voter, int weight) {

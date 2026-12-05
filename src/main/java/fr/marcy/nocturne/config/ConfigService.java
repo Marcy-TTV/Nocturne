@@ -149,6 +149,7 @@ public final class ConfigService implements AutoCloseable {
         defaults.forEach((key, fallback) -> {
             int min = 5, max = 60;
             switch (key) {
+                case "baker" -> { min = 1; max = 5; }
                 case "day-discussion" -> { min = 30; max = 300; }
                 case "day-vote", "mayor-election" -> { min = 20; max = 180; }
                 case "role-reveal", "night-transition", "dawn", "game-end" -> { min = 3; max = 30; }
@@ -187,6 +188,14 @@ public final class ConfigService implements AutoCloseable {
 
     public RuleProfile ruleProfile() { return readRuleProfile(config()); }
 
+    public boolean villageModule() {
+        return ruleProfile() == RuleProfile.THIERCELIEUX && bool("village-module", false);
+    }
+
+    private RoleRegistry roleRegistry(RuleProfile profile) {
+        return new RoleRegistry(profile, bool("village-module", false));
+    }
+
     /** Changes the next lobby only; callers refresh it after validating their setup. */
     public void setRuleProfile(RuleProfile profile) {
         config().set("rule-profile", Objects.requireNonNull(profile, "profile").name());
@@ -211,7 +220,8 @@ public final class ConfigService implements AutoCloseable {
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
         GameRules rules = new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
-                false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false), ruleProfile());
+                false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false),
+                ruleProfile(), villageModule());
         return bool("express-pace", false) ? rules.withExpressPace() : rules;
     }
 
@@ -259,12 +269,13 @@ public final class ConfigService implements AutoCloseable {
             overrides.put(key, number.intValue());
         }
         return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(),
-                true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents(), normal.ruleProfile());
+                true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents(),
+                normal.ruleProfile(), normal.villageModule());
     }
 
     public Map<RoleId, Integer> presetRoles(int size) {
         RuleProfile profile = ruleProfile();
-        var assignment = new RoleAssignmentService(profile);
+        var assignment = new RoleAssignmentService(roleRegistry(profile));
         YamlConfiguration rolesYaml = roles();
         if (rolesYaml == null) return assignment.preset(size);
         var presetsSection = rolesYaml.getConfigurationSection(profile == RuleProfile.CLASSIC ? "presets" : "thiercelieux.presets");
@@ -314,7 +325,7 @@ public final class ConfigService implements AutoCloseable {
         var section = roles().getConfigurationSection(roleDistributionPath(profile));
         Map<String, Integer> result = new LinkedHashMap<>();
         if (section == null) presetRoles(8).forEach((role, count) -> result.put(role.name(), count));
-        else for (var role : new RoleRegistry(profile).all()) result.put(role.id().name(), section.getInt(role.id().name(), 0));
+        else for (var role : roleRegistry(profile).all()) result.put(role.id().name(), section.getInt(role.id().name(), 0));
         return Collections.unmodifiableMap(result);
     }
 
@@ -324,7 +335,7 @@ public final class ConfigService implements AutoCloseable {
         try { role = RoleId.valueOf(key.toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Identifiant de rôle invalide."); }
         RuleProfile profile = ruleProfile();
-        var registry = new RoleRegistry(profile);
+        var registry = roleRegistry(profile);
         if (!registry.supports(role)) {
             throw new IllegalArgumentException("Ce rôle n'est pas disponible dans le profil " + profile.displayName() + ".");
         }
@@ -458,13 +469,14 @@ public final class ConfigService implements AutoCloseable {
         return result;
     }
 
-    private static Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts, RuleProfile profile) {
+    private Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts, RuleProfile profile) {
         long total = counts.values().stream().filter(Objects::nonNull).mapToLong(Integer::intValue).sum();
         if (total < 6 || total > 24) throw new IllegalArgumentException("Une composition doit compter de 6 à 24 rôles.");
-        var errors = new RoleAssignmentService(profile).validate(counts, (int) total, 6);
+        var registry = roleRegistry(profile);
+        var errors = new RoleAssignmentService(registry).validate(counts, (int) total, 6);
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
         var canonical = new EnumMap<RoleId, Integer>(RoleId.class);
-        for (var role : new RoleRegistry(profile).all()) canonical.put(role.id(), counts.getOrDefault(role.id(), 0));
+        for (var role : registry.all()) canonical.put(role.id(), counts.getOrDefault(role.id(), 0));
         return Collections.unmodifiableMap(canonical);
     }
 

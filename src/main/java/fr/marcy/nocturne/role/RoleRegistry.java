@@ -18,14 +18,21 @@ public final class RoleRegistry {
             RoleId.WILD_CHILD, RoleId.INFECTED_WOLF, RoleId.DEVOTED_SERVANT,
             RoleId.BIG_BAD_WOLF, RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN,
             RoleId.FLUTE_PLAYER, RoleId.STUTTERING_JUDGE, RoleId.COLOSSUS,
-            RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER);
+            RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER,
+            RoleId.PYROMANIAC);
     private final Map<RoleId, Role> roles = new EnumMap<>(RoleId.class);
     private final RuleProfile profile;
+    private final boolean villageModule;
 
     public RoleRegistry() { this(RuleProfile.CLASSIC); }
 
     public RoleRegistry(RuleProfile profile) {
+        this(profile, false);
+    }
+
+    public RoleRegistry(RuleProfile profile, boolean villageModule) {
         this.profile = Objects.requireNonNull(profile, "profile");
+        this.villageModule = villageModule && profile == RuleProfile.THIERCELIEUX;
         register(new Role(RoleId.VILLAGER, "Villageois", Camp.VILLAGE, "WHEAT",
                 "Observez, débattez et votez. Vous gagnez lorsque la dernière menace de la meute disparaît.", false));
         register(new Role(RoleId.WEREWOLF, "Loup-Garou", Camp.WOLVES, "RED_DYE",
@@ -110,6 +117,7 @@ public final class RoleRegistry {
 
     public Role get(RoleId id) { return Objects.requireNonNull(roles.get(id), "Rôle inconnu"); }
     public RuleProfile profile() { return profile; }
+    public boolean villageModule() { return villageModule; }
 
     /** Availability is separate from lookup so historical reports remain displayable. */
     public boolean supports(RoleId id) {
@@ -124,7 +132,8 @@ public final class RoleRegistry {
     /** True only when the gameplay behavior and composition contract are implemented. */
     public boolean playable(RoleId id) {
         return supports(id) && IMPLEMENTED.contains(id)
-                && (profile != RuleProfile.THIERCELIEUX || id != RoleId.RAVEN);
+                && (profile != RuleProfile.THIERCELIEUX
+                || (id != RoleId.RAVEN && id != RoleId.PYROMANIAC) || villageModule);
     }
 
     /** Roles that can safely be selected in a live composition for this profile. */

@@ -10,6 +10,8 @@ import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.game.vote.VoteManager;
+import fr.marcy.nocturne.game.village.VillageBuilding;
+import fr.marcy.nocturne.game.village.VillageProfession;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.persistence.StatsService;
 import fr.marcy.nocturne.persistence.StatsService.Distinction;
@@ -61,6 +63,12 @@ public final class PlayerMenu {
         boolean lobby();
         boolean packLoaded(Player player);
         boolean submit(Player player, ActionType action, List<UUID> targets, ActionToken token);
+        default boolean submitBuilding(Player player, ActionType action, VillageBuilding building,
+                                       UUID applicant, ActionToken token) {
+            boolean accepted = session().submitBuilding(player.getUniqueId(), action, building, applicant, token);
+            flush();
+            return accepted;
+        }
         default boolean chooseRole(Player player, RoleId role, ActionToken token) {
             boolean accepted = session().chooseRole(player.getUniqueId(), role, token);
             flush();
@@ -150,6 +158,30 @@ public final class PlayerMenu {
         }
         if (controller.canExploreVillage(player)) planButton(player, menu, 25);
         if (hasLivingRole) menu.button(18, roleItem(player, participant, List.of(), "Mon rôle"), e -> ownRole(player, game));
+        if (game.villageEnabled()) {
+            menu.button(20, Material.OAK_DOOR, "Métiers et logements", List.of(), e -> villageHousing(player, game));
+        }
+    }
+
+    private void villageHousing(Player player, GameSession game) {
+        if (controller.session() != game || !game.villageEnabled()) return;
+        var menu = controller.inventory(27, "Métiers et logements").phaseBound();
+        int slot = 0;
+        for (var snapshot : game.villageBuildings()) {
+            VillageBuilding building = snapshot.building();
+            var lore = new ArrayList<String>();
+            lore.add(building.profession().displayName());
+            lore.add(snapshot.destroyed() ? "Détruit" : snapshot.occupant().map(game::name).orElse("Logement vacant"));
+            menu.button(slot++, snapshot.destroyed() ? Material.COAL : Material.OAK_DOOR,
+                    building.displayName(), lore, null);
+        }
+        String profession = game.villageProfession(player.getUniqueId()).map(VillageProfession::displayName).orElse("Vagabond");
+        menu.button(22, Material.NAME_TAG, "Votre métier · " + profession, List.of("Le métier est public ; votre carte reste secrète."), null);
+        game.pendingHousingOffer(player.getUniqueId()).ifPresent(offer ->
+                menu.button(24, Material.WRITABLE_BOOK, "Un logement vous est proposé",
+                        List.of(offer.building().displayName(), "Consultez vos actions pour répondre."), e -> actions(player)));
+        menu.button(18, Material.ARROW, "Retour", List.of(), e -> open(player));
+        menu.open(player);
     }
 
     private void journalAction(Player player, GameSession game, GuiMenu menu, Set<ActionType> available) {
@@ -662,11 +694,11 @@ public final class PlayerMenu {
         boolean worker = controller.clientBot(player);
         var menu = controller.inventory(27, worker ? "Votre tour — " + controller.phaseName() : "Votre action")
                 .phaseBound().botView("actions");
-        int slot = worker ? 9 : available.size() == 1 ? 13 : 11;
+        int index = 0;
         for (ActionType action : available) {
+            int slot = actionSlot(index++, available.size(), worker);
             menu.button(slot, actionItem(player, game, action, actionLore(game, action)),
                     e -> openAction(player, game, token, action)).botControl(action.name(), slot);
-            slot += worker ? 1 : 4;
         }
         if (available.isEmpty()) {
             if (game.phase() == GamePhase.DAY_DEFENSE) {
@@ -687,6 +719,13 @@ public final class PlayerMenu {
         contextNotice(player, game, menu, 24);
         menu.button(worker ? 26 : 18, Material.ARROW, "Retour", List.of(), e -> open(player));
         menu.open(player);
+    }
+
+    static int actionSlot(int index, int count, boolean worker) {
+        if (worker) return 9 + index;
+        if (count == 1) return 13;
+        if (count == 2) return 11 + index * 4;
+        return 9 + index;
     }
 
     private void roleChoices(Player player, GameSession game, ActionToken token) {
@@ -772,8 +811,87 @@ public final class PlayerMenu {
             targets(player, game, token, action, List.of());
             return;
         }
+        if (buildingAction(game, action) && action != ActionType.OFFER_HOUSING) {
+            buildings(player, game, token, action, null);
+            return;
+        }
+        if (action == ActionType.TEACH) {
+            targets(player, game, token, action, List.of());
+            return;
+        }
         if (action.targetCount() == 0) confirm(player, game, token, action, List.of());
         else targets(player, game, token, action, List.of());
+    }
+
+    static boolean buildingAction(GameSession game, ActionType action) {
+        return action == ActionType.IGNITE || action == ActionType.RESTORE_BUILDING
+                || action == ActionType.OFFER_HOUSING || action == ActionType.RAVEN && game.villageEnabled();
+    }
+
+    private void buildings(Player player, GameSession game, ActionToken token, ActionType action, UUID applicant) {
+        UUID actor = player.getUniqueId();
+        if (!controller.current(game, token) || !game.availableActions(actor).contains(action)
+                || action == ActionType.OFFER_HOUSING && (applicant == null
+                || !game.eligibleTargets(actor, action).contains(applicant))) return;
+        var menu = controller.inventory(27, label(action)).phaseBound().botView("buildings:" + action);
+        int slot = 0;
+        for (VillageBuilding building : game.eligibleBuildings(actor, action)) {
+            var lore = new ArrayList<String>();
+            lore.add(building.profession().displayName());
+            if (applicant != null) lore.add("Pour " + game.name(applicant));
+            menu.button(slot, Material.OAK_DOOR, building.displayName(), lore,
+                    event -> confirmBuilding(player, game, token, action, building, applicant))
+                    .botControl(building.name(), slot++);
+        }
+        menu.button(18, Material.ARROW, "Retour", List.of(), event -> {
+            if (action == ActionType.OFFER_HOUSING) targets(player, game, token, action, List.of());
+            else actions(player);
+        }).botControl("back", 18);
+        menu.open(player);
+    }
+
+    static boolean buildingSelectionAvailable(GameSession game, UUID actor, ActionType action,
+                                               VillageBuilding building, UUID applicant, ActionToken token) {
+        return game.token().equals(token) && game.availableActions(actor).contains(action)
+                && buildingAction(game, action) && game.eligibleBuildings(actor, action).contains(building)
+                && (action == ActionType.OFFER_HOUSING ? applicant != null
+                && game.eligibleTargets(actor, action).contains(applicant) : applicant == null);
+    }
+
+    private void confirmBuilding(Player player, GameSession game, ActionToken token, ActionType action,
+                                 VillageBuilding building, UUID applicant) {
+        UUID actor = player.getUniqueId();
+        if (!controller.current(game, token)
+                || !buildingSelectionAvailable(game, actor, action, building, applicant, token)) return;
+        String decision = building.displayName() + (applicant == null ? "" : " pour " + game.name(applicant)) + ".";
+        Consumer<Player> back = viewer -> buildings(viewer, game, token, action, applicant);
+        Consumer<Player> accept = viewer -> {
+            if (!controller.current(game, token)
+                    || !buildingSelectionAvailable(game, actor, action, building, applicant, token)) return;
+            viewer.closeInventory();
+            if (controller.submitBuilding(viewer, action, building, applicant, token) && controller.current(game, token)
+                    && !game.availableActions(actor).isEmpty()) actions(viewer);
+        };
+        JavaPlugin plugin = controller.dialogPlugin();
+        if (!controller.clientBot(player) && plugin != null) {
+            closeActionDialog(player);
+            player.closeInventory();
+            UUID ticket = UUID.randomUUID();
+            actionDialogs.put(actor, ticket);
+            var base = DialogBase.builder(Component.text(label(action) + " ?"))
+                    .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.CLOSE)
+                    .body(List.of(DialogBody.plainMessage(Component.text(decision)))).build();
+            var type = DialogType.multiAction(List.of(dialogButton(plugin, actor, ticket, "Annuler", back),
+                    dialogButton(plugin, actor, ticket, "Confirmer", accept))).columns(2)
+                    .exitAction(dialogButton(plugin, actor, ticket, "Retour", back)).build();
+            player.showDialog(Dialog.create(builder -> builder.empty().base(base).type(type)));
+            return;
+        }
+        var menu = controller.inventory(27, "Confirmer votre choix").phaseBound().botView("confirm-building:" + action);
+        menu.button(11, Material.LIME_DYE, "Confirmer : " + label(action), List.of(decision),
+                event -> accept.accept(player)).botControl("confirm", 11);
+        menu.button(15, Material.RED_DYE, "Annuler", List.of(), event -> back.accept(player)).botControl("back", 15);
+        menu.open(player);
     }
 
     private void contextNotice(Player player, GameSession game, GuiMenu menu, int slot) {
@@ -830,7 +948,9 @@ public final class PlayerMenu {
             case WHITE_KILL -> List.of("Choisissez un autre Loup.");
             case HEAL -> List.of("Sauver " + game.name(game.wolfVictim()) + ".");
             case POISON -> List.of("Le poison traverse les protections.");
-            case RAVEN -> List.of("Deux voix pèseront contre la cible.");
+            case RAVEN -> game.villageEnabled()
+                    ? List.of("Marquez un bâtiment.", "Deux voix pèseront contre son occupant au prochain vote.")
+                    : List.of("Deux voix pèseront contre la cible.");
             case SHOOT -> List.of("Choisissez la cible du dernier tir.");
             case SUCCESSOR -> List.of("Transmettez votre insigne.");
             case REPRIEVE -> List.of("Épargnez une personne si elle est condamnée.");
@@ -848,6 +968,16 @@ public final class PlayerMenu {
                     "Un Loup découvert vous élimine immédiatement.", "Une seule nuit dans la partie.");
             case MOTHER_SUPPRESS -> List.of("Désignez secrètement une personne.",
                     "Si elle appartient au Village, elle perd ses pouvoirs.", "Sa carte ne vous est pas révélée.");
+            case CONFESS -> List.of("Consultez secrètement la carte d’une personne.", "Ce pouvoir du bâtiment ne sert qu’une fois.");
+            case SHAVE -> List.of("Éliminez une personne.", "Si elle n’est pas un Loup, vous mourrez aussi.");
+            case TEACH -> List.of("Choisissez zéro, une ou deux personnes logées.", "Elles ne voteront pas aujourd’hui.");
+            case RESTORE_BUILDING -> List.of("Rendez disponible le pouvoir unique d’un bâtiment.");
+            case OFFER_HOUSING -> List.of("Choisissez un Vagabond puis un logement vacant.", "La personne pourra accepter ou refuser.");
+            case ACCEPT_HOUSING -> List.of("Acceptez le logement proposé par le Bailli.");
+            case DECLINE_HOUSING -> List.of("Refusez le logement proposé ; vous restez Vagabond.");
+            case REQUEST_PARDON -> List.of("Demandez au Châtelain d’épargner le condamné.");
+            case PARDON -> List.of("Épargnez le condamné.", "Ce pouvoir du bâtiment ne sert qu’une fois.");
+            case IGNITE -> List.of("Détruisez un bâtiment à la fin de la nuit.", "Ce pouvoir ne sert qu’une fois.");
         };
     }
 
@@ -883,6 +1013,12 @@ public final class PlayerMenu {
             int confirmSlot = worker ? 32 : 29;
             menu.button(confirmSlot, Material.LIME_DYE, "Charmer 1 personne",
                     List.of("Confirmez ce choix ou choisissez une seconde personne."),
+                    event -> confirm(player, game, token, action, selected)).botControl("confirm", confirmSlot);
+        }
+        if (action == ActionType.TEACH && selected.size() < 2) {
+            int confirmSlot = worker ? 32 : 29;
+            menu.button(confirmSlot, Material.LIME_DYE, "Confirmer · " + selected.size() + " personne(s)",
+                    List.of("Vous pouvez désigner jusqu’à deux personnes."),
                     event -> confirm(player, game, token, action, selected)).botControl("confirm", confirmSlot);
         }
         menu.open(player);
@@ -927,7 +1063,9 @@ public final class PlayerMenu {
         if (isBallot(action)) {
             controller.submit(player, action, List.of(target), token);
             if (action != ActionType.PACK_VOTE && controller.current(game, token)) targets(player, game, token, action, List.of());
-        } else if ((action == ActionType.CUPID || action == ActionType.CHARM) && selected.isEmpty()) {
+        } else if (action == ActionType.OFFER_HOUSING) {
+            buildings(player, game, token, action, target);
+        } else if ((action == ActionType.CUPID || action == ActionType.CHARM || action == ActionType.TEACH) && selected.isEmpty()) {
             targets(player, game, token, action, List.of(target));
         } else {
             List<UUID> choice = new ArrayList<>(selected);
@@ -941,7 +1079,7 @@ public final class PlayerMenu {
         if (isBallot(action)) {
             menu.button(31, Material.PAPER, ballotLabel(game, player.getUniqueId()), List.of(), null);
         } else if (!selected.isEmpty()) {
-            menu.button(31, action == ActionType.CHARM ? Material.NOTE_BLOCK : Material.PINK_DYE,
+            menu.button(31, action == ActionType.CHARM ? Material.NOTE_BLOCK : action == ActionType.TEACH ? Material.BOOK : Material.PINK_DYE,
                     "Premier choix · " + game.name(selected.getFirst()), List.of(), null);
         }
         contextNotice(player, game, menu, 33);
@@ -1050,6 +1188,14 @@ public final class PlayerMenu {
                     + ". Découvrir un Loup vous élimine immédiatement.";
             case MOTHER_SUPPRESS -> "Retirer les pouvoirs de " + game.name(choice.getFirst())
                     + " si cette personne appartient au Village.";
+            case TEACH -> choice.isEmpty() ? "Ne retirer aucune voix aujourd’hui." : "Retirer la voix de "
+                    + choice.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et ")) + " aujourd’hui.";
+            case CONFESS -> "Consulter secrètement la carte de " + game.name(choice.getFirst()) + ".";
+            case SHAVE -> "Éliminer " + game.name(choice.getFirst()) + ". Si cette personne n’est pas un Loup, vous mourrez aussi.";
+            case ACCEPT_HOUSING -> "Accepter le logement proposé par le Bailli.";
+            case DECLINE_HOUSING -> "Refuser le logement proposé et rester Vagabond.";
+            case REQUEST_PARDON -> "Demander au Châtelain d’épargner le condamné.";
+            case PARDON -> "Épargner le condamné et dépenser le pouvoir du Châtelain.";
             default -> choice.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
         };
     }
@@ -1115,8 +1261,11 @@ public final class PlayerMenu {
                                       ActionToken token) {
         if (!game.token().equals(token) || !game.availableActions(actor).contains(action)
                 || choice.stream().distinct().count() != choice.size()) return false;
+        if (buildingAction(game, action)) return false;
         if (action == ActionType.CHARM) {
             if (choice.isEmpty() || choice.size() > 2) return false;
+        } else if (action == ActionType.TEACH) {
+            if (choice.size() > 2) return false;
         } else if (choice.size() != action.targetCount()) return false;
         return choice.isEmpty() || game.eligibleTargets(actor, action).containsAll(choice);
     }
@@ -1179,6 +1328,10 @@ public final class PlayerMenu {
         case BIG_BAD_WOLF -> "Seconde attaque"; case CHARM -> "Charmer"; case SECOND_VOTE -> "Prévoir un second vote";
         case COLOSSUS_REVENGE -> "Riposte du Colosse"; case MONKEY_INSPECT -> "Consulter une carte";
         case MOTHER_SUPPRESS -> "Retirer les pouvoirs";
+        case CONFESS -> "Confesser"; case SHAVE -> "Raser"; case TEACH -> "Retirer des voix";
+        case RESTORE_BUILDING -> "Rétablir un pouvoir"; case OFFER_HOUSING -> "Proposer un logement";
+        case ACCEPT_HOUSING -> "Accepter le logement"; case DECLINE_HOUSING -> "Refuser le logement";
+        case REQUEST_PARDON -> "Demander grâce"; case PARDON -> "Accorder la grâce"; case IGNITE -> "Incendier un bâtiment";
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
@@ -1192,5 +1345,9 @@ public final class PlayerMenu {
         case BIG_BAD_WOLF -> Material.IRON_AXE; case CHARM -> Material.NOTE_BLOCK; case SECOND_VOTE -> Material.PAPER;
         case COLOSSUS_REVENGE -> Material.IRON_SWORD; case MONKEY_INSPECT -> Material.BOOK;
         case MOTHER_SUPPRESS -> Material.SHEARS;
+        case CONFESS -> Material.BOOK; case SHAVE -> Material.SHEARS; case TEACH -> Material.WRITABLE_BOOK;
+        case RESTORE_BUILDING -> Material.HONEY_BOTTLE; case OFFER_HOUSING, ACCEPT_HOUSING -> Material.OAK_DOOR;
+        case DECLINE_HOUSING -> Material.BARRIER; case REQUEST_PARDON -> Material.PAPER;
+        case PARDON -> Material.GOLD_INGOT; case IGNITE -> Material.FLINT_AND_STEEL;
     }; }
 }

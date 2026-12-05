@@ -152,6 +152,16 @@ public final class AdminMenu {
                     gameSettings(player);
                 }));
         menu.button(15, Material.CLOCK, "Durées", List.of(), admin(player, () -> timers(player)));
+        if (selected == RuleProfile.THIERCELIEUX) {
+            menu.button(22, Material.OAK_DOOR, "Village : " + (config.villageModule() ? "oui" : "non"),
+                    List.of("Métiers et logements publics pour la prochaine partie."), edit(player, () -> {
+                        if (config.ruleProfile() != RuleProfile.THIERCELIEUX) return;
+                        config.set("village-module", !config.villageModule());
+                        config.saveConfig();
+                        game.refreshLobbyRules();
+                        gameSettings(player);
+                    }));
+        }
         menu.open(player);
     }
 
@@ -365,8 +375,8 @@ public final class AdminMenu {
             boolean discussion = key.equals("DAY_DISCUSSION");
             boolean vote = key.equals("DAY_VOTE") || key.equals("MAYOR_ELECTION");
             boolean transition = List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "DAWN", "GAME_END").contains(key);
-            int min = discussion ? 30 : vote ? 20 : transition ? 3 : 5;
-            int max = discussion ? 300 : vote ? 180 : transition ? 30 : 60;
+            int min = key.equals("BAKER") ? 1 : discussion ? 30 : vote ? 20 : transition ? 3 : 5;
+            int max = key.equals("BAKER") ? 5 : discussion ? 300 : vote ? 180 : transition ? 30 : 60;
             int step = discussion || vote ? 5 : 1;
             int value = config.integer("timers." + configKey, fallback);
             int displaySlot = i;
@@ -395,10 +405,12 @@ public final class AdminMenu {
             keys.addAll(2, List.of("THIEF", "COMEDIAN", "WOLF_DOG", "WILD_CHILD"));
             keys.add(keys.indexOf("COMEDIAN") + 1, "SAVANT_MONKEY");
             keys.add(keys.indexOf("SEER") + 1, "FOX");
-            keys.addAll(keys.indexOf("PACK") + 1, List.of("BIG_BAD_WOLF", "INFECTED_WOLF"));
+            keys.addAll(keys.indexOf("PACK") + 1, List.of("BAKER", "BIG_BAD_WOLF", "INFECTED_WOLF"));
             keys.add(keys.indexOf("WITCH"), "POWERFUL_WOLF_MOTHER");
             keys.add(keys.indexOf("WITCH") + 1, "COLOSSUS");
             keys.add(keys.indexOf("RAVEN"), "FLUTE_PLAYER");
+            keys.add(keys.indexOf("RAVEN") + 1, "PYROMANIAC");
+            keys.add(keys.indexOf("TIE_BREAK") + 1, "VILLAGE_VERDICT");
             keys.addAll(keys.size() - 1, List.of("SCAPEGOAT", "SERVANT"));
         }
         return List.copyOf(keys);
@@ -416,6 +428,7 @@ public final class AdminMenu {
             case "WOLF_DOG" -> "Chien-Loup"; case "WILD_CHILD" -> "Enfant Sauvage";
             case "CUPID" -> "Cupidon"; case "GUARD" -> "Salvateur"; case "SEER" -> "Voyante";
             case "FOX" -> "Renard"; case "PACK" -> "Meute"; case "BIG_BAD_WOLF" -> "Grand-Méchant-Loup";
+            case "BAKER" -> "Boulanger"; case "PYROMANIAC" -> "Pyromane"; case "VILLAGE_VERDICT" -> "Grâce du Châtelain";
             case "INFECTED_WOLF" -> "Infection"; case "WHITE_WOLF" -> "Loup Blanc";
             case "POWERFUL_WOLF_MOTHER" -> "Puissante Mère des Loups"; case "COLOSSUS" -> "Colosse";
             case "WITCH" -> "Sorcière"; case "FLUTE_PLAYER" -> "Joueur de Flûte"; case "RAVEN" -> "Corbeau";

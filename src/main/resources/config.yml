@@ -2,6 +2,9 @@
 # CLASSIC conserve les règles V9.1. THIERCELIEUX active le profil officiel V10.
 # Le profil est figé lors de la création du lobby et ne change jamais une partie en cours.
 rule-profile: CLASSIC
+# Extension Village : logements et métiers, uniquement avec le profil THIERCELIEUX.
+# Activation explicite avant le lobby ; le mode Classique reste inchangé.
+village-module: false
 minimum-players: 6
 # true sur un serveur dédié Nocturne (rejoint automatiquement le village à la connexion).
 # false sur un serveur multi-modes (les joueurs entrent et sortent via /nocturne join et /nocturne leave).
@@ -54,6 +57,10 @@ timers:
   colossus: 15
   flute-player: 20
   raven: 15
+  village-verdict: 15
+  # Brève observation du Boulanger, configurable de 1 à 5 secondes.
+  baker: 3
+  pyromaniac: 15
   dawn: 8
   mayor-election: 45
   day-discussion: 120

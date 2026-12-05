@@ -2,6 +2,7 @@ package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.game.village.VillageBuilding;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,6 +110,40 @@ class ArenaSeatingTest {
         assertFalse(GameController.seated(game, returning));
         assertFalse(GameController.hiddenFrom(game, returning, living));
         assertTrue(GameController.hiddenFrom(game, living, returning));
+    }
+
+    @Test
+    void bakerObservationShowsLivingPeopleWithoutASecretFactionFilterAndClosesOnPauseOrTurnEnd() {
+        UUID baker = new UUID(0, 1), wolf = new UUID(0, 2), villager = new UUID(0, 3), dead = new UUID(0, 6);
+        var game = new GameSession(GameRules.acceleratedDefaults().withRuleProfile(RuleProfile.THIERCELIEUX)
+                .withVillageModule(true), 53L);
+        var fixed = new LinkedHashMap<UUID, RoleId>();
+        for (int index = 1; index <= 6; index++) {
+            UUID id = new UUID(0, index);
+            game.join(id, "Habitant " + index);
+            game.ready(id, true);
+            fixed.put(id, index == 2 ? RoleId.WEREWOLF : RoleId.VILLAGER);
+        }
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5), fixed, Map.of(baker, VillageBuilding.BAKER));
+        until(game, current -> current.phase() == GamePhase.NIGHT_ACTIONS && current.turn() == NightTurn.PACK);
+        assertTrue(GameController.hiddenFrom(game, baker, wolf));
+        assertTrue(GameController.hiddenFrom(game, baker, villager));
+        until(game, current -> current.phase() == GamePhase.NIGHT_ACTIONS && current.turn() == NightTurn.BAKER);
+        assertEquals(java.util.Optional.of(baker), game.bakerObserver());
+        assertFalse(GameController.hiddenFrom(game, baker, wolf));
+        assertFalse(GameController.hiddenFrom(game, baker, villager));
+        assertTrue(GameController.hiddenFrom(game, villager, wolf));
+        game.participants().get(dead).die();
+        assertTrue(GameController.hiddenFrom(game, baker, dead));
+        game.participants().get(baker).connected(false);
+        assertTrue(GameController.hiddenFrom(game, baker, wolf));
+        game.participants().get(baker).connected(true);
+        assertFalse(GameController.hiddenFrom(game, baker, wolf));
+        assertTrue(game.pause());
+        assertTrue(GameController.hiddenFrom(game, baker, wolf));
+        assertTrue(game.resume());
+        until(game, current -> current.turn() != NightTurn.BAKER || current.phase() != GamePhase.NIGHT_ACTIONS);
+        assertTrue(game.bakerObserver().isEmpty());
     }
 
     private GameSession knightAttack() {

@@ -2,6 +2,7 @@ package fr.marcy.nocturne.game;
 
 import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.game.win.GameResult;
+import fr.marcy.nocturne.game.village.VillageBuilding;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.gui.PlayerMenu;
 import fr.marcy.nocturne.persistence.StatsService;
@@ -265,6 +266,7 @@ public final class GameController implements PlayerMenu.Context {
             case DAWN -> "L'aube"; case MAYOR_ELECTION -> "Élection du Capitaine";
             case DAY_DISCUSSION -> "Discussion du village"; case DAY_NOMINATION -> "Nominations du Tribunal";
             case DAY_DEFENSE -> "Plaidoiries"; case DAY_VOTE -> "Vote du village";
+            case VILLAGE_VERDICT -> "Grâce du Châtelain";
             case TIE_BREAK -> "Départage"; case SERVANT_CHOICE, DEATH_RESOLUTION -> "Dernières volontés";
             case GAME_END -> "Résultats"; case PAUSED -> "Partie en pause";
         };
@@ -599,6 +601,16 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         flush(); return accepted;
+    }
+    @Override public boolean submitBuilding(Player player, ActionType action, VillageBuilding building,
+                                             UUID applicant, ActionToken token) {
+        boolean accepted = session.submitBuilding(player.getUniqueId(), action, building, applicant, token);
+        if (accepted) {
+            sound(player, Sound.UI_BUTTON_CLICK, 0.4f, 1.3f);
+            messages.send(player, "game.action-accepted");
+        }
+        flush();
+        return accepted;
     }
     @Override public boolean chooseRole(Player player, RoleId role, ActionToken token) {
         boolean accepted = session.chooseRole(player.getUniqueId(), role, token);
@@ -1006,8 +1018,12 @@ public final class GameController implements PlayerMenu.Context {
     }
     static boolean hiddenFrom(GameSession game, UUID viewer, UUID target) {
         boolean inLobby = game.phase() == GamePhase.IDLE || game.phase() == GamePhase.LOBBY;
+        Participant observer = game.participants().get(viewer);
+        boolean observing = game.phase() == GamePhase.NIGHT_ACTIONS && game.turn() == NightTurn.BAKER
+                && game.remainingSeconds() > 0 && observer != null && observer.alive() && observer.connected()
+                && game.bakerObserver().filter(viewer::equals).isPresent();
         return !inLobby && game.publiclyAlive(viewer)
-                && (game.nightHidden() || !game.publiclyAlive(target));
+                && (game.nightHidden() && !observing || !game.publiclyAlive(target));
     }
     private void updateClock() {
         GamePhase phase = session.phase();

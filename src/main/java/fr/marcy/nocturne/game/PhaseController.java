@@ -14,8 +14,9 @@ public final class PhaseController {
         edge(GamePhase.DAY_DISCUSSION,GamePhase.DAY_NOMINATION,GamePhase.DAY_VOTE);
         edge(GamePhase.DAY_NOMINATION,GamePhase.DAY_DEFENSE,GamePhase.DAY_VOTE);
         edge(GamePhase.DAY_DEFENSE,GamePhase.DAY_VOTE);
-        edge(GamePhase.DAY_VOTE,GamePhase.DAY_VOTE,GamePhase.TIE_BREAK,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE);
-        edge(GamePhase.TIE_BREAK,GamePhase.DAY_DISCUSSION,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE);
+        edge(GamePhase.DAY_VOTE,GamePhase.DAY_VOTE,GamePhase.TIE_BREAK,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE,GamePhase.VILLAGE_VERDICT);
+        edge(GamePhase.TIE_BREAK,GamePhase.DAY_DISCUSSION,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE,GamePhase.VILLAGE_VERDICT);
+        edge(GamePhase.VILLAGE_VERDICT,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE);
         edge(GamePhase.SERVANT_CHOICE,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION);
         edge(GamePhase.GAME_END,GamePhase.LOBBY,GamePhase.IDLE);
     }

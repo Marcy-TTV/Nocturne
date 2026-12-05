@@ -320,6 +320,39 @@ class CriticalInteractionsTest {
     }
 
     @Test
+    @DisplayName("INT-020 — Cupidon hérité crée un lien supplémentaire sans effacer le premier couple")
+    void anInheritedCupidCreatesANewOverlappingPairWithoutRemovingOldLinks() {
+        GameSession game = game(Map.of(1, RoleId.DEVOTED_SERVANT, 2, RoleId.WEREWOLF,
+                3, RoleId.CUPID, 8, RoleId.WEREWOLF));
+        turn(game, NightTurn.CUPID);
+        assertTrue(act(game, 3, ActionType.CUPID, id(4), id(5)));
+        voteFor(game, 3);
+        phase(game, GamePhase.SERVANT_CHOICE);
+        assertTrue(act(game, 1, ActionType.SERVE));
+        assertEquals(RoleId.CUPID, player(game, 1).role());
+        turn(game, 2, NightTurn.CUPID);
+        ActionToken inheritedChoice = game.token();
+        game.drainEvents();
+        assertTrue(act(game, 1, ActionType.CUPID, id(5), id(6)));
+        assertEquals(Set.of(id(5)), player(game, 4).lovers());
+        assertEquals(Set.of(id(4), id(6)), player(game, 5).lovers());
+        assertEquals(Set.of(id(5)), player(game, 6).lovers());
+        assertFalse(game.submit(id(1), ActionType.CUPID, List.of(id(7), id(9)), inheritedChoice));
+        assertTrue(player(game, 7).lovers().isEmpty());
+        List<GameEvent> disclosures = events(game.drainEvents(), "lovers");
+        assertEquals(2, disclosures.size());
+        assertTrue(disclosures.stream().allMatch(event -> Set.of(id(5), id(6)).contains(event.recipient())));
+        voteFor(game, 6);
+        game.drainEvents();
+        until(game, current -> !player(current, 4).alive()
+                && !player(current, 5).alive() && !player(current, 6).alive());
+        List<GameEvent> resolved = game.drainEvents();
+        assertEquals(1, deaths(resolved, 4));
+        assertEquals(1, deaths(resolved, 5));
+        assertEquals(1, deaths(resolved, 6));
+    }
+
+    @Test
     @DisplayName("INT-021 — la Sorcière héritée reçoit des potions neuves, pas l'historique du condamné")
     void servantAcquiringASpentWitchRenewsBothPotionResources() {
         GameSession game = game(Map.of(1, RoleId.DEVOTED_SERVANT, 2, RoleId.WEREWOLF,

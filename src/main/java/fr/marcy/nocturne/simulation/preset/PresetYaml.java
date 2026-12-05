@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.simulation.preset;
 
 import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.role.RoleId;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -31,6 +32,8 @@ public final class PresetYaml {
         rules.set("reconnect-grace-seconds", preset.rules().reconnectGraceSeconds());
         rules.set("accelerated", preset.rules().accelerated());
         rules.set("dev-mode", preset.rules().devMode());
+        rules.set("rule-profile", preset.rules().ruleProfile().name());
+        if (preset.rules().villageModule()) rules.set("village-module", true);
         if (preset.rules().nightTactics()) rules.set("night-tactics", true);
         if (preset.rules().tribunal()) rules.set("tribunal", true);
         if (preset.rules().councilEvents()) rules.set("council-events", true);
@@ -51,15 +54,20 @@ public final class PresetYaml {
         boolean nightTactics = ruleSection.contains("night-tactics") && bool(ruleSection, "night-tactics");
         boolean tribunal = ruleSection.contains("tribunal") && bool(ruleSection, "tribunal");
         boolean councilEvents = ruleSection.contains("council-events") && bool(ruleSection, "council-events");
+        RuleProfile ruleProfile = ruleSection.contains("rule-profile")
+                ? RuleProfile.parse(string(ruleSection, "rule-profile")) : RuleProfile.CLASSIC;
+        boolean villageModule = ruleSection.contains("village-module") && bool(ruleSection, "village-module");
         GameRules rules;
         if (ruleSection.contains("accelerated")) {
             rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics,
-                    tribunal, councilEvents);
+                    tribunal, councilEvents, ruleProfile, villageModule);
         } else {
             try {
-                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal, councilEvents);
+                rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal, councilEvents,
+                        ruleProfile, villageModule);
             } catch (IllegalArgumentException normalRulesError) {
-                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal, councilEvents);
+                rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal, councilEvents,
+                        ruleProfile, villageModule);
             }
         }
         return SimulationPreset.builder()

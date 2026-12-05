@@ -8,6 +8,8 @@ import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.NightTurn;
 import fr.marcy.nocturne.game.RuleProfile;
+import fr.marcy.nocturne.game.village.VillageBuilding;
+import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.presentation.TextLayout;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.role.RoleRegistry;
@@ -69,12 +71,12 @@ class GuiMenuTest {
         var official = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
         var additions = java.util.Set.of("THIEF", "COMEDIAN", "WOLF_DOG", "WILD_CHILD", "FOX",
                 "BIG_BAD_WOLF", "INFECTED_WOLF", "FLUTE_PLAYER", "SCAPEGOAT", "SERVANT",
-                "SAVANT_MONKEY", "POWERFUL_WOLF_MOTHER", "COLOSSUS");
+                "SAVANT_MONKEY", "POWERFUL_WOLF_MOTHER", "COLOSSUS", "BAKER", "PYROMANIAC", "VILLAGE_VERDICT");
         assertEquals(classic, official.stream()
                 .filter(key -> !additions.contains(key)).toList());
         for (String key : additions) assertEquals(1L, official.stream().filter(key::equals).count(), key);
         assertTrue(official.size() < 45, "Les durées doivent laisser les commandes de navigation libres.");
-        assertEquals(30, official.size());
+        assertEquals(33, official.size());
         assertEquals(official.indexOf("COMEDIAN") + 1, official.indexOf("SAVANT_MONKEY"));
         assertTrue(official.indexOf("POWERFUL_WOLF_MOTHER") < official.indexOf("WITCH"));
         assertEquals(official.indexOf("WITCH") + 1, official.indexOf("COLOSSUS"));
@@ -92,10 +94,103 @@ class GuiMenuTest {
         assertEquals("Singe Savant", AdminMenu.timerLabel("SAVANT_MONKEY"));
         assertEquals("Puissante Mère des Loups", AdminMenu.timerLabel("POWERFUL_WOLF_MOTHER"));
         assertEquals("Colosse", AdminMenu.timerLabel("COLOSSUS"));
+        assertEquals("Boulanger", AdminMenu.timerLabel("BAKER"));
+        assertEquals("Pyromane", AdminMenu.timerLabel("PYROMANIAC"));
+        assertEquals("Grâce du Châtelain", AdminMenu.timerLabel("VILLAGE_VERDICT"));
         for (String key : keys) {
             assertFalse(AdminMenu.timerLabel(key).isBlank(), key);
             assertTrue(GameRules.defaults().duration(AdminMenu.timerConfigKey(key)) > 0, key);
         }
+    }
+
+    @Test
+    void changingSimulationTimersPreservesTheSelectedProfileAndAllRuleFlags() {
+        var rules = new GameRules(Map.of("day-vote", 2), 8, 9, true, true, true, true, true,
+                RuleProfile.THIERCELIEUX, true);
+        for (var timers : List.of(Map.of("day-vote", 3), GameRules.defaults().timers(),
+                fr.marcy.nocturne.simulation.preset.SimulationPreset.minimalRules().timers())) {
+            var changed = SimulationMenu.withTimers(rules, timers);
+            assertEquals(8, changed.minimumPlayers());
+            assertEquals(9, changed.reconnectGraceSeconds());
+            assertTrue(changed.accelerated());
+            assertTrue(changed.devMode());
+            assertTrue(changed.nightTactics());
+            assertTrue(changed.tribunal());
+            assertTrue(changed.councilEvents());
+            assertEquals(RuleProfile.THIERCELIEUX, changed.ruleProfile());
+            assertTrue(changed.villageModule());
+        }
+    }
+
+    @Test
+    void villageActionsHaveReadableWarningsAndTheVerdictKeepsAPublicCountdown() {
+        var game = seatingSession();
+        assertEquals("Ne retirer aucune voix aujourd’hui.", PlayerMenu.confirmationText(game, ActionType.TEACH, List.of()));
+        assertTrue(PlayerMenu.actionLore(game, ActionType.SHAVE).stream().anyMatch(text -> text.contains("mourrez")));
+        assertTrue(PlayerMenu.confirmationText(game, ActionType.SHAVE, List.of(new UUID(0, 2))).contains("mourrez"));
+        assertEquals("Accepter le logement", PlayerMenu.label(ActionType.ACCEPT_HOUSING));
+        assertTrue(PhaseStatus.publicCountdown(GamePhase.VILLAGE_VERDICT));
+        assertFalse(PhaseStatus.privateWindow(GamePhase.VILLAGE_VERDICT));
+    }
+
+    @Test
+    void actionSlotsKeepSeveralDayPowersInsideTheMainRow() {
+        assertEquals(13, PlayerMenu.actionSlot(0, 1, false));
+        assertEquals(11, PlayerMenu.actionSlot(0, 2, false));
+        assertEquals(15, PlayerMenu.actionSlot(1, 2, false));
+        assertEquals(List.of(9, 10, 11, 12, 13, 14, 15, 16, 17),
+                java.util.stream.IntStream.range(0, 9).mapToObj(index -> PlayerMenu.actionSlot(index, 9, false)).toList());
+    }
+
+    @Test
+    void teacherConfirmationAcceptsZeroToTwoEligibleResidentsAndRejectsStaleOrVagabondChoices() {
+        UUID teacher = new UUID(0, 1), first = new UUID(0, 2), second = new UUID(0, 3), vagabond = new UUID(0, 6);
+        var game = villageDay(Map.of(teacher, VillageBuilding.TEACHER,
+                first, VillageBuilding.FARM_1, second, VillageBuilding.FARM_2));
+        ActionToken token = game.token();
+        assertTrue(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(), token));
+        assertTrue(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(first), token));
+        assertTrue(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(first, second), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(first, first), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(vagabond), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(first),
+                new ActionToken(token.sessionId(), token.revision() + 1)));
+        game.disconnect(teacher);
+        assertFalse(PlayerMenu.selectionAvailable(game, teacher, ActionType.TEACH, List.of(), token));
+    }
+
+    @Test
+    void housingConfirmationRequiresAVacantBuildingAndTheChosenVagabond() {
+        UUID bailiff = new UUID(0, 1), resident = new UUID(0, 2), vagabond = new UUID(0, 6);
+        var game = villageDay(Map.of(bailiff, VillageBuilding.BAILIFF, resident, VillageBuilding.FARM_1));
+        ActionToken token = game.token();
+        assertTrue(PlayerMenu.buildingSelectionAvailable(game, bailiff, ActionType.OFFER_HOUSING,
+                VillageBuilding.BARBER, vagabond, token));
+        assertFalse(PlayerMenu.buildingSelectionAvailable(game, bailiff, ActionType.OFFER_HOUSING,
+                VillageBuilding.FARM_1, vagabond, token));
+        assertFalse(PlayerMenu.buildingSelectionAvailable(game, bailiff, ActionType.OFFER_HOUSING,
+                VillageBuilding.BARBER, resident, token));
+        assertFalse(PlayerMenu.buildingSelectionAvailable(game, bailiff, ActionType.OFFER_HOUSING,
+                VillageBuilding.BARBER, null, token));
+        assertFalse(PlayerMenu.selectionAvailable(game, bailiff, ActionType.OFFER_HOUSING, List.of(vagabond), token));
+        assertFalse(PlayerMenu.buildingSelectionAvailable(game, bailiff, ActionType.OFFER_HOUSING,
+                VillageBuilding.BARBER, vagabond, new ActionToken(token.sessionId(), token.revision() + 1)));
+    }
+
+    private static GameSession villageDay(Map<UUID, VillageBuilding> homes) {
+        var game = new GameSession(GameRules.acceleratedDefaults().withRuleProfile(RuleProfile.THIERCELIEUX)
+                .withVillageModule(true), 53L);
+        var fixed = new java.util.LinkedHashMap<UUID, RoleId>();
+        for (int index = 1; index <= 6; index++) {
+            UUID id = new UUID(0, index);
+            assertTrue(game.join(id, "Habitant " + index));
+            assertTrue(game.ready(id, true));
+            fixed.put(id, index == 2 ? RoleId.WEREWOLF : RoleId.VILLAGER);
+        }
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5), fixed, homes);
+        for (int tick = 0; tick < 300 && game.phase() != GamePhase.DAY_DISCUSSION; tick++) game.tick();
+        assertEquals(GamePhase.DAY_DISCUSSION, game.phase());
+        return game;
     }
 
     @Test

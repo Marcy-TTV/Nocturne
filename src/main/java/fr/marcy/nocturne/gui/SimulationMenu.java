@@ -2,6 +2,7 @@ package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.simulation.engine.SimulationRun;
@@ -277,13 +278,16 @@ public final class SimulationMenu implements AutoCloseable {
         if (!editing(player, editor)) return;
         var preset = editor.draft;
         GuiMenu menu = view(player, "Durées de simulation", () -> edit(player, editor));
-        for (int slot = 0; slot < TIMERS.size(); slot++) {
-            String key = TIMERS.get(slot);
+        List<String> keys = preset.rules().ruleProfile() == RuleProfile.CLASSIC ? TIMERS
+                : AdminMenu.timerKeys(preset.rules().ruleProfile()).stream().map(AdminMenu::timerConfigKey).toList();
+        for (int slot = 0; slot < keys.size(); slot++) {
+            String key = keys.get(slot);
             int minimum = SimulationPreset.minimalRules().duration(key);
             int maximum = switch (key) {
                 case "role-reveal", "night-transition", "dawn", "game-end" -> 30;
                 case "day-discussion" -> 300;
                 case "day-vote", "mayor-election" -> 180;
+                case "baker" -> 5;
                 default -> 60;
             };
             int current = preset.rules().duration(key);
@@ -292,20 +296,24 @@ public final class SimulationMenu implements AutoCloseable {
                             () -> editing(player, editor) && viewing(player, menu), value -> {
                                 Map<String, Integer> updated = new LinkedHashMap<>(preset.rules().timers());
                                 updated.put(key, value);
-                                editor.change(builder -> builder.rules(new GameRules(updated,
-                                        preset.rules().minimumPlayers(), preset.rules().reconnectGraceSeconds())));
+                                editor.change(builder -> builder.rules(withTimers(preset.rules(), updated)));
                                 timers(player, editor);
                             }, () -> timers(player, editor)));
         }
-        button(menu, 31, Material.CLOCK, "Durées classiques", List.of(), () -> {
-            editor.change(builder -> builder.rules(GameRules.defaults()));
+        button(menu, keys.size() > 30 ? 37 : 31, Material.CLOCK, "Durées classiques", List.of(), () -> {
+            editor.change(builder -> builder.rules(withTimers(preset.rules(), GameRules.defaults().timers())));
             timers(player, editor);
         });
-        button(menu, 33, Material.SUGAR, "Durées minimales", List.of(), () -> {
-            editor.change(builder -> builder.rules(SimulationPreset.minimalRules()));
+        button(menu, keys.size() > 30 ? 39 : 33, Material.SUGAR, "Durées minimales", List.of(), () -> {
+            editor.change(builder -> builder.rules(withTimers(preset.rules(), SimulationPreset.minimalRules().timers())));
             timers(player, editor);
         });
         menu.open(player);
+    }
+
+    static GameRules withTimers(GameRules rules, Map<String, Integer> timers) {
+        return new GameRules(timers, rules.minimumPlayers(), rules.reconnectGraceSeconds(), rules.accelerated(),
+                rules.devMode(), rules.nightTactics(), rules.tribunal(), rules.councilEvents(), rules.ruleProfile(), rules.villageModule());
     }
 
     private void launch(Player player, SimulationPreset preset, Runnable back) {
@@ -529,7 +537,9 @@ public final class SimulationMenu implements AutoCloseable {
 
     private static List<String> summary(SimulationPreset preset, String caption) {
         return List.of(caption, preset.participants() + " participants · " + preset.bots() + " bots",
-                "Vitesse ×" + preset.speed() + " · " + behavior(preset.behavior()), "Suite : " + profile(preset.profile()));
+                "Vitesse ×" + preset.speed() + " · " + behavior(preset.behavior()), "Suite : " + profile(preset.profile()),
+                "Règles : " + preset.rules().ruleProfile().displayName()
+                        + (preset.rules().villageModule() ? " · Village" : ""));
     }
 
     private static List<String> tail(List<String> all, int count) {
@@ -595,7 +605,8 @@ public final class SimulationMenu implements AutoCloseable {
         case "white-wolf" -> "Loup-Garou Blanc"; case "witch" -> "Sorcière"; case "raven" -> "Corbeau"; case "dawn" -> "Aube";
         case "mayor-election" -> "Élection du Capitaine"; case "day-discussion" -> "Discussion du village"; case "day-vote" -> "Vote du village";
         case "tie-break" -> "Départage"; case "shoot" -> "Dernier tir"; case "successor" -> "Succession du Capitaine";
-        case "game-end" -> "Fin de partie"; default -> key;
+        case "game-end" -> "Fin de partie";
+        default -> AdminMenu.timerLabel(key.toUpperCase(java.util.Locale.ROOT).replace('-', '_'));
     }; }
 
     public void quit(Player player) {

@@ -23,7 +23,7 @@ public final class PhaseStatus {
 
     public static boolean publicCountdown(GamePhase phase) {
         return switch (phase) {
-            case ROLE_REVEAL, DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_NOMINATION, DAY_DEFENSE, DAY_VOTE, TIE_BREAK, GAME_END -> true;
+            case ROLE_REVEAL, DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_NOMINATION, DAY_DEFENSE, DAY_VOTE, TIE_BREAK, VILLAGE_VERDICT, GAME_END -> true;
             default -> false;
         };
     }
@@ -35,7 +35,7 @@ public final class PhaseStatus {
 
     public static boolean spectatorPanorama(GamePhase phase) {
         return switch (phase) {
-            case DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_NOMINATION, DAY_DEFENSE, DAY_VOTE, TIE_BREAK, GAME_END -> true;
+            case DAWN, MAYOR_ELECTION, DAY_DISCUSSION, DAY_NOMINATION, DAY_DEFENSE, DAY_VOTE, TIE_BREAK, VILLAGE_VERDICT, GAME_END -> true;
             default -> false;
         };
     }

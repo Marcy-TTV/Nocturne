@@ -1,38 +1,38 @@
-# Suivi d’implémentation V10
+# Nocturne 1.0.0-rc.1 — état de livraison
 
-Le 5 décembre 2026, le propriétaire a autorisé l’implémentation après examen du catalogue interactif, révision 3. Les recommandations D01 à D08 sont approuvées. Les fichiers de conception et leurs archives décrivent la proposition examinée ; ce suivi consigne l’autorisation et l’avancement réel.
+Le développement V10 autorisé le 5 décembre 2026 porte désormais le numéro **1.0.0-rc.1**. Le candidat est compilé et jouable sur son périmètre activé ; les verrous et preuves manquantes ci-dessous restent explicites. **1.0.0**, la fusion dans `main` et la publication attendent la validation personnelle du propriétaire. La branche reste `codex/nocturne-v10` et les worktrees et l’historique sont conservés.
 
-Précisions qui prévalent sur les propositions archivées :
+Les huit arbitrages D01–D08 de la révision 3 sont approuvés. D05 refuse uniquement les compositions dont la victoire demeure indéterminée ; D06 exige une vraie recette humaine de l’espionnage ; D07 préserve la carte et interdit d’inventer les textes manquants ; D08 suspend les décisions obligatoires expirées sans choisir à la place du joueur.
 
-- D05 : résoudre progressivement les conflits de victoire ; refuser provisoirement uniquement les compositions dont le résultat demeure indéterminé.
-- D06 : réaliser un véritable espionnage de la Petite Fille, avec possibilité de découverte, puis le vérifier dans Minecraft officiel.
-- D07 : intégrer bâtiments, métiers et modules sans modifier la carte existante ; ne pas déclarer Spiritisme complet avant vérification de ses règles.
-- D08 : borner les décisions obligatoires par des délais raisonnables et configurables. Aucun AFK ne doit bloquer indéfiniment la partie.
+## Disponibilités
 
-La branche de livraison est `codex/nocturne-v10`. Aucune fusion dans `main` avant l’essai personnel du propriétaire. Classique V9.1 et le Bouffon original restent préservés.
+| Périmètre | État du candidat |
+|---|---|
+| Classique V9.1 | Conservé avec ses dix rôles, son Bouffon, ses règles et ses compositions séparées. |
+| Thiercelieux | Ancien, Idiot, Bouc, cercle, fratries, Renard, Ours, Chevalier, transformations, acquisitions, rôles solitaires et édition 25 ans raccordés au moteur et aux menus. |
+| Village | Logements et métiers publics, grâce avant révélation, confession, rasage, exclusion, relogement, incendie logique et Corbeau sur bâtiment raccordés. Aucun changement de blocs de la carte. |
+| GUI | Profil et Village sélectionnés au lobby ; Composition paginée ; Almanach filtré et paginé ; confirmations et jetons revalidés. |
+| Petite Fille | Adaptateur physique et tests présents ; distribution normale verrouillée jusqu’à la preuve humaine D06 sur client officiel. |
+| Gitane / Spiritisme | Verrouillés. Les trois livrets officiels précisent le fonctionnement mais ne fournissent aucune des vingt questions des cinq cartes. Aucun contenu inventé. |
+| Garde Champêtre / Événements | Modèle des fonctions publiques testé isolément, **non raccordé aux parties**. Cinq événements sont documentés, pas le catalogue complet ni leurs croisements ; le module reste indisponible. |
 
-| Lot | État | Preuve |
-|---|---|---|
-| Socle des profils | Implémenté et testé ; recette Paper en attente | Sélecteur admin limité au prochain lobby ; distributions et compositions séparées. Classic garde ses dix rôles et JESTER ; le profil officiel n’accepte pas JESTER. |
-| Ancien, Idiot, Bouc | Implémentés et testés ; recette Paper en attente | `engineTest` 183 tests réussis, dont les sept scénarios `OfficialCoreGameTest`; 0 échec/erreur/ignoré. |
-| Catalogue des 27 identités ajoutées | Identifiants et fiches enregistrés ; non jouables tant que leur mécanique ne l’est pas | `RoleRegistry` sépare disponibilité de catalogue et disponibilité en partie ; attribution/configuration refusent tout rôle non implémenté. |
-| Menus profilés | Code en place ; validation Paper/client en attente | Sélecteurs d’administration et Almanach filtrent par profil ; les grilles étendues sont paginées. Les outils de simulation restent Classic. |
-| Lot 2 : cercle et voisinage | Implémenté et testé ; recette Paper en attente | Villageois-Villageois, Deux Sœurs, Trois Frères, Renard, Montreur d’Ours et Chevalier à l’Épée Rouillée ; cercle logique immuable, secrets des morts différés conservés jusqu’à l’aube. 18 scénarios moteur et 14 tests du cercle. |
-| Lot 3 : cartes et transformations | Implémenté et testé ; recette Paper en attente | Voleur, Comédien, Enfant Sauvage, Chien-Loup, Infect et Servante ; état des cartes distinct du camp actif, réserves, héritages et choix obligatoires suspendus/repris. |
-| Lots 4 et 5 : victoires et édition 25 ans | Implémentés et testés ; recette Paper en attente | Ange, Sectaire, Flûte, Grand-Loup, Juge, Colosse, Singe, Marionnettiste et Mère ; finales et statistiques individuelles raccordées. |
-| Module Village | Raccord moteur/configuration/GUI implémenté et testé ; recette Paper en cours | Logements et métiers publics, grâce avant révélation, confession, rasage, exclusion, relogement, incendie logique et Corbeau sur bâtiment ; 17 scénarios d’intégration. |
-| Petite Fille | Adaptateur et tests en place, distribution verrouillée | Espionnage physique et découverte autoritaire ; preuve humaine sur client officiel D06 encore requise. |
-| Gitane / Spiritisme | Bloqué par les cinq textes exacts non vérifiés | Aucun événement inventé, rôle non distribuable. |
-| Livraison complète | À venir | `build`, Node, 52 interactions, Paper jusqu’à 24 clients, client officiel, JAR, pack, lanceurs et rapport requis. |
+Le [complément des sources officielles](sources.md#complément-ciblé-du-5-décembre-2026--spiritisme-et-garde-champêtre) consigne les règles retrouvées et leurs limites. Les variantes à critères humains et les questions manquantes ne sont pas remplacées arbitrairement.
 
-Contrôles effectués le 5 décembre 2026 avec JBR 25 et Gradle 9.8.2 hors ligne : `build engineTest`, code 0, 279 tests du plugin et 183 tests moteur, aucun échec, erreur ou test ignoré. Les cinq régressions GUI couvrent les dernières corrections de profil. Les dépendances Node verrouillées ont été restaurées sans modification du manifeste ni du lockfile ; 10/10 tests passent. Les anciens contrats de tests incompatibles avec les profils ont été corrigés ; le Corbeau officiel reste bloqué jusqu’au module bâtiments. Les essais Paper et client officiel restent à effectuer.
+## Validation acquise
 
-Artefacts de ce premier lot : JAR SHA-256 `796BC349D17D6ED61CFC07E1462DA26A5DA97B52DCD15F41707FE2CF1383412E` ; pack SHA-256 `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F`. Le pack, la carte, l’audio et les cinématiques ne sont pas modifiés par ce lot. Ce candidat intermédiaire ne constitue pas la livraison V10 complète.
+- **Build final du code `68b6465`** : `build/v10-rc1-final-build.log`, `build engineTest` hors ligne, code 0 ; **752 tests plugin et 539 tests moteur**, aucun échec, erreur ou test ignoré. JBR 25, Gradle 9.8.2, Paper API 26.3 build 242.
+- Dernier défaut reproduit puis corrigé : le Barbier ne peut plus viser son amoureux ; le refus ne consomme pas la charge, une cible légale reste possible. Les huit configurations Capitaine/Bouc/ordre et les deux successions Capitaine/Servante passent aussi.
+- **Node restauré, 10/10 tests acquis**, sans changement du manifeste ni du lockfile. Aucun travail sur l’intelligence des bots.
+- **Paper Classique 6 et 24 clients, variantes, reconnexion, UX** réussis sur le candidat F93B. **Menus RC1** et **deux parties complètes Thiercelieux/Village à 24 clients techniques plus un observateur** réussis sur B23A : victoires naturelles, retour au lobby, six clics réseau Renard/Corbeau. Les empreintes et journaux sont conservés dans le [rapport candidat](release-candidate.md).
+- La correction ultérieure de `SHAVE` n’affecte pas ces parcours, qui ne contiennent pas le Barbier. La sonde ciblée sur le JAR final **0EF0** réussit avec 24 clients + observateur : version rc.1, amoureux absent du menu, choix interdit sans dépense puis rasage légal par trois clics réseau ; retour lobby et arrêt code 0. Preuve : `official/evidence-20261205T222443304Z.md`.
+- Le [registre des 52 interactions](critical-interaction-execution.md) rattache chaque obligation aux assertions exécutées et conserve les cas partiels ou bloqués. **Le nombre total de tests ne vaut pas validation intégrale des 52 obligations.**
 
-Validation complète du lot 2 le 5 décembre 2026 : build engineTest, code 0 ; 333 tests plugin et 217 tests moteur, aucun échec/erreur/ignoré. Ce build inclut les 12 tests Participant de préparation du lot 3, gardés hors commit lot 2. Les corrections runtime couvrent reconnexion, siège, visibilité et canaux de chat des morts cachés. Le pack conserve son empreinte du lot 1. Recettes Paper et audit Cloudflare encore non exécutés.
+## Artefacts et limites
 
-Validation intermédiaire des lots 3 à 5 le 5 décembre 2026 : `build engineTest`, code 0 ; **658 tests plugin et 469 tests moteur**, aucun échec/erreur/ignoré. Journal : `build/v10-lots345-final.log`. Le sous-ensemble moteur exclut les tests Paper du contrôleur, toujours exécutés par la tâche plugin normale. Les quatre corrections ciblées (héritage de fratrie Servante, fixture Ours infecté, invariant Classique, choix obligatoire Bouc D08) passent aussi séparément (`build/v10-four-fixes-retest.log`). JAR SHA-256 : `A18FB5139570576C739D3250B496ACBB7BCA43679040E866AC7826FC7D7CE0B7`.
+Le JAR final gelé est `build/paper-v10/candidates/Nocturne-0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256.jar`, version interne **1.0.0-rc.1**. Le nom historique de sortie Gradle reste `build/libs/Nocturne-1.0.0-dev.jar` pour les lanceurs locaux. Ne pas utiliser l’ancienne copie non hashée des candidats.
 
-La matrice `critical-interaction-execution.md` conserve les 52 obligations et distingue tests isolés, preuves d’intégration manquantes et validation humaine. Les dépendances Node sont rétablies, tests 10/10 déjà acquis. Les recettes Paper V10 ne sont pas encore exécutées. Aucun outil Cloudflare `security-audit` n’est disponible dans l’environnement vérifié ; aucun résultat d’audit revendiqué. Ce candidat intermédiaire n’est pas la livraison V10 complète.
+Le pack conserve le SHA-256 `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F`. La carte, l’audio et les cinématiques sont préservés ; la recette protocolaire ne remplace pas l’examen visuel et sonore humain.
 
-Validation du raccord Village le 5 décembre 2026 : `build engineTest` réussi dans `build/v10-village-build-final.log`, **713 tests plugin et 505 tests moteur**, zéro échec, erreur ou test ignoré. Les huit compléments critiques incluent le Chasseur empoisonné après neutralisation par la Mère ; le retest dédié est vert. Le JAR gelé pour les recettes Paper porte le SHA-256 `F93B1A917110A2345E2765036590FE39EAC6A296C3C62EF79731FF439807C397`. Le pack conserve `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F`. Ce résultat inclut les vrais raccords de partie et de menus ; il ne remplace pas les recettes Paper en cours, D06 ni les textes Spiritisme manquants.
+Le skill **Cloudflare security-audit** est présent et chargé. Le run extérieur `C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/` est clos en **`incomplete`**, reconnaissance seule : pas d’isolation OS dynamique conforme et deux validateurs code 1 avant lecture JSON, faute de protections no-follow et nonblocking sous Windows. 25 unités différées, aucune exécution cible au titre de cet audit, aucune couverture sécurité ni absence de vulnérabilité revendiquées. Le rapport candidat décrit les pièces et la reprise requise.
+
+L’[essai personnel](player-test.md), la validation D06, les interactions encore partielles et la clôture conforme de l’audit restent à acquérir. Ces limites interdisent de présenter ce RC comme la version finale intégralement validée. Aucun push ni fusion n’est effectué.

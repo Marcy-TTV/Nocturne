@@ -1,0 +1,75 @@
+# Nocturne 1.0.0-rc.1 — rapport candidat
+
+**Candidat compilé et jouable sur son périmètre activé, remis pour l’essai personnel.** Le code de production est au commit `68b6465a79fd4e46f4431ba7bf08bac8e07bbf83`, branche `codex/nocturne-v10`. Les commits documentaires ultérieurs ne changent pas le JAR. Aucun push, fusion, passage à `1.0.0` ou publication n’est effectué. Les branches, worktrees et l’historique Git sont conservés.
+
+Le mode Classique V9.1 reste séparé du profil Thiercelieux et du module Village optionnel. Le [suivi fonctionnel](implementation-status.md) décrit les rôles et modules disponibles. Aucun travail sur l’intelligence des bots n’a été réalisé : les clients de recette sont des clients techniques à décisions fixes.
+
+## Installation pour l’essai
+
+Le [lot prêt à copier](../../build/releases/Nocturne-1.0.0-rc.1/) et son [archive ZIP](../../build/releases/Nocturne-1.0.0-rc.1.zip) contiennent le JAR final, le pack, une fiche de démarrage, un manifeste et les empreintes. La carte propriétaire et les données de joueurs ne sont pas incluses. Utiliser **Java 25, Paper 26.3 build 242, client officiel Minecraft Java 26.3**, avec une copie autorisée de la carte existante.
+
+SHA-256 de l’archive de livraison : `6F24DF9A45FCB788295022C7D979F0ED5FE08542A31CB2242C20F7A582880D4D`. `SHA256SUMS.txt` à l’intérieur donne les empreintes individuelles.
+
+Suivre le [guide d’essai personnel](player-test.md) pour sélectionner Classique/Thiercelieux et Village depuis le lobby, ajuster la composition et jouer entre amis. Les règles et durées, la composition paginée et l’Almanach restent accessibles dans les menus existants.
+
+| Artefact | Emplacement canonique | SHA-256 |
+|---|---|---|
+| Plugin, version interne `1.0.0-rc.1` | [JAR gelé](../../build/paper-v10/candidates/Nocturne-0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256.jar) | `0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256` |
+| Pack conservé | [Nocturne-resource-pack.zip](../../build/distributions/Nocturne-resource-pack.zip) | `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F` |
+
+Le nom historique de sortie Gradle reste `build/libs/Nocturne-1.0.0-dev.jar` pour les lanceurs locaux ; `plugin.yml` porte le numéro RC. Utiliser le JAR gelé ci-dessus ou sa copie identique dans le lot de livraison. L’ancienne copie non hashée `build/paper-v10/candidates/Nocturne-1.0.0-rc.1.jar` est un candidat antérieur.
+
+## Build et non-régression
+
+- **Build final réussi**, `build/v10-rc1-final-build.log` : `build engineTest`, hors ligne, Gradle 9.8.2 et JBR 25. Les rapports XML finaux attestent **752 tests plugin** dans 73 suites et **539 tests moteur** dans 38 suites, **zéro échec, erreur ou test ignoré**. Les deux tâches se recouvrent ; leur somme ne représente pas autant de scénarios distincts.
+- **Node : dépendances verrouillées restaurées, 10/10 tests réussis**, sans changement du manifeste ni du lockfile. Aucune nouvelle installation ou campagne répétée après ce résultat.
+- **Dernière correction discriminante** : le Barbier ne peut plus raser son amoureux ; un ancien choix direct est refusé sans consommer la charge, puis une cible légale reste possible. Le test rouge préalable est conservé dans `build/v10-rc1-barber-before.log`, le ciblage corrigé dans `build/v10-rc1-barber-verdict.log` et le résultat dans le build final.
+- La matrice verdicts **Capitaine/Bouc/ordre : huit configurations** et l’acquisition **Servante/Capitaine : deux configurations** sont incluses dans le build final. La charge publique n’est pas copiée ; la succession appartient à son détenteur original et ne se produit qu’une fois.
+
+Les avertissements existants de compilation et de dépréciation Gradle n’empêchent pas le build. Aucun nouveau contrôle large n’est relancé pour les seuls changements documentaires de clôture.
+
+## Recettes Paper et provenance
+
+Les preuves sont figées dans `build/paper-v10/`, ignoré par Git. Chaque manifeste `candidate-*.json` donne le JAR exact, Paper, le pack et la sonde ; chaque `result-*.log` conserve l’issue du lanceur. Paper utilisé : SHA-256 `FC704A4510A2744BAB90A6770336B202038E60333E37F24AF8027EE948935D20` ; pack SHA-1 `F252B25DAF9D35D2CA2234189A87299876F67D64`.
+
+| Parcours acquis | Candidat | Preuves sous `build/paper-v10/` |
+|---|---|---|
+| Classique, 6 puis 24 clients, retour lobby | F93B | `acceptance/candidate-20261205T215052549Z.json`, `result-20261205T215052549Z.log` |
+| Variantes Classique | F93B | `variants/candidate-20261205T215547506Z.json`, `result-20261205T215547506Z.log` |
+| Reconnexion et restauration | F93B | `reconnect/candidate-20261205T215935103Z.json`, `result-20261205T215935103Z.log` |
+| Parcours UX | F93B | `ux/candidate-20261205T220013446Z.json`, `result-20261205T220013446Z.log` |
+| Menus Composition/Almanach, profils, pagination et filtre Village | B23A | `ux/candidate-20261205T220505425Z.json`, `result-20261205T220505425Z.log` |
+| Deux parties Thiercelieux puis Village, 24 clients + observateur | B23A | `official/candidate-20261205T221244672Z.json`, `result-20261205T221244672Z.log`, `evidence-20261205T221244672Z.md` |
+| Version RC1 et Barbier/amoureux, 24 clients + observateur | 0EF0 final | `official/candidate-20261205T222443304Z.json`, `result-20261205T222443304Z.log`, `evidence-20261205T222443304Z.md` |
+
+F93B désigne `F93B1A917110A2345E2765036590FE39EAC6A296C3C62EF79731FF439807C397` ; B23A désigne `B23AA09028F7ABAA1DFA1F53D9F51E0AE6A4C7283996C5063E3D4B9EB3079FEF`. Ces preuves ne sont pas attribuées au JAR final : leurs parcours ne contiennent pas le Barbier et la correction ultérieure de `SHAVE` ne les affecte pas. Le build final revalide les autres tests.
+
+Les deux parties officielles se terminent chacune par une **victoire naturelle du Village après six nuits et un retour au lobby**, avec 24 clients techniques et un observateur. Village comprend 14 bâtiments et les actions confession, enseignement, Corbeau, incendie/restauration ; six clics réseau Renard/Corbeau sont acceptés. Marqueur final : `V10_OFFICIAL_PROTOCOL_PASSED paper_exit=0 profiles=2 clients=24 observer=1 clicks=6`. Les corrections de recette concernent le banc (encodage, ouverture des menus, décisions posthumes), sans contournement de défaut production.
+
+La sonde ciblée finale sur **0EF0** réussit : version réelle `1.0.0-rc.1`, amoureux absent du menu reçu par le client, ancien choix interdit refusé sans consommation, trois clics réseau vers le Loup légal, mort correcte et charge consommée, Barbier et amoureux vivants. Retour au lobby et arrêt propre : `V10_BARBER_PROTOCOL_PASSED paper_exit=0 clients=24 observer=1 clicks=3 lover_filtered=true forbidden_preserves_charge=true legal_shave=true`. Port 25615 libre. Ces recettes ne prouvent pas le rendu visuel/sonore du client officiel, D06 ou l’intégralité des 52 interactions.
+
+## Interactions et fonctionnalités verrouillées
+
+Le [registre des 52 interactions critiques](critical-interaction-execution.md) relie les obligations aux assertions réellement exécutées. Toutes les méthodes de preuve actuelles sont incluses dans le build final ; certains contrats restent **partiels ou bloqués**. **Aucune affirmation « 52/52 réussis » n’est faite.**
+
+- **Petite Fille :** prototype physique et tests présents, distribution normale verrouillée jusqu’à la recette humaine D06. Les clients techniques ne peuvent pas établir la qualité de l’aperçu optique.
+- **Gitane/Spiritisme :** les trois livrets officiels fournis ont été consultés uniquement pour les informations manquantes. Aucune des vingt questions des cinq cartes n’y figure ; fonctionnalité verrouillée, sans question inventée.
+- **Garde Champêtre/Événements :** règles de nomination et de succession établies, cinq événements documentés, modèle isolé couvert par 13 tests ; **non raccordé aux parties**. Catalogue incomplet et croisements non établis : module indisponible. Les preuves isolées ne valent pas intégration.
+- **Carte, audio et cinématiques :** préservés ; l’examen humain avec puis sans pack, les points de vue privés et une partie Classique de contrôle restent dans la recette personnelle.
+
+Les [sources officielles et leurs empreintes](sources.md#complément-ciblé-du-5-décembre-2026--spiritisme-et-garde-champêtre) conservent les acquis et les informations absentes. Aucune nouvelle recherche générale n’est nécessaire à la reprise.
+
+## Audit Cloudflare
+
+Le [skill Cloudflare security-audit](C:/Users/ahmed/.agents/skills/security-audit/SKILL.md) a été chargé et appliqué. Le run extérieur est clos en **`incomplete`, reconnaissance seule** :
+
+- [Rapport](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/REPORT.md), [détail](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/FINDINGS-DETAIL.md), [blocages et reprise](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/NEEDS-VALIDATION.md), [journal des validateurs](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/validator-results.json).
+- **Deux validateurs code 1 avant lecture JSON** : `OS no-follow and nonblocking input protection is unavailable`. Leurs protections n’ont pas été modifiées ou contournées. WSL n’est pas installé.
+- Le sandbox OS requis ne garantit ici ni l’isolation réseau, ni l’environnement minimal, ni les sources/outils en lecture seule et écritures bornées au scratch, ni les limites de ressources et la promotion résistante aux courses. **Aucun code cible n’a été exécuté au titre de cet audit.** Les tests produit antérieurs restent des preuves distinctes.
+- Quatre reconnaissances ont préparé le plan ; **25 unités différées, aucune couverture sécurité revendiquée, aucun finding établi**. Chasse, critiques et vérifications indépendantes n’ont pas commencé. Un registre vide ne prouve pas l’absence de vulnérabilité.
+
+Instruction explicite du [SKILL.md:40](C:/Users/ahmed/.agents/skills/security-audit/SKILL.md:40) : “If every control cannot be enforced, do not execute target code: report the missing sandbox capability as a needs-validation blocker and give a safe validation plan.” Sa règle terminale permet un run explicitement incomplet. La reprise requiert un hôte compatible : conserver le run existant, vérifier le seul diff depuis `68b6465`, exécuter les validateurs inchangés et corriger leurs éventuelles erreurs de données avant affectation ; fournir un sandbox conforme pour toute validation dynamique. **Ne pas refaire la reconnaissance.**
+
+## Conditions restantes avant 1.0.0
+
+Le propriétaire essaie ce RC avec le [guide personnel](player-test.md). Ses observations, les obligations partielles du registre et l’audit conforme restent à acquérir. Les fonctionnalités sans textes exacts restent verrouillées conformément à son instruction. Le candidat ne doit pas être présenté comme une V10 intégralement validée. **Aucune fusion dans `main` avant son essai ; aucun passage à `1.0.0` sans sa validation.**

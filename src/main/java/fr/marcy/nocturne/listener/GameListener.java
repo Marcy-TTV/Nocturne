@@ -23,6 +23,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -37,6 +38,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 public final class GameListener implements Listener {
+    private static final double WHISPER_RANGE_SQUARED = 12 * 12;
     private final GameController controller;
     private final Predicate<Player> practiceJournal;
     private final Consumer<Player> practiceQuit;
@@ -57,7 +59,9 @@ public final class GameListener implements Listener {
             // Inventory replacement is forbidden inside InventoryClickEvent by Bukkit.
             // Check that the same owned view is still open before invoking its callback.
             if (event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-            if (!event.isLeftClick() && !event.isRightClick()) return;
+            boolean adminShortcut = menu.independent() && player.hasPermission("nocturne.admin")
+                    && (event.getClick() == ClickType.SHIFT_LEFT || event.getClick() == ClickType.SHIFT_RIGHT);
+            if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT && !adminShortcut) return;
             Runnable action = menu.deferredClick(event);
             if (action == null) return;
             var game = controller.session(); var token = game.token();
@@ -128,6 +132,13 @@ public final class GameListener implements Listener {
         }
         Location seat = controller.seat(event.getPlayer().getUniqueId()); if (seat == null) return;
         Location to = event.getTo();
+        if (!(event instanceof PlayerTeleportEvent) && controller.debateOpen()) {
+            if (controller.canWalkDuringDebate(to)) return;
+            if (controller.canWalkDuringDebate(event.getFrom())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
         if (to.getWorld() != seat.getWorld() || to.distanceSquared(seat) > 0.01) {
             Location corrected = seat.clone(); corrected.setYaw(to.getYaw()); corrected.setPitch(to.getPitch()); event.setTo(corrected);
         }
@@ -143,7 +154,7 @@ public final class GameListener implements Listener {
     @EventHandler(priority=EventPriority.HIGHEST) public void swap(PlayerSwapHandItemsEvent event) { if (controller.managed(event.getPlayer().getUniqueId())) event.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST) public void pickup(EntityPickupItemEvent event) { if (event.getEntity() instanceof Player player && protectedPlayer(player)) event.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST) public void hunger(FoodLevelChangeEvent event) { if (event.getEntity() instanceof Player player && protectedPlayer(player)) event.setCancelled(true); }
-    @EventHandler(priority=EventPriority.HIGHEST) public void chat(AsyncChatEvent event) {
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true) public void chat(AsyncChatEvent event) {
         Player sender = event.getPlayer(); if (!controller.managed(sender.getUniqueId())) return;
         event.setCancelled(true); Component message = event.message();
         GameController.ChatContext context = controller.chatContext();
@@ -155,13 +166,27 @@ public final class GameListener implements Listener {
     private void routeChat(Player sender, Component message) {
         if (!sender.isOnline() || !controller.managed(sender.getUniqueId())) return;
         var session = controller.session(); Participant source = session.participants().get(sender.getUniqueId());
+        String body = PlainTextComponentSerializer.plainText().serialize(message);
+        if (body.equals("~") || body.startsWith("~ ")) {
+            whisper(sender, source, body.substring(1).strip());
+            return;
+        }
         boolean dead = !controller.lobby() && (source == null || !source.alive());
         boolean wolves = packChat(session.phase(), session.turn(), source);
-        boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION || session.phase() == GamePhase.DAY_VOTE || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK || session.phase() == GamePhase.GAME_END;
+        if (session.phase() == GamePhase.DAY_DEFENSE && !dead && !session.canPlead(sender.getUniqueId())) {
+            controller.messages().send(sender, "chat.defense-floor");
+            return;
+        }
+        boolean publicChat = controller.lobby() || session.phase() == GamePhase.DAY_DISCUSSION
+                || session.phase() == GamePhase.DAY_NOMINATION || session.phase() == GamePhase.DAY_DEFENSE
+                || session.phase() == GamePhase.DAY_VOTE
+                || session.phase() == GamePhase.MAYOR_ELECTION || session.phase() == GamePhase.TIE_BREAK
+                || session.phase() == GamePhase.GAME_END;
         if (!dead && !wolves && !publicChat) { controller.messages().send(sender,"chat.muted"); return; }
         Component text = controller.messages().text(
                 dead ? "chat.spectator" : wolves ? "chat.wolves" : "chat.village",
-                java.util.Map.of("player", sender.getName(), "message", PlainTextComponentSerializer.plainText().serialize(message)));
+                java.util.Map.of("player", dead || wolves ? sender.getName() : controller.villageChatName(sender),
+                        "message", body));
         for (Player recipient : Bukkit.getOnlinePlayers()) {
             if (!controller.managed(recipient.getUniqueId())) continue;
             Participant target = session.participants().get(recipient.getUniqueId());
@@ -170,21 +195,56 @@ public final class GameListener implements Listener {
             controller.messages().send(recipient, text);
         }
     }
+    private void whisper(Player sender, Participant source, String body) {
+        Location origin = sender.getLocation();
+        var messages = controller.messages();
+        if (!livingConnected(source) || !controller.canWalkDuringDebate(origin)) {
+            messages.send(sender, "chat.whisper-closed");
+            return;
+        }
+        if (body.isEmpty()) {
+            messages.send(sender, "chat.whisper-hint");
+            return;
+        }
+        Component text = messages.text("chat.whisper", java.util.Map.of("player", sender.getName(), "message", body));
+        var participants = controller.session().participants();
+        boolean delivered = false;
+        for (Player recipient : Bukkit.getOnlinePlayers()) {
+            if (sender.equals(recipient) || !controller.managed(recipient.getUniqueId())) continue;
+            Location destination = recipient.getLocation();
+            if (canHearWhisper(participants.get(recipient.getUniqueId()), origin, destination)
+                    && controller.canWalkDuringDebate(destination)) {
+                messages.send(recipient, text);
+                delivered = true;
+            }
+        }
+        if (delivered) messages.send(sender, text);
+        else messages.send(sender, "chat.whisper-alone");
+    }
+
+    static boolean canHearWhisper(Participant recipient, Location origin, Location destination) {
+        return livingConnected(recipient) && origin.getWorld() == destination.getWorld()
+                && origin.toVector().distanceSquared(destination.toVector()) <= WHISPER_RANGE_SQUARED;
+    }
+
     static boolean packChat(GamePhase phase, NightTurn turn, Participant source) {
         return phase == GamePhase.NIGHT_ACTIONS && turn == NightTurn.PACK && livingWolf(source);
     }
 
     private static boolean livingWolf(Participant player) {
-        return player != null && player.connected() && player.alive() && player.role() != null && player.role().isWolf();
+        return livingConnected(player) && player.role() != null && player.role().isWolf();
+    }
+    private static boolean livingConnected(Participant player) {
+        return player != null && player.connected() && player.alive();
     }
     private boolean protectedPlayer(Player player) {
         return controller.managed(player.getUniqueId()) && (controller.seated(player.getUniqueId()) || controller.arena().world() != null && player.getWorld() == controller.arena().world());
     }
     @EventHandler public void packStatus(PlayerResourcePackStatusEvent event) {
-        if (!controller.managed(event.getPlayer().getUniqueId())) return;
+        if (!controller.isNocturnePack(event.getID()) || !controller.managed(event.getPlayer().getUniqueId())) return;
         String status = event.getStatus().name();
         controller.packLoaded(event.getPlayer(),status.equals("SUCCESSFULLY_LOADED"));
-        if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.config().bool("resource-pack.required",false)) {
+        if ((status.equals("DECLINED") || status.equals("FAILED_DOWNLOAD") || status.equals("INVALID_URL") || status.equals("FAILED_RELOAD")) && controller.requiresPack()) {
             event.getPlayer().kick(Component.text("Ce serveur demande le pack Nocturne. Activez les packs du serveur pour revenir."));
         }
     }

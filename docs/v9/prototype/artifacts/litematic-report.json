@@ -1,0 +1,55 @@
+{
+ "file": "LisieresCendre-1.21.11.litematic",
+ "mode": "portable",
+ "origin": [
+  -54,
+  64,
+  -53
+ ],
+ "max": [
+  52,
+  83,
+  47
+ ],
+ "enclosingSize": [
+  107,
+  20,
+  101
+ ],
+ "regions": [
+  {
+   "name": "lisiere+chapelle+auberge etc.",
+   "parts": [
+    "lisiere",
+    "chapelle",
+    "auberge",
+    "conseil",
+    "forge",
+    "galerie",
+    "sentiers"
+   ],
+   "min": [
+    -54,
+    64,
+    -53
+   ],
+   "size": [
+    107,
+    20,
+    101
+   ],
+   "blocks": 19502,
+   "palette": 61,
+   "bits": 6,
+   "tileEntities": 11,
+   "copiedFromWorld": {}
+  }
+ ],
+ "totalBlocks": 19502,
+ "totalVolume": 216140,
+ "dataVersion": 4671,
+ "targetVersion": "1.21.11",
+ "renamed": {},
+ "version": 7,
+ "designCells": 19526
+}

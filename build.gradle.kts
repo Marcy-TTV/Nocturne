@@ -1,7 +1,9 @@
+import java.security.MessageDigest
+
 plugins { java }
 
 group = "fr.marcy"
-version = "1.0.0-dev"
+version = "9.1.0"
 
 repositories {
     mavenCentral()
@@ -31,10 +33,25 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
 }
 tasks.withType<Test>().configureEach { useJUnitPlatform(); testLogging { events("passed", "failed", "skipped") } }
+val resourcePackZip by tasks.registering(Zip::class) {
+    from("resource-pack") { exclude("README.md") }
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    archiveFileName.set("Nocturne-resource-pack.zip")
+    isReproducibleFileOrder = true
+    isPreserveFileTimestamps = false
+    val digestFile = layout.buildDirectory.file("distributions/Nocturne-resource-pack.zip.sha1")
+    outputs.file(digestFile)
+    doLast {
+        val digest = MessageDigest.getInstance("SHA-1").digest(archiveFile.get().asFile.readBytes())
+        digestFile.get().asFile.writeText(digest.joinToString("") { "%02x".format(it.toInt() and 0xff) } + "\n")
+    }
+}
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
+    from(resourcePackZip.flatMap { it.archiveFile }) { into("pack") }
 }
-tasks.jar { archiveFileName.set("Nocturne-${project.version}.jar") }
+// The local launchers use this stable build filename; plugin.yml carries the release version.
+tasks.jar { archiveFileName.set("Nocturne-1.0.0-dev.jar") }
 dependencyLocking { lockAllConfigurations() }
 
 // Runs the real rules tests without resolving Paper: useful when its repository is unavailable.

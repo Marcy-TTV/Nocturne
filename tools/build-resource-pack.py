@@ -5,6 +5,7 @@ Only the Python standard library is used. No downloaded texture or font is inclu
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -187,29 +188,113 @@ def power() -> Canvas:
     return art
 
 
+def valley_map(fortified: bool = False) -> Canvas:
+    art = Canvas()
+    art.polygon([(1, 3), (6, 1), (10, 3), (15, 1), (15, 13), (10, 15), (6, 13), (1, 15)], "ink")
+    art.polygon([(2, 4), (6, 2), (10, 4), (14, 2), (14, 12), (10, 14), (6, 12), (2, 14)], "goldlight")
+    art.line(2, 12, 5, 8, "blue")
+    art.line(5, 8, 8, 9, "blue")
+    art.line(8, 9, 10, 6, "blue")
+    art.line(10, 6, 13, 5, "blue")
+    art.pixel(4, 6, "greendark")
+    art.pixel(5, 5, "greendark")
+    art.pixel(11, 11, "greendark")
+    if fortified:
+        for x in (6, 11):
+            art.rect(x, 7, 2, 4, "ink")
+            art.pixel(x, 6, "brown")
+            art.pixel(x + 1, 6, "brown")
+        art.rect(8, 9, 3, 2, "brown")
+        art.pixel(9, 10, "gold")
+    else:
+        art.rect(6, 7, 2, 2, "brown")
+        art.rect(9, 9, 2, 2, "purple")
+        art.pixel(7, 6, "red")
+        art.pixel(10, 8, "red")
+    return art
+
+
+def tribunal_seal() -> Canvas:
+    art = Canvas()
+    art.polygon([(5, 1), (11, 1), (15, 5), (15, 11), (11, 15), (5, 15), (1, 11), (1, 5)], "ink")
+    art.polygon([(5, 2), (11, 2), (14, 5), (14, 11), (11, 14), (5, 14), (2, 11), (2, 5)], "red")
+    art.line(4, 4, 11, 4, "redlight")
+    art.line(8, 4, 8, 11, "gold")
+    art.line(4, 6, 12, 6, "goldlight")
+    for x in (4, 12):
+        art.line(x, 6, x - 1, 9, "gold")
+        art.line(x, 6, x + 1, 9, "gold")
+        art.line(x - 1, 9, x + 1, 9, "goldlight")
+    art.line(6, 11, 10, 11, "goldlight")
+    return art
+
+
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def role_card(name: str, glyph: Canvas) -> Canvas:
+    """Draw a stained-glass role card, keeping the original glyph readable at inventory scale."""
+    accents = {
+        "villager": ("gold", "goldlight"), "werewolf": ("red", "redlight"),
+        "white_wolf": ("blue", "silver"), "seer": ("purple", "violet"),
+        "witch": ("purple", "pink"), "guard": ("greendark", "green"),
+        "hunter": ("brown", "gold"), "cupid": ("purple", "pink"),
+        "raven": ("blue", "violet"), "jester": ("red", "goldlight"),
+    }
+    pane, trim = accents[name]
+    art = Canvas(48, 48)
+    art.polygon([(10, 3), (37, 3), (42, 8), (42, 40), (37, 45), (10, 45), (5, 40), (5, 8)], "ink")
+    art.rect(7, 8, 34, 32, "shade")
+    art.polygon([(24, 5), (39, 12), (39, 36), (24, 42), (8, 36), (8, 12)], pane)
+    art.polygon([(24, 9), (35, 15), (35, 34), (24, 38), (12, 34), (12, 15)], "ink")
+    for corner in (9, 37):
+        art.rect(corner, 10, 2, 2, trim)
+        art.rect(corner, 36, 2, 2, trim)
+    art.line(11, 5, 36, 5, trim)
+    art.line(11, 43, 36, 43, trim)
+    for y in range(16):
+        for x in range(16):
+            pixel = glyph.pixels[y][x]
+            if pixel[3]:
+                for dy in range(2):
+                    for dx in range(2):
+                        art.pixels[7 + y * 2 + dy][8 + x * 2 + dx] = pixel
+    return art
 
 
 def main() -> None:
-    icons = {
+    cover_icons = {
         "villager": villager(), "werewolf": wolf(), "seer": seer(), "witch": witch(),
         "guard": guard(), "hunter": hunter(), "cupid": cupid(), "raven": raven(),
         "white_wolf": wolf(True), "jester": jester(), "vote": vote(), "power": power(),
     }
-    write_json(PACK / "pack.mcmeta", {"pack": {
-        "description": "NOCTURNE | LOUP-GAROU — icônes originales facultatives",
-        "min_format": [97, 1], "max_format": [97, 1],
-    }})
-    for name, art in icons.items():
-        art.png(PACK / "assets" / "nocturne" / "textures" / "item" / f"{name}.png", 2)
+    menu_icons = {"val_map": valley_map(), "fort_map": valley_map(True), "tribunal_seal": tribunal_seal()}
+    icons = cover_icons | menu_icons
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--icon", choices=icons, action="append", help="Render only these item icons")
+    args = parser.parse_args()
+    for name in dict.fromkeys(args.icon) if args.icon else icons:
+        art = icons[name]
+        path = PACK / "assets" / "nocturne" / "textures" / "item" / f"{name}.png"
+        if name in menu_icons or name in {"vote", "power"}:
+            art.png(path, 2)
+        else:
+            role_card(name, art).png(path)
         write_json(PACK / "assets" / "nocturne" / "models" / "item" / f"{name}.json", {
             "parent": "minecraft:item/generated", "textures": {"layer0": f"nocturne:item/{name}"},
         })
         write_json(PACK / "assets" / "nocturne" / "items" / f"{name}.json", {
             "model": {"type": "minecraft:model", "model": f"nocturne:item/{name}"},
         })
+    if args.icon:
+        return
+
+    write_json(PACK / "pack.mcmeta", {"pack": {
+        "description": "NOCTURNE — Cartes gravées et bande-son originale",
+        "min_format": [97, 1], "max_format": [97, 1],
+    }})
 
     # Presentation image, the same original sprites on a night-blue background.
     presentation = Canvas(64, 64, "ink")
@@ -217,7 +302,7 @@ def main() -> None:
     presentation.rect(3, 3, 58, 58, "ink")
     presentation.line(5, 5, 58, 5, "gold")
     presentation.line(5, 58, 58, 58, "gold")
-    for index, art in enumerate(icons.values()):
+    for index, art in enumerate(cover_icons.values()):
         ox, oy = 8 + (index % 3) * 17, 7 + (index // 3) * 12
         # Compact 12px versions preserve the pixel-art motif without external fonts.
         for y in range(11):

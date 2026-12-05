@@ -33,6 +33,8 @@ function plainText (component) {
   if (typeof component === 'string') return component
   if (Array.isArray(component)) return component.map(plainText).join('')
   if (component.type && Object.hasOwn(component, 'value')) return plainText(nbt.simplify(component))
+  // Minecraft wraps scalar children in mixed NBT lists with an empty key.
+  if (Object.hasOwn(component, '') && Object.keys(component).length === 1) return plainText(component[''])
   return plainText(component.text ?? component.translate) + plainText(component.extra)
 }
 

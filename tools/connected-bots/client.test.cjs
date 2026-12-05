@@ -67,6 +67,38 @@ test('a bot waits for real window contents and sends a guarded click exactly onc
   })
 })
 
+test('a bot decodes the wrapped text in a truncated inventory title before clicking', () => {
+  const { bot, client, packets } = setup()
+  client.emit('position', { teleportId: 1, x: 0, y: 70, z: 0, yaw: 0, pitch: 0 })
+  const stem = 'Votre tour — Pouvoirs'
+  client.emit('open_window', {
+    windowId: 6,
+    windowTitle: {
+      type: 'compound',
+      value: {
+        text: { type: 'string', value: '' },
+        extra: {
+          type: 'list',
+          value: {
+            type: 'compound',
+            value: [
+              { text: { type: 'string', value: stem }, color: { type: 'string', value: 'dark_purple' } },
+              { '': { type: 'string', value: '…' } }
+            ]
+          }
+        }
+      }
+    }
+  })
+  client.emit('window_items', { windowId: 6, stateId: 7, items: [{ itemCount: 1 }] })
+
+  const title = stem + '…'
+  assert.equal(bot.status().title, title)
+  bot.execute({ id: 'pack-vote', kind: 'click', windowId: 6, title, slot: 0 })
+  assert.equal(packets.at(-1).name, 'window_click')
+  assert.equal(bot.status().error, null)
+})
+
 test('the pinned Minecraft 26.3 protocol can serialize a player entity attack and refuse a pack', () => {
   const { bot, client, packets } = setup()
   client.emit('position', { teleportId: 1, x: 0, y: 70, z: 0, yaw: 0, pitch: 0 })

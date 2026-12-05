@@ -34,8 +34,11 @@ class SimulationPersistenceTest {
         var store = new PresetStore(directory, quietLogger());
         var defaults = store.defaults();
         assertEquals(6, defaults.size());
+        var minimum = SimulationPreset.minimalRules();
+        var tactics = new GameRules(minimum.timers(), minimum.minimumPlayers(), minimum.reconnectGraceSeconds(),
+                minimum.accelerated(), minimum.devMode(), true);
         var saved = SimulationPreset.builder().name("Épreuve d'été").participants(12).human(true)
-                .rules(SimulationPreset.minimalRules()).speed(7).runs(3).seed(Long.MIN_VALUE)
+                .rules(tactics).speed(7).runs(3).seed(Long.MIN_VALUE)
                 .behavior(SimulationPreset.BotBehavior.STRATEGIC).interactive(true).stopOnError(false)
                 .composition(SimulationPreset.Composition.CUSTOM).roles(new RoleAssignmentService().preset(12)).build();
         store.save(saved, null);

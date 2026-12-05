@@ -26,6 +26,9 @@ import java.util.UUID;
 /** All dynamic placeholders are plain text, so player names cannot inject MiniMessage tags. */
 public final class MessageService implements AutoCloseable {
     private final JavaPlugin plugin;
+    private java.util.function.Predicate<Player> reducedMotion = player -> false;
+
+    public void reducedMotion(java.util.function.Predicate<Player> preference) { reducedMotion = preference; }
     private final MiniMessage mini = MiniMessage.miniMessage();
     private final RoleRegistry roleRegistry = new RoleRegistry();
     private YamlConfiguration messages;
@@ -83,6 +86,7 @@ public final class MessageService implements AutoCloseable {
     }
 
     public void revealRole(Player player, RoleId role) {
+        if (reducedMotion.test(player)) { remindRole(player, role); return; }
         var values = Map.of("role", roleName(role), "description", roleDescription(role));
         Component heading = text("role.title", values);
         String subtitle = messages.getString("role.subtitle");
@@ -109,6 +113,11 @@ public final class MessageService implements AutoCloseable {
         finishTitles(player);
         clearTitles(player);
         Component heading = text(titleKey, variables), caption = text(subtitleKey, variables);
+        if (reducedMotion.test(player)) {
+            send(player, heading);
+            send(player, caption);
+            return;
+        }
         var pages = TitleSequence.pages(heading, caption);
         if (pages.size() > 1) {
             send(player, heading);
@@ -134,6 +143,11 @@ public final class MessageService implements AutoCloseable {
     }
 
     private void show(Player player, Component heading, Component caption) {
+        if (reducedMotion.test(player)) {
+            send(player, heading);
+            send(player, caption);
+            return;
+        }
         UUID id = player.getUniqueId();
         var pages = TitleSequence.pages(heading, caption);
         var current = announcements.get(id);

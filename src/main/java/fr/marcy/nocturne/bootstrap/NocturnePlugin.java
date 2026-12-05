@@ -24,6 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class NocturnePlugin extends JavaPlugin {
+    private fr.marcy.nocturne.presentation.LocalResourcePack localPack;
     private ConfigService configuration;
     private MessageService messages;
     private GameController controller;
@@ -40,6 +41,17 @@ public final class NocturnePlugin extends JavaPlugin {
             ArenaManager arena = new ArenaManager(this,configuration);
             StatsService stats = new StatsService(this,configuration);
             controller = new GameController(this,configuration,messages,arena,stats);
+            if ((Boolean.getBoolean("nocturne.localOfflineBots") || Boolean.getBoolean("nocturne.loopbackPack"))
+                    && "127.0.0.1".equals(Bukkit.getIp())
+                    && configuration.bool("resource-pack.local-test", true)) {
+                try {
+                    localPack = new fr.marcy.nocturne.presentation.LocalResourcePack(this);
+                    controller.localPack(localPack);
+                    getLogger().info("Pack local : " + localPack.url());
+                } catch (IOException error) {
+                    getLogger().log(Level.WARNING, "Pack de test indisponible.", error);
+                }
+            }
             AdminMenu admin = new AdminMenu(controller,configuration,arena,messages); controller.admin(admin::open);
             var presetStore = new PresetStore(getDataFolder().toPath(), getLogger());
             reports = new ReportStore(getDataFolder().toPath(), getLogger());
@@ -80,11 +92,16 @@ public final class NocturnePlugin extends JavaPlugin {
             if (command == null) throw new IllegalStateException("La commande nocturne est absente de plugin.yml");
             var nocturneCmd = new NocturneCommand(
                     messages,
-                    admin,
+                    admin::open,
                     () -> connectedMenu,
                     simulation::open,
                     controller::commandJoin,
-                    controller::commandLeave);
+                    controller::commandLeave,
+                    player -> {
+                        if (!controller.managed(player.getUniqueId())) messages.send(player, "lobby.not-in-game");
+                        else if (!laboratory.openJournal(player)) controller.menu().open(player);
+                    },
+                    controller.menu()::closeActionDialog);
             command.setExecutor(nocturneCmd);
             command.setTabCompleter(nocturneCmd);
             boolean interrupted = configuration.config().getBoolean("runtime-session-active",false);
@@ -104,6 +121,7 @@ public final class NocturnePlugin extends JavaPlugin {
         if (laboratory != null) laboratory.close();
         if (reports != null) reports.close();
         if (controller != null) controller.shutdown();
+        if (localPack != null) localPack.close();
         if (messages != null) messages.close();
         if (configuration != null) {
             if (configurationLoaded) { configuration.set("runtime-session-active",false); configuration.saveConfig(); }

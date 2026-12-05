@@ -38,12 +38,13 @@ public final class ConnectedBotMenu implements AutoCloseable {
     public interface Runtime {
         void launch(Player actor, ConnectedPreset preset);
         MatchView view();
+        default MatchView view(Player viewer) { return view(); }
         List<String> accounts();
         default int minimumPlayers() { return 6; }
         void pause(Player actor, UUID match, boolean paused);
         void stop(Player actor, UUID match);
         void automatic(Player actor, UUID match, String bot, boolean automatic);
-        List<Target> targets(UUID match, String bot, ActionType action, ActionToken token);
+        List<Target> targets(Player viewer, UUID match, String bot, ActionType action, ActionToken token);
         void force(Player actor, UUID match, String bot, ActionType action, List<UUID> targets, ActionToken token);
     }
 
@@ -99,7 +100,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
                 () -> edit(player, new Editor(ConnectedPreset.balanced("Mon preset", 1, 11), null)));
         button(menu, 28, Material.PLAYER_HEAD, "Comptes de bots", List.of(runtime.accounts().size() + " comptes annoncés par le lanceur."),
                 () -> accounts(player, 0));
-        button(menu, 30, Material.RECOVERY_COMPASS, "Supervision", List.of(runtime.view() == null ? "Aucune partie de test en cours." : "Consulter la partie et contrôler les bots."),
+        button(menu, 30, Material.RECOVERY_COMPASS, "Supervision", List.of(runtime.view(player) == null ? "Aucune partie de test en cours." : "Consulter la partie et contrôler les bots."),
                 () -> supervise(player));
         button(menu, 34, Material.COMPARATOR, "Diagnostics du moteur", List.of("Scénarios et rapports du moteur de règles."),
                 () -> laboratory.accept(player));
@@ -378,7 +379,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private void fillSupervisor(Player player, GuiMenu menu) {
         for (int index = 0; index < 45; index++) menu.clear(index);
         for (int slot : new int[]{47, 49, 51}) menu.clear(slot);
-        MatchView match = runtime.view();
+        MatchView match = runtime.view(player);
         if (match == null) {
             menu.button(22, Material.PAPER, "Aucune partie de test en cours", List.of(), null);
             return;
@@ -394,7 +395,9 @@ public final class ConnectedBotMenu implements AutoCloseable {
             button(menu, slot++, bot.connected() ? Material.PLAYER_HEAD : Material.SKELETON_SKULL, bot.account(), lore,
                     () -> control(player, match.id(), bot.account()));
         }
-        menu.button(27, Material.CLOCK, match.phase(), List.of(match.preset(), "Nuit " + match.night(), match.seconds() + " s"), null);
+        var timing = new ArrayList<>(List.of(match.preset(), "Nuit " + match.night()));
+        if (match.seconds() >= 0) timing.add(match.seconds() + " s");
+        menu.button(27, Material.CLOCK, match.phase(), timing, null);
         if (!match.waiting().isEmpty()) {
             button(menu, 29, Material.PAPER, "Préparation du vrai lobby",
                     List.of(match.waiting().size() + " éléments en attente", "Cliquer pour voir les détails"),
@@ -413,10 +416,11 @@ public final class ConnectedBotMenu implements AutoCloseable {
 
     private void control(Player player, UUID id, String name) {
         attempt(player, () -> {
-            MatchView match = match(id);
+            MatchView match = match(player, id);
             BotView bot = bot(match, name);
             GuiMenu menu = view(player, "Contrôle · " + name, () -> supervise(player));
-            menu.button(4, Material.PLAYER_HEAD, bot.account(), List.of(state(bot), roleName(bot.role())), null);
+            var identity = bot.role() == null ? List.of(state(bot)) : List.of(state(bot), roleName(bot.role()));
+            menu.button(4, Material.PLAYER_HEAD, bot.account(), identity, null);
             button(menu, 29, Material.LEVER, bot.automatic() ? "Passer en manuel" : "Passer en automatique",
                     List.of("Les délais et les possibilités de jeu restent les mêmes."), () ->
                             attempt(player, () -> {
@@ -425,8 +429,11 @@ public final class ConnectedBotMenu implements AutoCloseable {
                             }, () -> supervise(player)));
             int slot = 9;
             for (ActionType action : bot.actions().stream().sorted().toList()) {
-                if (action == ActionType.HEAL) {
-                    button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of("Sauver la victime de la meute."), () ->
+                if (action.targetCount() == 0) {
+                    String detail = action == ActionType.DEFY_RAVEN
+                            ? "Échanger son bulletin contre l’annulation de la marque."
+                            : "Sauver la victime de la meute.";
+                    button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of(detail), () ->
                             confirmAction(player, match, name, action, List.of(), () -> control(player, id, name)));
                 } else {
                     button(menu, slot++, PlayerMenu.icon(action), PlayerMenu.label(action), List.of("Sélectionner une cible légale."), () ->
@@ -444,7 +451,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         attempt(player, () -> {
             GuiMenu menu = view(player, PlayerMenu.label(action), () -> control(player, match.id(), bot));
             int slot = 0;
-            for (Target target : runtime.targets(match.id(), bot, action, match.token())) {
+            for (Target target : runtime.targets(player, match.id(), bot, action, match.token())) {
                 if (selected.contains(target)) continue;
                 button(menu, slot++, Material.PLAYER_HEAD, target.name(),
                         List.of(selected.isEmpty() ? "Choisir cette cible." : "Choisir le second Amoureux."), () -> {
@@ -475,14 +482,14 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private void events(Player player, UUID matchId, int page) {
         attempt(player, () -> {
             GuiMenu menu = view(player, "Événements de la partie", () -> supervise(player));
-            page(menu, match(matchId).events().reversed(), page, next -> events(player, matchId, next),
+            page(menu, match(player, matchId).events().reversed(), page, next -> events(player, matchId, next),
                     (line, slot) -> menu.button(slot, Material.PAPER, "Événement " + (page * PAGE_SIZE + slot + 1), List.of(line), null));
             menu.open(player);
         }, () -> supervise(player));
     }
 
-    private MatchView match(UUID id) {
-        MatchView current = runtime.view();
+    private MatchView match(Player player, UUID id) {
+        MatchView current = runtime.view(player);
         if (current == null || !current.id().equals(id)) throw new IllegalStateException("Cette partie de test est terminée.");
         return current;
     }
@@ -490,7 +497,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private void waiting(Player player, UUID matchId, int page) {
         attempt(player, () -> {
             GuiMenu menu = view(player, "Préparation du lobby", () -> supervise(player));
-            List<String> pending = match(matchId).waiting();
+            List<String> pending = match(player, matchId).waiting();
             if (pending.isEmpty()) menu.button(22, Material.LIME_DYE, "Aucun élément en attente", List.of(), null);
             page(menu, pending, page, next -> waiting(player, matchId, next),
                     (line, slot) -> button(menu, slot, Material.PAPER, "Élément en attente", List.of(line),

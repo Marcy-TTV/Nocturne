@@ -39,7 +39,53 @@ La protection du Salvateur n'empêche ni l'empoisonnement, ni le vote, ni le cha
 
 Les Amoureux meurent de chagrin si leur partenaire meurt. De même camp, ils peuvent gagner avec ce camp (à l'exception du couple Loup Blanc + Loup-Garou ordinaire dont les objectifs solitaires et de meute s'excluent mutuellement et aboutissent à une égalité s'ils restent les deux derniers vivants). De camps opposés, leur objectif spécial devient d'être les deux derniers survivants, remplace leur victoire de camp ordinaire et empêche toute victoire prématurée du Village ou de la meute tant que le couple est en vie.
 
+## Carnet nocturne et interactions nocturnes
+
+Pendant la partie, ouvrez **Journal → Carnet nocturne** pour relire vos indices privés par nuit. Une observation de la Voyante, un lien d’Amoureux et les potions utilisées y restent consultables même après une reconnexion. Le carnet se vide au retour au lobby.
+
+L’administration peut activer **Interactions nocturnes** dans **Distribution des rôles** avant la partie. Lorsqu’une protection repousse l’attaque de la meute, la Sorcière en est informée en privé et conserve sa potion de vie si elle en dispose. Le poison fonctionne toujours. Le Salvateur reçoit un indice lorsqu’il a repoussé une attaque. La cible du Corbeau reçoit un présage privé à l’aube si elle est encore en jeu. Durant le scrutin décisif, elle peut renoncer à son bulletin par **Contester le présage** pour annuler les deux voix du Corbeau.
+
 ## Voter et élire le Capitaine
+
+Avec le **Tribunal**, activable dans **Administration → Distribution des rôles**, un vote secret précède le scrutin à partir de quatre vivants. Les deux cibles les plus désignées et les ex æquo sont finalistes. S’il manque une deuxième cible désignée, tous les vivants restent éligibles. La personne marquée par le Corbeau rejoint les finalistes et reçoit ses deux voix au scrutin décisif. Les nominations se font dans le Journal.
+
+La **Chronique publique** du Journal permet aussi aux spectateurs de retrouver les décès annoncés, les Capitaines et les décisions du Tribunal. Le bouton de filtre affiche tous les événements, les décès ou le conseil et les scrutins. Les mêmes filtres sont disponibles dans les chroniques archivées.
+
+Dans le **Livre des nuits**, ouvrez la chronique d’une partie jouée et choisissez **Revoir les annonces**. Les scènes reprennent les événements publics enregistrés. Vous pouvez suivre la lecture automatique, mettre en pause ou choisir une annonce dans la frise.
+
+Le **Livre des nuits** indique aussi vos parties terminées et vos victoires pour chaque rôle. Le détail des anciennes parties est repris à partir de vos archives encore disponibles.
+
+Au lobby, **Journal → Règles et tutoriel → Atelier de nuit** permet d’essayer la Voyante, le Salvateur et la Sorcière dans un village fictif. Choisissez une cible, confirmez le pouvoir ou passez votre tour pour voir le résultat de la nuit d’exercice.
+
+Sur le Val de la Lune, les spectateurs peuvent ouvrir **Tour du Val** dans le Journal pendant les phases publiques. Trois points de vue se succèdent au-dessus de la place, de la cathédrale et des cryptes. Un déplacement ou un changement de phase interrompt le tour.
+
+Le **Livre des nuits** regroupe vos douze dernières parties terminées et vos distinctions cosmétiques. Ouvrez une partie récente pour relire sa chronique publique dans l’ordre des événements. Cliquez sur une distinction débloquée pour l’afficher dans le chat public du village. Le réglage **Mouvement réduit** remplace les cinématiques par leurs annonces écrites et coupe les particules d’ambiance pour votre client.
+
+Avant la partie, le **Plan du Val** dans le Journal permet de rejoindre les six principaux lieux du village. Aux Chandelles, la place prend des couleurs de crépuscule et le halo violet accompagne le scrutin.
+
+Le panneau **Profils de soirée** sélectionne en un clic **Classique**, **Tribunal**, **Veillées du Val** ou **Nuit express** pour la prochaine partie. Les joueurs peuvent essayer le fonctionnement du bulletin via **Journal → Règles et tutoriel → Atelier du vote**.
+
+Dans **Administration → Distribution des rôles → Compositions nommées**, mémorisez la distribution actuelle ou chargez une distribution enregistrée. Le menu indique si son effectif diffère du lobby. Un clic droit ouvre la confirmation de suppression de la composition.
+
+Dans les **Veillées du Val**, si les nominations départagent le village, seuls les finalistes ont la parole publique pendant une courte plaidoirie. Chaque finaliste peut se défendre dans le chat avant l’ouverture du scrutin. Les nominations individuelles restent secrètes.
+
+Avec **Débat ouvert dans le Val**, les vivants peuvent se déplacer dans le village pendant la discussion. Ils regagnent leurs sièges avant les nominations et le scrutin. Le profil **Veillées du Val** active cette option sur la grande carte.
+
+Pendant ce débat, tapez `~ votre message` pour chuchoter aux autres vivants à 12 blocs ou moins, y compris de l’autre côté d’un mur. Le chat ordinaire reste public. Les chuchotements sont réservés à la durée du débat ouvert.
+
+Le **Plan du Val** dans le Journal affiche la direction et la distance d’un lieu choisi pendant le débat. Le repère reste individuel et disparaît à l’arrivée ou quand le débat se ferme.
+
+Le **Val fortifié** se génère depuis **Administration → Arène et emplacements**. Au sud du pont, l’escalier mène aux deux tours et au chemin de ronde. Deux poternes relient les flancs sous la terrasse. Le panorama spectateur montre les remparts depuis les airs, avec un envol de lueurs et sa propre musique.
+
+Au début de la partie, votre carte apparaît brièvement devant vous pendant la révélation. Seul son destinataire la voit. Le texte privé reste disponible avec le mouvement réduit.
+
+À l’aube, le village nomme les victimes annoncées pendant la nuit. Dans les arènes générées, des lueurs s’élèvent de leurs sièges. La scène respecte le mouvement réduit et la durée de l’aube.
+
+Huit secondes avant la fin, les cloches du conseil retentissent et des lueurs convergent vers la place. Le rappel s’affiche aussi dans le chat.
+
+Les **Veillées du Val** font alterner des journées ordinaires et des événements annoncés à l’ouverture du débat. Aux **Chandelles**, le scrutin garde les voix secrètes jusqu’à la clôture. Sous la **Grâce du village**, une condamnation requiert les bulletins d’au moins un tiers des vivants. Les voix du Corbeau modifient le classement sans compter dans ce quorum. Le **Tempo express** raccourcit les temps forts depuis le menu de distribution.
+
+Pendant les Veillées, le Capitaine peut **accorder un sursis** à une autre personne en vie depuis le Journal pendant le débat. Il dispose d’un seul sceau pour la partie. Le choix reste secret entre eux jusqu’au verdict. Si le village devait condamner la personne protégée ce jour-là, le sceau lui sauve la vie et la nuit commence.
 
 Pendant les votes publics, sélectionner une personne vivante visible par l'interaction d'avatar (les spectateurs n'interceptent jamais le clic) ou par les têtes du menu. Sélectionner à nouveau la même personne annule son vote ; une nouvelle cible le remplace. Chaque vivant possède une voix normale. Le Capitaine n'a pas de voix double.
 
@@ -59,12 +105,12 @@ La résolution complète des morts précède l'évaluation :
 4. La meute ordinaire gagne si au moins un Loup loyal survit, qu'aucun Blanc ni couple d'Amoureux de camps opposés ne conteste la victoire, et que les Loups loyaux vivants sont au moins aussi nombreux que les membres loyaux du Village vivants.
 5. La partie continue sinon ; l'absence de survivants conduit à une égalité.
 
-Les neutres et les Amoureux de camps opposés ne comptent pas dans le seuil des camps loyaux. La victoire déjà acquise d’un Bouffon est distinguée des vainqueurs du camp final. La chronique révèle les rôles à la fin. Elle reste accessible dans le Journal jusqu’au retour au lobby.
+Les neutres et les Amoureux de camps opposés ne comptent pas dans le seuil des camps loyaux. La victoire déjà acquise d’un Bouffon est distinguée des vainqueurs du camp final. À l’issue naturelle, le bilan révèle les rôles et reste accessible dans le Journal jusqu’au retour au lobby. Dans une arène intégrée, un emblème et une musique propres au résultat accompagnent la conclusion. Le bilan s’ouvre après les effets visibles, ou immédiatement en mode mouvement réduit et dans les conclusions très courtes. La relecture archivée se termine sur le résultat public, tandis qu’un arrêt administratif clôt la partie sans révéler les rôles.
 
 ## Morts, chat et connexions
 
 Les morts passent spectateurs, ne votent plus et n'utilisent plus leurs pouvoirs ordinaires. Les messages des spectateurs restent séparés des vivants. La meute dispose d'un canal privé pendant son tour ; les autres vivants ne parlent pas publiquement pendant la nuit. Le chat du plugin ne contrôle ni les conversations Discord ni les autres logiciels.
 
-Une déconnexion (ou `/nocturne leave` en cours de partie) conserve rôle et place pendant le délai configuré, 60 secondes par défaut. La partie poursuit ses phases. En revenant à temps (ou avec `/nocturne join`), vous retrouvez la même identité, rappelée dans un message privé. Si la partie s'achève pendant l'absence d'un joueur mort ou vivant, sa reconnexion restaure son `GameMode` et son inventaire d'origine. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l'abandon entraîne l'élimination sans tir du Chasseur.
+Une déconnexion ou `/nocturne leave` en cours de partie conserve rôle et place pendant le délai configuré, de 60 secondes par défaut. La partie poursuit ses phases. En revenant à temps, vous retrouvez votre siège et votre identité, rappelée en privé. Si Paper refuse le retour au siège, réessayez avec `/nocturne join` pendant le délai restant. Si la partie s’achève pendant votre absence, la reconnexion restaure votre mode de jeu et votre inventaire d’origine. Une arrivée après le lancement rejoint les spectateurs. Après expiration du délai, l’abandon entraîne l’élimination sans tir du Chasseur.
 
 Une coupure serveur ne reprend pas la nuit en cours. Le prochain démarrage doit ouvrir un lobby propre ; les statistiques déjà validées sont conservées. Le statut des vérifications de ces parcours figure dans [VALIDATION.md](docs/VALIDATION.md).

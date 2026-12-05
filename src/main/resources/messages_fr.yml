@@ -1,9 +1,43 @@
 prefix: '<color:#6687C4><bold>NOCTURNE</bold></color> <dark_gray>»</dark_gray> '
 cinematic:
   label: '<color:#6687C4><bold>NOCTURNE</bold></color>'
+chronicle:
+  vote-result: '<gray>À la clôture du scrutin : <result>.</gray>'
+panorama:
+  landmark-title: '<color:#E5B95B><bold><place></bold></color>'
+  landmark-subtitle: '<gray>Explorez le village avant la partie.</gray>'
+  landmark-unavailable: '<gray>Ce chemin est actuellement bloqué.</gray>'
+  waypoint: '<color:#FFD185><arrow> <place></color> <gray>· <blocks> blocs</gray>'
+  waypoint-arrived: '<color:#79DCC6>◇ <place></color> <gray>· vous y êtes</gray>'
+  waypoint-above: '<color:#FFD185><place></color> <gray>· en hauteur</gray>'
+  waypoint-below: '<color:#FFD185><place></color> <gray>· en contrebas</gray>'
+  moon:
+    title: '<color:#FFD185><bold>LA PLACE</bold></color>'
+    subtitle: '<gray>Le village se rassemble sous la lune de cuivre.</gray>'
+  cathedral:
+    title: '<color:#B4A7E8><bold>LA CATHÉDRALE</bold></color>'
+    subtitle: '<gray>Les cloches dominent le Val.</gray>'
+  crypt:
+    title: '<color:#79DCC6><bold>LES CRYPTES</bold></color>'
+    subtitle: '<gray>Un second chemin se perd dans la pierre.</gray>'
+  rampart:
+    title: '<color:#E5B95B><bold>LES REMPARTS</bold></color>'
+    subtitle: '<gray>Les tours veillent sur les poternes du sud.</gray>'
+  mill:
+    title: '<color:#E5B95B><bold>LE MOULIN</bold></color>'
+    subtitle: '<gray>Le chemin des champs mène au village.</gray>'
+  council:
+    title: '<color:#FFD185><bold>LE CONSEIL</bold></color>'
+    subtitle: '<gray>Vingt-quatre places se font face dans les champs.</gray>'
+  market:
+    title: '<color:#79DCC6><bold>LE MARCHÉ</bold></color>'
+    subtitle: '<gray>Les étals bordent la rue de la tour.</gray>'
+  stands:
+    title: '<color:#B4A7E8><bold>LES GRADINS</bold></color>'
+    subtitle: '<gray>Le conseil se tient au pied du chemin sud.</gray>'
 lobby:
   welcome: '<color:#E5B95B>Bienvenue à Nocturne.</color> <gray>Prenez la boussole et faites un clic droit pour ouvrir le Journal. Consultez les règles puis indiquez que vous êtes prêt.</gray>'
-  spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Le Journal présente les règles et la chronique en fin de partie.</gray>'
+  spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Ouvrez /nocturne journal pour consulter la chronique.</gray>'
   joined: '<gray><player> rejoint le village.</gray>'
   left: '<gray>Vous avez quitté le village de Nocturne.</gray>'
   already-joined: '<color:#E5B95B>Vous êtes déjà dans le village de Nocturne.</color>'
@@ -24,14 +58,32 @@ role:
   vision: '<color:#B78BE6>Les étoiles révèlent que <player> est <role>.</color>'
 night:
   title: '<color:#6687C4><bold>NUIT <night></bold></color>'
-  subtitle: '<color:#A6BAE8>Les lanternes vacillent.</color>'
+  subtitle: '<color:#A6BAE8>La lune monte. Le village retient son souffle.</color>'
   turn: '<color:#B78BE6>À vous de jouer : <role>.</color> <gray>Ouvrez votre Journal pour agir ou passer.</gray>'
   witch: '<color:#B78BE6>La meute a désigné <player>. Votre potion de vie peut encore changer son destin.</color>'
   no-victim: '<gray>La meute n’a désigné aucune victime cette nuit.</gray>'
 dawn:
   title: '<color:#E5B95B><bold>L’AUBE SE LÈVE</bold></color>'
-  subtitle: '<gray>Les cloches rappellent le village.</gray>'
+  subtitle: '<color:#FFD185>La lumière revient sur les sièges.</color>'
+  vacant-seats: '<color:#A6BAE8>Le village compte les sièges vides.</color>'
+  victims: '<color:#A6BAE8>Le village fait l’appel. Manquent à l’aube <players>.</color>'
   peaceful: '<color:#68B887>Au lever du jour, personne ne manque à l’appel.</color>'
+discussion:
+  title: '<color:#E5B95B><bold>LA PLACE DU VILLAGE</bold></color>'
+  subtitle: '<gray>Débattez à la lumière du jour, avant le scrutin.</gray>'
+  roaming: '<gray>Parcourez le village avant de regagner les sièges.</gray>'
+  council-call: '<color:#FFD185>Les cloches appellent le village à la place. Le débat se termine dans <seconds> s.</color>'
+  seat-unavailable: '<gray>Le retour au siège a échoué. Vous pouvez agir depuis le Journal.</gray>'
+tribunal:
+  title: '<color:#E8BB77><bold>LE TRIBUNAL</bold></color>'
+  subtitle: '<gray>Nommez une personne en secret dans le Journal.</gray>'
+  defense-title: '<color:#FFE5A2><bold>LA PAROLE AUX FINALISTES</bold></color>'
+  defense-speak: '<gray>Vous pouvez défendre votre cause dans le chat.</gray>'
+  defense-listen: '<gray>Écoutez les finalistes. Le scrutin va suivre.</gray>'
+  selected: '<color:#E5B95B>Votre nomination de <player> est secrète.</color>'
+election:
+  title: '<color:#E5B95B><bold>LE CAPITAINE</bold></color>'
+  subtitle: '<gray>Le village élit la voix qui tranchera les égalités.</gray>'
 death:
   announced: '<color:#C43B3B><player> quitte le cercle des vivants.</color>'
   revealed: '<gray>Son identité était : <role>.</gray>'
@@ -39,8 +91,8 @@ death:
   subtitle: '<gray>Vous suivez désormais le village en spectateur.</gray>'
   hunter: '<color:#E5B95B>Votre dernier tir peut encore compter. Choisissez une cible dans votre Journal.</color>'
 vote:
-  title: '<color:#E5B95B><bold>LE SCRUTIN</bold></color>'
-  subtitle: '<gray>Le village doit choisir.</gray>'
+  title: '<color:#FF815D><bold>LE SCRUTIN</bold></color>'
+  subtitle: '<gray>Désignez une personne avant la dernière cloche.</gray>'
   open-ballots: '<color:#E5B95B>Scrutin public.</color> <gray>Les totaux sont visibles. Le Journal permet de modifier ou retirer votre choix.</gray>'
   secret-ballots: '<color:#E5B95B>Scrutin secret.</color> <gray>Les totaux restent cachés jusqu’à la clôture. Le Journal indique votre propre choix.</gray>'
   selected: '<color:#E5B95B>Votre choix se porte sur <player>.</color>'
@@ -59,6 +111,7 @@ game:
   action-rejected: '<color:#C43B3B>Cette action n’est plus disponible.</color>'
   pass: '<gray>Vous laissez passer votre tour.</gray>'
   turn-status: '<color:#B78BE6>À vous de jouer</color> <gray>·</gray> <color:#E5B95B><seconds> s</color> <gray>· Journal</gray>'
+  journal-action: '<color:#E5B95B>À vous de jouer</color> <gray>· Ouvrez le Journal</gray>'
   invalid: '<color:#C43B3B>Impossible de démarrer : <reason></color>'
   recovery: '<color:#E5B95B>Une précédente partie a été interrompue. Un lobby propre a été restauré.</color>'
 end:
@@ -77,6 +130,7 @@ connection:
   disconnected: '<gray><player> s’absente. Sa place reste réservée pendant <seconds> secondes.</gray>'
   reconnected: '<color:#68B887><player> retrouve sa place au village.</color>'
   abandoned: '<color:#C43B3B><player> a abandonné le village.</color>'
+  seat-unavailable: '<gray>Impossible de retrouver votre siège. Réessayez avec /nocturne join avant la fin du délai de reconnexion.</gray>'
 admin:
   denied: '<color:#C43B3B>Ce panneau est réservé aux administrateurs.</color>'
   arena-ready: '<color:#68B887>L’arène est prête. Ses 24 emplacements attendent le village.</color>'
@@ -88,7 +142,20 @@ chat:
   wolves: '<color:#C43B3B>[Meute] <player> <dark_gray>»</dark_gray> <message></color>'
   spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
   muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
+  defense-floor: '<gray>Le Tribunal écoute les finalistes. Le débat public reprendra à l’ouverture du scrutin.</gray>'
+  whisper: '<color:#B4A7E8>[À voix basse] <player> <dark_gray>»</dark_gray> <message></color>'
+  whisper-hint: '<gray>Pour chuchoter aux vivants à 12 blocs, écrivez <color:#B4A7E8>~ votre message</color> dans le chat.</gray>'
+  whisper-closed: '<gray>Les chuchotements sont réservés aux vivants pendant le débat ouvert dans le Val.</gray>'
+  whisper-alone: '<gray>Aucun autre vivant à portée de voix.</gray>'
 events:
+  reprieve-granted: '<color:#FFD185>Votre sceau protège <player> du verdict jusqu’à la nuit.</color>'
+  reprieve-received: '<color:#FFD185>Le Capitaine vous confie un sceau de sursis. Il vous protège du prochain verdict aujourd’hui.</color>'
+  reprieve-used: '<color:#FFD185>Le sceau du Capitaine se brise. Le village laisse <player> repartir sous les cloches.</color>'
+  council-candles: '<color:#B4A7E8>Les Chandelles s’éteignent. Les bulletins du scrutin restent secrets jusqu’à la clôture.</color>'
+  council-grace: '<color:#E8BB77>La Grâce du village est proclamée. Une condamnation requiert au moins <minimum> bulletins de vivants.</color>'
+  council-reprieve: '<color:#E8BB77>La Grâce est accordée. Aucune cible ne réunit assez de bulletins.</color>'
+  tribunal-finalists: '<color:#E8BB77>Le Tribunal retient <players> pour le scrutin.</color>'
+  tribunal-open: '<gray>Le Tribunal laisse le scrutin ouvert à tous les vivants.</gray>'
   inspect: '<color:#B78BE6>Les étoiles révèlent que <target> est <role>.</color>'
   lovers: '<color:#B78BE6>Votre destin est lié à celui de <partner>. Sa chute entraînerait la vôtre.</color>'
   pack: '<color:#C43B3B>Les membres de votre meute : <members>.</color>'
@@ -110,6 +177,11 @@ events:
   potion-life: '<color:#68B887>Votre potion de vie est consommée : <target> échappe à la meute.</color>'
   potion-death: '<color:#B78BE6>Votre potion de mort est consommée. Le destin de <target> est scellé.</color>'
   witch-victim: '<color:#B78BE6>La victime désignée par la meute : <target>.</color>'
+  witch-warded: '<color:#68B887>Une protection a repoussé la meute loin de <target>. Aucune potion de vie n’est nécessaire.</color>'
+  guard-intercepted: '<color:#68B887>Votre protection a repoussé une attaque de loup contre <target>.</color>'
+  raven-marked: '<color:#B78BE6>Votre présage désigne <target> pour le prochain scrutin du village.</color>'
+  raven-warning: '<color:#B78BE6>Des plumes noires barrent votre seuil. Deux voix pèseront contre vous au scrutin du village.</color>'
+  raven-defied: '<color:#E8BB77>Vous brisez le présage. Les deux voix disparaissent en échange de votre bulletin.</color>'
   hunter-turn: '<color:#E5B95B>Votre dernier tir : choisissez une cible ou passez dans les <seconds> secondes.</color>'
   successor-turn: '<color:#E5B95B>Désignez le prochain Capitaine dans les <seconds> secondes.</color>'
   deterministic-choice: '<gray>Le sort du village désigne <player>.</gray>'

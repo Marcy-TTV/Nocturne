@@ -9,6 +9,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -27,11 +29,12 @@ public final class GuiMenu implements InventoryHolder {
     private final Map<Integer, Consumer<InventoryClickEvent>> actions = new HashMap<>();
     private final Map<String, Integer> botControls = new HashMap<>();
     private String botView = "";
+    private boolean phaseBound;
     public GuiMenu(int size, String title) {
         this(size, title, null);
     }
     public GuiMenu(int size, String title, BooleanSupplier valid) {
-        Component visibleTitle = TextLayout.singleLine(Component.text(title, NamedTextColor.DARK_PURPLE), TextLayout.INVENTORY);
+        Component visibleTitle = TextLayout.singleLine(Component.text(title, TextColor.color(0x403028)), TextLayout.INVENTORY);
         inventory = Bukkit.createInventory(this, size, visibleTitle);
         this.title = PlainTextComponentSerializer.plainText().serialize(visibleTitle);
         this.valid = valid;
@@ -46,6 +49,8 @@ public final class GuiMenu implements InventoryHolder {
         return this;
     }
     public boolean independent() { return valid != null; }
+    public GuiMenu phaseBound() { phaseBound = true; return this; }
+    public boolean isPhaseBound() { return phaseBound; }
     public GuiMenu botView(String view) { botView = view; return this; }
     public String botView() { return botView; }
     public String title() { return title; }
@@ -74,13 +79,13 @@ public final class GuiMenu implements InventoryHolder {
     }
     public void open(Player player) { player.openInventory(inventory); }
     static List<Component> loreComponents(List<String> lore) {
-        return lore.stream().flatMap(line -> TextLayout.wrap(Component.text(line, NamedTextColor.GRAY), TextLayout.LORE).stream()).toList();
+        return lore.stream().flatMap(line -> TextLayout.wrap(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false), TextLayout.LORE).stream()).toList();
     }
 
     public static ItemStack item(Material material, String name, List<String> lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        Component heading = Component.text(name, NamedTextColor.GOLD);
+        Component heading = Component.text(name, TextColor.color(0xF2D8A0)).decoration(TextDecoration.ITALIC, false);
         meta.displayName(TextLayout.singleLine(heading, TextLayout.ITEM_NAME));
         List<Component> description = new java.util.ArrayList<>();
         if (TextLayout.wrap(heading, TextLayout.ITEM_NAME).size() > 1) description.addAll(TextLayout.wrap(heading, TextLayout.LORE));

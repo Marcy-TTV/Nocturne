@@ -24,6 +24,26 @@ class GameSessionTest {
         GameSession s=lobby(8);s.ready(s.participants().keySet().iterator().next(),false);assertThrows(IllegalArgumentException.class,()->s.start(new RoleAssignmentService().preset(8)));
         assertEquals(GamePhase.LOBBY,s.phase());
     }
+    @Test void theDawnFollowsPublicNightDeathsAndTheHuntersLastShot() {
+        var game = lobby(8);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.HUNTER, 1, RoleId.VILLAGER, 5));
+        UUID hunter = role(game, RoleId.HUNTER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        pack(game, hunter);
+        phase(game, GamePhase.DEATH_RESOLUTION);
+        var resolution = game.drainEvents();
+        assertTrue(game.nightHidden());
+        assertTrue(resolution.stream().anyMatch(event -> event.key().equals("death")
+                && event.recipient() == null && hunter.toString().equals(event.values().get("uuid"))));
+        assertFalse(resolution.stream().anyMatch(event -> "DAWN".equals(event.values().get("phase"))));
+        assertTrue(action(game, hunter, ActionType.SHOOT, wolf));
+        assertEquals(GamePhase.DAWN, game.phase());
+        assertFalse(game.nightHidden());
+        var aftermath = game.drainEvents().stream()
+                .filter(event -> event.key().equals("death") || "DAWN".equals(event.values().get("phase"))).toList();
+        assertEquals(List.of("death", "phase"), aftermath.stream().map(GameEvent::key).toList());
+        assertEquals(wolf.toString(), aftermath.getFirst().values().get("uuid"));
+    }
     @Test void exactAssignmentAndSecretEvents(){
         GameSession s=game(8);assertEquals(8,s.participants().size());assertEquals(2,s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).count());
         var events=s.drainEvents();assertEquals(8,events.stream().filter(e->e.key().equals("role")&&e.recipient()!=null).count());assertTrue(events.stream().filter(e->Set.of("role","pack").contains(e.key())).allMatch(e->e.recipient()!=null));
@@ -74,6 +94,35 @@ class GameSessionTest {
     }
     @Test void collectiveVotesGetEightSecondReviewWindow(){
         GameSession s=game(8);phase(s,GamePhase.DAY_VOTE);UUID wolf=role(s,RoleId.WEREWOLF);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));assertEquals(8,s.remainingSeconds());assertEquals(GamePhase.DAY_VOTE,s.phase());
+    }
+    @Test void onlyFinalBallotsCountIncludingTheVoteThatClosesAnAcceleratedRound() {
+        var game = lobby(6, GameRules.acceleratedDefaults());
+        game.start(Map.of(RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5));
+        UUID wolf = role(game, RoleId.WEREWOLF), captain = role(game, RoleId.VILLAGER);
+        var players = List.copyOf(game.participants().values());
+        UUID firstVoter = players.getFirst().id();
+        phase(game, GamePhase.MAYOR_ELECTION);
+        assertTrue(action(game, firstVoter, ActionType.VOTE, wolf));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(action(game, firstVoter, ActionType.VOTE, captain));
+        assertTrue(game.drainClosedBallots().isEmpty());
+        for (var player : players.subList(1, players.size())) {
+            assertTrue(action(game, player.id(), ActionType.VOTE, captain));
+        }
+        assertEquals(GamePhase.DAY_DISCUSSION, game.phase());
+        assertEquals(captain, game.mayor());
+
+        phase(game, GamePhase.DAY_VOTE);
+        for (var player : players) assertTrue(action(game, player.id(), ActionType.VOTE, wolf));
+        assertEquals(GamePhase.GAME_END, game.phase());
+        var counted = game.drainClosedBallots();
+        assertEquals(game.participants().keySet(), counted.keySet());
+        for (var player : players) {
+            assertEquals(2, counted.get(player.id()));
+            assertEquals(2, player.votesCast());
+        }
+        assertTrue(game.drainClosedBallots().isEmpty());
     }
     @Test void packChangesCancellationAndAbstentionStayPrivateAndRestoreTheOriginalDeadline() {
         var s = lobby(8);
@@ -219,6 +268,205 @@ class GameSessionTest {
     @Test void allTenRolesAreUsableAcrossAutomaticCycle(){
         GameSession s=game(20);assertEquals(10,s.alive().stream().map(Participant::role).distinct().count());UUID cupid=role(s,RoleId.CUPID),guard=role(s,RoleId.GUARD),seer=role(s,RoleId.SEER),raven=role(s,RoleId.RAVEN),witch=role(s,RoleId.WITCH),village=role(s,RoleId.VILLAGER),wolf=role(s,RoleId.WEREWOLF);
         turn(s,NightTurn.CUPID);assertTrue(action(s,cupid,ActionType.CUPID,cupid,guard));assertEquals(NightTurn.GUARD,s.turn());assertTrue(action(s,guard,ActionType.PROTECT,village));assertEquals(NightTurn.SEER,s.turn());assertTrue(action(s,seer,ActionType.INSPECT,wolf));pack(s,village);turn(s,NightTurn.WITCH);assertTrue(action(s,witch,ActionType.HEAL));assertTrue(s.pass(witch,s.token()));assertEquals(NightTurn.RAVEN,s.turn());assertTrue(action(s,raven,ActionType.RAVEN,wolf));phase(s,GamePhase.MAYOR_ELECTION);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,cupid));phase(s,GamePhase.DAY_DISCUSSION);assertEquals(cupid,s.mayor());phase(s,GamePhase.DAY_VOTE);for(Participant p:s.alive())assertTrue(action(s,p.id(),ActionType.VOTE,wolf));until(s,g->!g.participants().get(wolf).alive());assertEquals(2,s.night());assertTrue(s.participants().get(village).alive());
+    }
+    @Test void nightTacticsProtectTheLifePotionAndKeepCluesPrivate() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, true);
+        var session = lobby(8, rules);
+        session.start(Map.of(RoleId.WEREWOLF, 2, RoleId.GUARD, 1, RoleId.WITCH, 1,
+                RoleId.SEER, 1, RoleId.RAVEN, 1, RoleId.VILLAGER, 2));
+        var guard = role(session, RoleId.GUARD);
+        var seer = role(session, RoleId.SEER);
+        var witch = role(session, RoleId.WITCH);
+        var raven = role(session, RoleId.RAVEN);
+        var wolf = role(session, RoleId.WEREWOLF);
+        var protectedPlayer = role(session, RoleId.VILLAGER);
+        var poisonTarget = session.alive().stream()
+                .filter(player -> player.role() == RoleId.VILLAGER && !player.id().equals(protectedPlayer))
+                .findFirst().orElseThrow().id();
+
+        turn(session, NightTurn.GUARD);
+        assertTrue(action(session, guard, ActionType.PROTECT, protectedPlayer));
+        assertTrue(action(session, seer, ActionType.INSPECT, wolf));
+        pack(session, protectedPlayer);
+        turn(session, NightTurn.WITCH);
+        assertTrue(session.packAttackWarded());
+        assertEquals(Set.of(ActionType.POISON), session.availableActions(witch));
+        assertFalse(action(session, witch, ActionType.HEAL, protectedPlayer));
+        assertTrue(session.participants().get(witch).lifePotion());
+        assertTrue(action(session, witch, ActionType.POISON, poisonTarget));
+        assertEquals(NightTurn.RAVEN, session.turn());
+        assertTrue(action(session, raven, ActionType.RAVEN, protectedPlayer));
+        phase(session, GamePhase.DAWN);
+        assertTrue(session.participants().get(protectedPlayer).alive());
+        assertFalse(session.participants().get(poisonTarget).alive());
+        assertTrue(session.nightClues(protectedPlayer).isEmpty());
+        phase(session, GamePhase.MAYOR_ELECTION);
+        assertEquals(List.of("raven-warning"), clueKeys(session, protectedPlayer));
+        assertEquals(List.of("guard-intercepted"), clueKeys(session, guard));
+        assertEquals(List.of("potion-death", "witch-warded"), clueKeys(session, witch));
+        assertEquals(List.of("raven-marked"), clueKeys(session, raven));
+        assertEquals(List.of("inspect"), clueKeys(session, seer));
+        assertTrue(session.nightClues(wolf).isEmpty());
+        assertTrue(session.nightClues(UUID.randomUUID()).isEmpty());
+        assertTrue(session.drainEvents().stream()
+                .filter(event -> Set.of("raven-warning", "guard-intercepted", "witch-warded", "raven-marked", "inspect").contains(event.key()))
+                .allMatch(event -> event.recipient() != null));
+        phase(session, GamePhase.DAY_VOTE);
+        assertEquals(2, session.voteCounts().get(protectedPlayer));
+        session.stop();
+        phase(session, GamePhase.LOBBY);
+        assertTrue(session.participants().keySet().stream().allMatch(id -> session.nightClues(id).isEmpty()));
+    }
+
+    private List<String> clueKeys(GameSession session, UUID owner) {
+        return session.nightClues(owner).stream().map(clue -> clue.event().key()).toList();
+    }
+
+    @Test void tribunalKeepsBallotsPrivateAndQualifiesTiesAndTheRavensTarget() {
+        var game = lobby(8, new GameRules(Map.of(), 6, 60, false, false, true, true));
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.RAVEN, 1, RoleId.VILLAGER, 5));
+        var raven = role(game, RoleId.RAVEN);
+        var roster = List.copyOf(game.participants().keySet());
+        var candidates = roster.stream().filter(id -> !id.equals(raven)).limit(4).toList();
+        var marked = candidates.get(3);
+        turn(game, NightTurn.RAVEN);
+        assertTrue(action(game, raven, ActionType.RAVEN, marked));
+        phase(game, GamePhase.DAY_NOMINATION);
+        var oldToken = game.token();
+        game.drainEvents();
+        for (int i = 0; i < roster.size(); i++) {
+            if (i < 6) assertTrue(action(game, roster.get(i), ActionType.VOTE, candidates.get(i / 2)));
+            else assertTrue(game.pass(roster.get(i), game.token()));
+        }
+        assertEquals(game.rules().nominationSeconds(), game.remainingSeconds());
+        assertTrue(game.drainEvents().isEmpty());
+        assertTrue(game.participants().values().stream().allMatch(player -> player.votesCast() == 0));
+        assertTrue(game.drainClosedBallots().isEmpty());
+        phase(game, GamePhase.DAY_VOTE);
+        assertEquals(Set.copyOf(candidates), game.voteCounts().keySet());
+        assertEquals(2, game.voteCounts().get(marked));
+        assertFalse(game.submit(raven, ActionType.VOTE, List.of(marked), oldToken));
+        assertTrue(game.chronicle().stream().anyMatch(entry -> entry.key().equals("events.tribunal-finalists")));
+        assertTrue(game.chronicle().stream().noneMatch(entry -> entry.values().containsKey("role") || entry.values().containsKey("voter")));
+    }
+
+    @Test void theVeilleesGiveFinalistsTheFloorBeforeASeparateBallot() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, false, true, true);
+        var game = lobby(8, rules);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.VILLAGER, 6));
+        var roster = List.copyOf(game.participants().keySet());
+        UUID first = roster.get(0), second = roster.get(1), observer = roster.get(2);
+        phase(game, GamePhase.DAY_NOMINATION);
+        game.drainEvents();
+        assertTrue(action(game, first, ActionType.VOTE, first));
+        assertTrue(action(game, second, ActionType.VOTE, second));
+        assertTrue(action(game, observer, ActionType.VOTE, first));
+        phase(game, GamePhase.DAY_DEFENSE);
+        assertEquals(rules.defenseSeconds(), game.remainingSeconds());
+        assertEquals(Map.of(first, 0, second, 0), game.voteCounts());
+        assertTrue(game.voteBallots().isEmpty());
+        assertTrue(game.drainEvents().stream().noneMatch(event -> event.values().containsKey("voter")));
+        assertTrue(game.canPlead(first));
+        assertTrue(game.canPlead(second));
+        assertFalse(game.canPlead(observer));
+        var defenseToken = game.token();
+        assertFalse(action(game, first, ActionType.VOTE, second));
+        assertTrue(game.pause());
+        assertFalse(game.canPlead(first));
+        assertTrue(game.resume());
+        assertEquals(rules.defenseSeconds(), game.remainingSeconds());
+        game.disconnect(second);
+        assertFalse(game.canPlead(second));
+        assertTrue(game.join(second, game.name(second)));
+        assertTrue(game.canPlead(second));
+        phase(game, GamePhase.DAY_VOTE);
+        assertFalse(game.canPlead(first));
+        assertEquals(rules.duration("day-vote") - rules.defenseSeconds(), game.remainingSeconds());
+        assertFalse(game.submit(first, ActionType.VOTE, List.of(second), defenseToken));
+        assertTrue(action(game, observer, ActionType.VOTE, second));
+        assertFalse(action(game, observer, ActionType.VOTE, observer));
+    }
+
+    @Test void councilEventsHideCandleBallotsAndRequireLivingSupportForGrace() {
+        var rules = new GameRules(Map.of(), 6, 60, false, false, false, false, true).withExpressPace();
+        var game = lobby(8, rules);
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.RAVEN, 1, RoleId.VILLAGER, 5));
+        UUID voter = role(game, RoleId.VILLAGER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        until(game, state -> state.night() == 2 && state.phase() == GamePhase.DAY_VOTE);
+        assertEquals(GameSession.CouncilEvent.CHANDELLES, game.councilEvent());
+        assertFalse(game.publicVote(true));
+        assertEquals(28, game.remainingSeconds());
+        game.drainEvents();
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        assertTrue(game.drainEvents().isEmpty());
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        until(game, state -> state.night() == 4 && state.turn() == NightTurn.RAVEN);
+        assertTrue(action(game, role(game, RoleId.RAVEN), ActionType.RAVEN, wolf));
+        phase(game, GamePhase.DAY_VOTE);
+        assertEquals(GameSession.CouncilEvent.GRACE, game.councilEvent());
+        assertEquals(3, game.graceMinimum());
+        assertTrue(action(game, voter, ActionType.VOTE, wolf));
+        assertEquals(3, game.voteCounts().get(wolf));
+        phase(game, GamePhase.NIGHT_TRANSITION);
+        assertTrue(game.participants().get(wolf).alive());
+        assertTrue(game.chronicle().stream().anyMatch(entry -> entry.key().equals("events.council-reprieve")));
+    }
+
+    @Test void captainsSealIsPrivateUntilItCancelsOnePublicVerdict() {
+        var session = lobby(8, new GameRules(Map.of(), 6, 60, false, false, false, true, true));
+        session.start(new RoleAssignmentService().preset(8));
+        phase(session, GamePhase.DAY_DISCUSSION);
+        UUID captain = session.mayor();
+        UUID target = session.alive().stream().map(Participant::id).filter(id -> !id.equals(captain)).findFirst().orElseThrow();
+        var journalToken = session.token();
+        assertFalse(action(session, target, ActionType.REPRIEVE, captain));
+        assertFalse(action(session, captain, ActionType.REPRIEVE, captain));
+        session.drainEvents();
+        assertTrue(action(session, captain, ActionType.REPRIEVE, target));
+        assertFalse(action(session, captain, ActionType.REPRIEVE, target));
+        assertEquals(List.of(captain, target), session.drainEvents().stream().map(GameEvent::recipient).toList());
+        assertTrue(session.chronicle().stream().noneMatch(event -> event.key().contains("reprieve")));
+        phase(session, GamePhase.DAY_VOTE);
+        assertFalse(session.submit(captain, ActionType.REPRIEVE, List.of(target), journalToken));
+        for (var participant : session.alive()) assertTrue(action(session, participant.id(), ActionType.VOTE, target));
+        phase(session, GamePhase.NIGHT_TRANSITION);
+        assertTrue(session.participants().get(target).alive());
+        assertTrue(session.chronicle().stream().anyMatch(event -> event.key().equals("events.reprieve-used")));
+        phase(session, GamePhase.DAY_DISCUSSION);
+        assertFalse(session.availableActions(captain).contains(ActionType.REPRIEVE));
+    }
+
+    @Test void ravensTargetCanExchangeItsBallotForRemovalOfTheMark() {
+        var game = lobby(8, new GameRules(Map.of(), 6, 60, false, false, true, true));
+        game.start(Map.of(RoleId.WEREWOLF, 2, RoleId.RAVEN, 1, RoleId.VILLAGER, 5));
+        UUID raven = role(game, RoleId.RAVEN);
+        UUID target = role(game, RoleId.VILLAGER);
+        UUID wolf = role(game, RoleId.WEREWOLF);
+        turn(game, NightTurn.RAVEN);
+        assertTrue(action(game, raven, ActionType.RAVEN, target));
+        phase(game, GamePhase.DAY_NOMINATION);
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN));
+        for (var voter : game.alive()) if (!voter.id().equals(target)) {
+            assertTrue(action(game, voter.id(), ActionType.VOTE, voter.id().equals(raven) ? raven : wolf));
+        }
+        phase(game, GamePhase.DAY_VOTE);
+        assertEquals(2, game.voteCounts().get(target));
+        assertTrue(action(game, target, ActionType.VOTE, wolf));
+        assertFalse(action(game, raven, ActionType.DEFY_RAVEN));
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN, wolf));
+        game.drainEvents();
+        assertTrue(action(game, target, ActionType.DEFY_RAVEN));
+        assertEquals(0, game.voteCounts().get(target));
+        assertEquals(0, game.voteCounts().get(wolf));
+        assertNull(game.selectedVote(target));
+        assertFalse(action(game, target, ActionType.VOTE, wolf));
+        assertFalse(action(game, target, ActionType.DEFY_RAVEN));
+        assertEquals(List.of(new GameEvent("raven-defied", target, Map.of())), game.drainEvents());
+        for (var voter : game.alive()) if (!voter.id().equals(target)) assertTrue(game.pass(voter.id(), game.token()));
+        assertEquals(8, game.remainingSeconds());
+        phase(game, GamePhase.NIGHT_TRANSITION);
+        assertTrue(game.participants().get(target).alive());
     }
     @Test void eightPlayerFullGameReturnsToLobbyWithoutCommands(){
         GameSession s=game(8);Set<UUID> wolves=new HashSet<>();s.alive().stream().filter(p->p.role()==RoleId.WEREWOLF).forEach(p->wolves.add(p.id()));

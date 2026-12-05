@@ -1,26 +1,32 @@
 # Pack facultatif de Nocturne
 
-Les douze icônes de ce dossier sont originales et générées exclusivement par
-`tools/build-resource-pack.py`, sans texture téléchargée ni ressource du plugin
-de référence. Les sprites sont en PNG RGBA de 32 × 32 pixels ; `pack.png` présente
-les douze motifs. Le jeu utilise les objets vanilla quand le pack est désactivé.
+Les cartes de rôle en PNG RGBA de 48 × 48, les icônes et la bande-son proviennent du code source de Nocturne. Les effets et morceaux sont synthétisés localement et encodés en Ogg Vorbis. Le jeu utilise les objets et les sons de Minecraft quand le pack est désactivé.
 
 ## Construction
 
 Depuis la racine du dépôt :
 
 ```sh
-python3 tools/build-resource-pack.py
+./gradlew resourcePackZip
 ```
 
-Le script produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte
+Les pistes produites sont livrées sous `assets/nocturne/sounds/score/`. Pour recomposer les fichiers après une modification de la partition, exécutez `python3 tools/build-nocturne-audio.py --encoder ffmpeg` avant la construction du ZIP. FFmpeg sert uniquement à l’encodage.
+
+Ajoutez `--clip council_call` pour recomposer uniquement les cloches du conseil.
+
+Le menu d’administration **Ambiance et effets** règle le volume de la bande-son. Le **Journal** donne à chaque joueur un niveau de volume personnel.
+
+Le build produit `build/distributions/Nocturne-resource-pack.zip` et son empreinte
 dans `build/distributions/Nocturne-resource-pack.zip.sha1`. Les entrées du ZIP et
 leurs dates sont fixes, afin que deux exécutions produisent les mêmes octets.
 Le format déclaré est exactement `min_format: [97, 1]` et `max_format: [97, 1]`,
-conformément à la cible demandée. Le chargement par un client Minecraft 26.3 n’a
-pas été vérifié dans cet environnement.
+ce qui correspond au format déclaré par Minecraft 26.3. Les 25 pistes ont été
+décodées avec la bibliothèque du client cible. Le chargement, le mix et le rendu
+visuel en jeu figurent dans la [recette client](../docs/VALIDATION.md#vérifications-manuelles-restantes).
 
 ## Hébergement et activation
+
+Sur l’instance isolée de `Lancer-serveur-test.bat`, le plugin propose le pack intégré au JAR sur `127.0.0.1`. Le réglage `resource-pack.local-test: false` désactive cette offre locale.
 
 Hébergez le **ZIP** sur une URL HTTPS publique qui retourne directement le fichier,
 sans page de connexion, mot de passe, page HTML ou lien temporaire. Un chemin local
@@ -45,7 +51,8 @@ Le plugin conserve une présentation vanilla quand le pack n’a pas été accep
 Les modèles sont nommés `nocturne:villager`, `nocturne:werewolf`, `nocturne:seer`,
 `nocturne:witch`, `nocturne:guard`, `nocturne:hunter`, `nocturne:cupid`,
 `nocturne:raven`, `nocturne:white_wolf`, `nocturne:jester`, `nocturne:vote` et
-`nocturne:power`. Chaque fichier `assets/nocturne/items/*.json` pointe vers un
+`nocturne:power`. Les menus utilisent aussi `nocturne:val_map`, `nocturne:fort_map` et
+`nocturne:tribunal_seal`. Chaque fichier `assets/nocturne/items/*.json` pointe vers un
 modèle d’objet `minecraft:item/generated`. Aucune texture ni définition d’objet
 vanilla n’est remplacée globalement. L’attribution du composant `item_model` doit
 être réservée aux joueurs dont le client a confirmé le chargement du pack, afin

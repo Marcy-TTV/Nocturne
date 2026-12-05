@@ -10,25 +10,31 @@ final class ArenaProtection {
     static final int TOP = FLOOR + 10;
     record Cell(int x, int y, int z) {}
 
-    static boolean inside(int x, int z) { return x * x + z * z <= RADIUS * RADIUS; }
+    static boolean inside(int x, int z) { return inside(x, z, RADIUS); }
+
+    static boolean inside(int x, int z, int radius) { return x * x + z * z <= radius * radius; }
 
     static List<Cell> cells() {
+        return cells(RADIUS, TOP);
+    }
+
+    static List<Cell> cells(int radius, int top) {
         List<Cell> cells = new ArrayList<>();
-        for (int x = -RADIUS - 1; x <= RADIUS + 1; x++) {
-            for (int z = -RADIUS - 1; z <= RADIUS + 1; z++) {
-                if (inside(x, z)) cells.add(new Cell(x, FLOOR, z));
-                else if (touchesVillage(x, z)) {
-                    for (int y = FLOOR; y <= TOP; y++) cells.add(new Cell(x, y, z));
+        for (int x = -radius - 1; x <= radius + 1; x++) {
+            for (int z = -radius - 1; z <= radius + 1; z++) {
+                if (inside(x, z, radius)) cells.add(new Cell(x, FLOOR, z));
+                else if (touchesVillage(x, z, radius)) {
+                    for (int y = FLOOR; y <= top; y++) cells.add(new Cell(x, y, z));
                 }
             }
         }
         return List.copyOf(cells);
     }
 
-    private static boolean touchesVillage(int x, int z) {
+    private static boolean touchesVillage(int x, int z, int radius) {
         for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
-                if (inside(x + dx, z + dz)) return true;
+                if (inside(x + dx, z + dz, radius)) return true;
         return false;
     }
 }

@@ -1,0 +1,57 @@
+{
+ "errors": [],
+ "warnings": [],
+ "file": {
+  "regions": 1,
+  "cellsDecoded": 2983704,
+  "nonAir": 834386,
+  "paletteStatesValidated": 118,
+  "tileEntities": 37,
+  "enclosingSize": [
+   206,
+   71,
+   204
+  ],
+  "designCells": 834551,
+  "copiedWorldBlocks": 0,
+  "origin": [
+   -101,
+   57,
+   -100
+  ]
+ },
+ "rules": {
+  "buildBlocksChecked": 834386,
+  "problems": 0
+ },
+ "site": {
+  "replacedPlayerBlocks": 0
+ },
+ "structure": {
+  "components": 1,
+  "floating": 0
+ },
+ "spawnProofing": {
+  "scope": "build",
+  "spawnableSurfaces": 28804,
+  "darkSurfaces": 0,
+  "dark": []
+ },
+ "walk": {
+  "start": [
+   0,
+   69,
+   44
+  ],
+  "reachableCells": 13163,
+  "targets": {
+   "conseil": true,
+   "auberge": true,
+   "etage": true,
+   "chapelle": true,
+   "forge": true,
+   "galerie": true
+  }
+ },
+ "status": "PASS"
+}

@@ -4,6 +4,15 @@ Plugin Minecraft de déduction sociale automatisé en français pour serveur Pap
 
 Sur un serveur dédié (`dedicated-auto-join: true`, valeur par défaut), chaque joueur rejoint automatiquement le lobby à la connexion et interagit via son **Journal de Nocturne** (boussole), sans aucune commande requise. Sur un serveur multi-modes (`dedicated-auto-join: false`), les joueurs entrent et sortent librement via `/nocturne join` et `/nocturne leave` (ou `/lg join` / `/lg leave`). Les administrateurs (`nocturne.admin`) disposent de `/nocturne admin` pour configurer et superviser la partie, et de `/nocturne test` pour lancer les diagnostics du moteur ou des parties avec clients Minecraft automatisés.
 
+## Nocturne V9.1 sur Windows
+
+- **Visite et partie locale authentifiée** avec `Lancer-Nocturne-V9.1.bat`, sur `127.0.0.1:25598`.
+- **Essai en solo avec des clients de test**, dans une instance distincte, avec `Lancer-Nocturne-V9.1-Test.bat`, sur `127.0.0.1:25599`. Tapez `op VOTRE_PSEUDO` dans la console puis `/nocturne test` en jeu.
+
+Le Journal s’ouvre avec la boussole. En mode Spectateur, utilisez `/nocturne journal`. Les deux lanceurs utilisent une copie de la sauvegarde approuvée de Lemon-Fox. Consultez les [coordonnées, conditions d’utilisation et instructions d’installation de l’arène](docs/v9/epic-medieval-village.md).
+
+Le [rapport de validation V9.1](docs/v9.1/validation.md) identifie le JAR livré et les scénarios joués sur Paper.
+
 ---
 
 ## Fonctionnalités Principales
@@ -25,6 +34,7 @@ Sur un serveur dédié (`dedicated-auto-join: true`, valeur par défaut), chaque
 |---|---|---|---|
 | `/nocturne join` | `/lg join` | Tous les joueurs | Rejoindre le lobby Nocturne (ou reprendre sa place) |
 | `/nocturne leave` | `/lg leave` | Tous les joueurs | Quitter Nocturne et restaurer son inventaire et son monde d'origine |
+| `/nocturne journal` | `/lg journal` | Joueurs rattachés à Nocturne | Retrouver le Journal, y compris en mode Spectateur |
 | `/nocturne admin` | `/lg admin` | `nocturne.admin` (OP par défaut) | Ouvrir le panneau d'administration (reste ouvert pendant les transitions de phase) |
 | `/nocturne test` | `/lg test` | `nocturne.admin` (OP par défaut) | Ouvrir le lanceur de bots connectés (si activé) ou le laboratoire de diagnostics |
 
@@ -62,7 +72,7 @@ Le projet utilise **Gradle** (Kotlin DSL) avec Java 25.
 .\gradlew.bat build
 ```
 
-Pour les utilisateurs Windows disposant du JDK 25 local dans `.tools/`, le script `compiler.bat` configure automatiquement `JAVA_HOME` et lance la compilation complète. Pour tester localement en jeu jusqu'à 24 bots automatisés avec un administrateur spectateur (instance Paper isolée à 30 connexions sur `127.0.0.1:25576`), utilisez `Lancer-serveur-test.bat` puis `Lancer-bots.bat`.
+Sous Windows, double-cliquez sur `Lancer-serveur-test.bat`, puis rejoignez `127.0.0.1:25576` dans Minecraft Java 26.3. Le lanceur cherche Java 25 dans `.tools/`, `JAVA_HOME`, `PATH` et les environnements Java des installations JetBrains. Dans la console, tapez `op VOTRE_PSEUDO` pour accéder à `/nocturne admin`. Pour un essai avec des bots, lancez également `Lancer-bots.bat` et utilisez `/nocturne test`. L’instance locale accepte 30 connexions, dont jusqu’à 24 bots et un administrateur spectateur. Pour compiler depuis un JDK 25 local dans `.tools/`, utilisez `compiler.bat`.
 
 ---
 

@@ -68,7 +68,9 @@ Les paramètres généraux incluent le nombre minimal de participants, le délai
 
 ## Arène
 
-La génération crée `nocturne_arena` et jusqu'à 24 places autour de la place centrale. Elle procède en lots sur le scheduler. Attendre la confirmation avant de lancer. Le monde principal n'est pas la cible du générateur, et un monde existant ne doit pas être écrasé automatiquement.
+Dans **Arène**, choisissez **Ouvrir le Val de la Lune** pour générer le grand village, ou **Ouvrir l’Observatoire** pour créer la carte compacte. Chacune comprend 24 sièges. Après la génération, utilisez **Visiter le centre**. Le menu affiche aussi les cartes archivées et restaure leurs sièges à la sélection. La création procède par lots dans des mondes dédiés.
+
+La nuit, l’aube, l’élection, le débat, le scrutin et le verdict ont chacun leur motif sonore et leur palette. Les motifs utilisent les sons de Minecraft. Les commandes existantes d’ambiance règlent les sons et l’intensité des particules.
 
 Pour une carte personnalisée, placer les points avec le menu d'arène depuis les positions voulues. Prévoir un point par joueur, sans chevauchement, dans le même monde chargé. Les coordonnées sont sauvegardées dans `arenas.yml`.
 

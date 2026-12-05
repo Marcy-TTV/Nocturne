@@ -23,7 +23,7 @@ class GameSessionInvariantTest {
     private static final UUID OUTSIDER = new UUID(0, 0);
     private static final Set<String> PRIVATE_EVENTS = Set.of("role", "pack", "selection", "pack-changed",
             "pack-cancelled", "pack-abstained", "lovers", "inspect", "witch-victim", "potion-life",
-            "potion-death", "hunter-turn", "successor-turn");
+            "potion-death", "hunter-turn", "successor-turn", "reprieve-granted", "reprieve-received", "raven-defied");
 
     @Test void noisyMatchesRemainConsistentAndRepeatableAcrossAllSupportedSizes() {
         Set<ActionType> exercised = EnumSet.noneOf(ActionType.class);
@@ -32,18 +32,19 @@ class GameSessionInvariantTest {
             for (boolean accelerated : List.of(false, true)) {
                 for (int run = 0; run < 3; run++) {
                     long seed = 830_087L + size * 31L + run * 1_009L + (accelerated ? 1 : 0);
-                    Trace trace = play(size, accelerated, seed, exercised);
-                    assertEquals(trace, play(size, accelerated, seed, exercised), "Graine " + seed);
+                    GameRules rules = rules(size, accelerated, run > 0);
+                    Trace trace = play(size, rules, seed, exercised);
+                    assertEquals(trace, play(size, rules, seed, exercised), "Graine " + seed);
                     trace.events().forEach(event -> observed.add(event.key()));
                 }
             }
         }
         assertEquals(EnumSet.allOf(ActionType.class), exercised);
-        assertTrue(observed.containsAll(Set.of("disconnect", "reconnect", "death", "return-lobby")));
+        assertTrue(observed.containsAll(Set.of("disconnect", "reconnect", "death", "return-lobby", "tribunal-finalists")));
     }
 
-    private Trace play(int size, boolean accelerated, long seed, Set<ActionType> exercised) {
-        GameSession game = new GameSession(rules(size, accelerated), seed);
+    private Trace play(int size, GameRules rules, long seed, Set<ActionType> exercised) {
+        GameSession game = new GameSession(rules, seed);
         Random requests = new Random(seed);
         List<UUID> roster = new ArrayList<>();
         List<GameEvent> timeline = new ArrayList<>();
@@ -118,11 +119,17 @@ class GameSessionInvariantTest {
             var available = game.availableActions(id);
             if (available.isEmpty() || requests.nextInt(6) == 0) continue;
             if (requests.nextInt(7) == 0) {
-                assertTrue(game.pass(id, token));
+                assertEquals(!available.contains(ActionType.REPRIEVE), game.pass(id, token));
                 continue;
             }
-            ActionType action = available.iterator().next();
+            List<ActionType> actions = available.stream().sorted().toList();
+            ActionType action = actions.get(actions.size() == 1 ? 0 : requests.nextInt(actions.size()));
             assertFalse(game.submit(id, action, List.of(OUTSIDER), token));
+            if (action.targetCount() == 0) {
+                assertTrue(game.submit(id, action, List.of(), token));
+                exercised.add(action);
+                continue;
+            }
             List<UUID> candidates = game.eligibleTargets(id, action);
             assertFalse(candidates.isEmpty(), "Action sans cible : " + action);
             int index = requests.nextInt(4) == 0 ? requests.nextInt(candidates.size()) : 0;
@@ -193,10 +200,11 @@ class GameSessionInvariantTest {
         }
     }
 
-    private GameRules rules(int size, boolean accelerated) {
+    private GameRules rules(int size, boolean accelerated, boolean veillees) {
         Map<String, Integer> timers = accelerated ? Map.of() : Map.of("role-reveal", 3, "night-transition", 3,
                 "day-discussion", 30, "day-vote", 20, "mayor-election", 20, "dawn", 3, "game-end", 3);
-        return size < 6 ? GameRules.devRules(timers, 3, 5, accelerated) : new GameRules(timers, 6, 5, accelerated);
+        return size < 6 ? GameRules.devRules(timers, 3, 5, accelerated)
+                : new GameRules(timers, 6, 5, accelerated, false, veillees, veillees, veillees);
     }
 
     private record Trace(GameResult result, List<GameSession.AuditRecord> audit, List<GameEvent> events) {}

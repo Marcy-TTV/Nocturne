@@ -1,5 +1,94 @@
 # État de validation
 
+## Candidat local Nocturne V8
+
+Référence du code Java compilé `6f0510e` et du pilote de bots `e89b984`, branche `nocturne/v8-reprise`. Windows, Gradle 9.8.2, JBR 25.0.4 et Paper 26.3 build 242. Les sections suivantes décrivent des essais antérieurs quand elles indiquent une autre révision.
+
+### Validations automatisées
+
+- `gradlew.bat --offline --no-daemon --console=plain build engineTest` a terminé avec le code 0. La suite `test` contient **235 tests** et la suite indépendante de Paper `engineTest` réexécute **157 tests** du moteur. Zéro échec, erreur ou cas ignoré. Sous Node.js 26.13.1, `node --test tools/connected-bots/client.test.cjs` a réussi ses **10 tests**.
+- Les cas nouveaux couvrent les cinq emblèmes et la durée du résultat, les archives anciennes, la confidentialité d’une interruption, le refus ou la redirection d’une téléportation de reconnexion et la comptabilisation au dépouillement. Le chemin de reconnexion est testé avec le vrai moteur et des doubles d’API Paper.
+- `build/libs/Nocturne-1.0.0-dev.jar` contient le descripteur Paper, les classes d’entrée et de finale et le ZIP embarqué. SHA-256 `C059D2FDE0A026AC0E71BAD9589E9B8604E44F29413976F96821C5D9EBC85DC5`.
+- `build/distributions/Nocturne-resource-pack.zip` contient 73 fichiers et fait 1 039 346 octets. Le ZIP distribué et celui du JAR sont identiques. SHA-1 `F252B25DAF9D35D2CA2234189A87299876F67D64`, SHA-256 `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F`. Les 15 chaînes d’objets, de modèles et de textures se résolvent. Les 25 pistes ont livré un PCM non silencieux au décodage avec LWJGL/STB 3.4.3, la bibliothèque présente dans le client 26.3.
+
+### Recette Paper et protocole Minecraft
+
+Le JAR `C059D2FD…` a été testé sur Paper 26.3 build 242 dans des instances isolées en boucle locale. Un test a injecté le refus de la deuxième téléportation vers un siège et constaté le retour au lobby. Le départ suivant à six bots a réussi et la partie a atteint une victoire du Village après quatre nuits. Le même serveur a repris à 24 bots et un observateur. Dans cette composition standard, la treizième nuit était en cours quand le garde-fou du probe a imposé l’arrêt.
+
+L’essai au délai étendu a terminé successivement deux parties sur le même processus Paper. À six bots, le Village a gagné en quatre nuits. À 24 bots et un observateur, le Village a gagné en vingt nuits avec onze Loups-Garous, douze Villageois et un Bouffon. Après chacune, le lobby est revenu à un seul observateur. Paper a rendu le code 0. En mouvement standard lors de la finale à six, le client de protocole a reçu le titre du Village, 87 paquets de particules, quatre paquets sonores et le bilan environ 1,60 s après le titre.
+
+Un complément à 24 bots en profil scripté a fait accepter 24 votes de jour et a terminé par une élimination publique suivie d’une victoire naturelle de la Meute. En mouvement réduit, le client a reçu le résultat dans le chat, le bilan immédiat et trois notes de repli vanilla. Il a reçu zéro titre plein écran et zéro paquet de particules de finale. Le serveur est revenu à un observateur, puis Paper et le probe ont rendu le code 0.
+
+Cette recette a révélé un défaut du pilote de bots sur le tour de la meute et l’élection du Capitaine. Paper envoie les points de suspension de ces titres dans une enveloppe NBT à clé vide. Avant correction, le pilote perdait ces caractères et refusait le clic à cause du titre différent. Après correction, les trois titres reçus dans la recette dédiée correspondent exactement aux titres côté Paper, y compris le titre intact du vote de jour. Un test de régression couvre le décodage et le clic avec contrôle du titre.
+
+Avec le pilote corrigé, le profil scripté à 24 bots et un observateur a terminé sa partie par une victoire de la Meute en cinq nuits. Le serveur a accepté 37 votes de meute, dont huit la première nuit, et la sonde a relevé 22 votes acceptés pendant la phase d’élection. Les scrutins de jour ont éliminé quatre joueurs. Le résultat est identique avec la fenêtre de meute de cinq secondes prévue par le mode TCP accéléré et lors du premier rejeu avec la fenêtre expérimentale de douze secondes. Bilan immédiat en mouvement réduit, retour à un observateur unique et code de sortie 0 de Paper.
+
+La recette finale, avec la composition et le comportement standard, a enchaîné les deux parties sur le même serveur après le refus de téléportation injecté. La Meute a gagné à six en trois nuits, puis le Village à 24 en onze nuits. À 24, la sonde a relevé 28 votes de meute, 22 votes pendant l’élection et des pouvoirs acceptés pour Cupidon, la Voyante, le Salvateur, la Sorcière, le Corbeau, le Loup Blanc et le Chasseur. Les deux parties ont atteint leur issue naturelle, envoyé un bilan et retrouvé un seul observateur au lobby. En mouvement standard, le bilan a suivi le titre de 1,60 s, avec 54 paquets de particules et trois notes de repli autour de la finale. En mouvement réduit, le bilan a accompagné l’annonce écrite, avec quatre notes et zéro paquet de particules de finale. Le probe et Paper sont sortis avec le code 0.
+
+Sur ce même JAR, une tentative automatisée de reconnexion au siège a été refusée par Paper, puis réussie dans le même délai de grâce. Entre les deux, le joueur est resté vivant et déconnecté du moteur. L’arrêt administratif suivant a libéré le lobby sans transmettre de bilan ni de titre de victoire. Lors du premier essai, une tentative immédiate a échoué à la sauvegarde de l’état d’origine. Les données ont été conservées et l’erreur d’écriture ne s’est pas reproduite lors du nouvel essai. Sa cause reste indéterminée.
+
+Un contrôle complémentaire de `ConfigService.atomicWrite` a effectué 300 remplacements dans le workspace et 300 dans `%TEMP%` sans erreur spontanée. Un verrou de lecture Windows empêchant le remplacement a reproduit un refus d’accès sur les deux chemins. Le fichier original est resté intact et l’écriture suivante a réussi après la libération du verrou.
+
+Dans un essai audio isolé avec le même JAR, un client de protocole a téléchargé et contrôlé le ZIP, puis signalé le pack chargé. Il a reçu `nocturne:score.wolves`. Le second client a refusé le pack et a reçu le didgeridoo et les deux notes de basse vanilla. Les deux ont suivi le parcours sonore prévu par leur statut. Paper a rendu le code 0.
+
+Le premier essai de préparation a écourté la génération du Val à cause d’un délai de 18 secondes. Le Val a ensuite été généré avec 24 sièges en environ 37 secondes. Une partie à 24 sur le JAR intermédiaire `FCD50A95…` a progressé jusqu’au garde-fou global de neuf minutes. Ces délais appartiennent au probe de recette.
+
+Pendant la partie standard à 24 bots et un observateur, 40 prélèvements espacés de dix secondes ont relevé **19,23 à 20,00 TPS** sur une minute, **0,79 à 21,21 ms** pour le MSPT moyen et **399 à 698 Mio** de tas utilisé. Le CPU du processus Java a varié de **10,3 à 111 % d’un cœur logique**, avec des tâches multithread. Ces mesures ponctuelles incluent un chevauchement avec le démarrage d’autres instances isolées.
+
+### Campagnes sur le moteur livré
+
+Les campagnes `CampaignCli` ont utilisé la graine `20261203`, un thread, les 19 tailles de 6 à 24, deux familles de compositions, quatre comportements courants et la politique stratégique historique. Les cinq issues sont observées dans chaque campagne. Les durées du tableau sont virtuelles.
+
+| Règles | Fins naturelles | Village | Meute | Loup Blanc | Amoureux | Nul | Durée maximale |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normales | 10 000 / 10 000 | 3 892 | 5 167 | 837 | 48 | 56 | 2 612 s |
+| Accélérées | 2 000 / 2 000 | 812 | 1 055 | 112 | 10 | 11 | 61 s |
+
+Zéro exception et zéro dépassement des limites d’une partie. Les CSV figurent dans `build/reports/v8-final-classic-6f0510e/` et `build/reports/v8-final-express-6f0510e/`. Le comparatif d’équilibrage sur 100 000 parties, ci-dessous, reste une preuve historique. Les résultats des bots ne mesurent pas le comportement de groupes humains.
+
+### Reproduire le parcours local
+
+1. Construire le JAR et démarrer Paper avec `Lancer-serveur-test.bat` après avoir vérifié le Java 25, le JAR Paper de test et l’EULA de l’instance locale. L’instance dédiée écoute sur `127.0.0.1:25576` et n’utilise aucune donnée du serveur de production.
+2. Lancer `Lancer-bots.bat`, puis préparer le Val fortifié ou l’Observatoire avec `/nocturne admin`. Attendre la disponibilité des 24 sièges.
+3. Dans `/nocturne test`, utiliser un preset de six participants, puis un preset de 24 bots avec l’administrateur spectateur. Laisser chaque partie atteindre son issue, puis attendre que le lanceur ait déconnecté ses clients avant l’essai suivant.
+4. Pour observer les fenêtres et l’annonce de fin, refermer le panneau indépendant de supervision. Pour vérifier la restauration, essayer un départ volontaire et une reconnexion dans le délai de grâce. Arrêter le serveur avec `stop` à la fin.
+
+### Vérifications manuelles restantes
+
+- Dans Minecraft Java Edition 26.3, lancer une partie sur le Val fortifié et une autre sur l’Observatoire. Observer les emblèmes depuis deux sièges opposés et en spectateur. Vérifier le cadrage et la lisibilité avec plusieurs tailles d’interface, le volume des pistes et le retour au lobby.
+- Accepter puis refuser le pack pour contrôler les modèles d’objets et le repli vanilla. Vérifier aussi les effets à zéro, le mouvement réduit et l’ouverture manuelle du bilan depuis le Journal.
+- Parcourir l’atelier de nuit, les compositions nommées, les distinctions et la relecture depuis le client officiel. Vérifier visuellement la révélation privée avec deux clients, dont un spectateur. La recette de protocole historique couvre déjà le ciblage des cartes et leur retrait à la pause.
+
+Le lanceur 26.3 est installé sur le poste. Sa fenêtre est restée réduite ou a signalé une saisie locale lors des tentatives de reprise de la fenêtre. Aucune observation du rendu en partie n’a ainsi été obtenue. Le JAR est destiné à une installation locale de recette.
+
+La durée globale d’une nuit peut donner des indices sur les actions disponibles, car les étapes sans cible légale sont sautées. Les cartes et les compteurs privés demeurent adressés aux joueurs concernés.
+
+## Reprise V8 sous Windows
+
+Référence `1362688`. Le code Java, les sources des bots et leurs verrous correspondent à ce commit. Avec Gradle 9.8.2 et JetBrains Runtime 25.0.4.1, `gradlew.bat --offline --no-daemon --console=plain build engineTest` a réussi. La suite Java compte **204 tests**, dont **149** dans la suite moteur. Les **9 tests Node** ont passé sous Node 26.13.1 après installation via pnpm 10.16.1 avec `--frozen-lockfile`. Aucun échec ni test ignoré.
+
+Le JAR Nocturne compilé contient `plugin.yml`, `config.yml` et la classe d’entrée du plugin. Le JAR officiel Paper 26.3 build 242 est disponible localement dans `serveur-test/paper.jar`. Son SHA-256 correspond à celui de l’API Paper (`fc704a4510a2744bab90a6770336b202038e60333e37f24af8027ee948935d20`).
+
+Le lanceur Windows a été vérifié avec Java 25 depuis `.tools` ou `JAVA_HOME`, y compris lorsqu’un Java 27 dans `.tools` doit être ignoré. Sans Java 25, il échoue avant de créer l’instance. `Lancer-serveur-test.bat` a préparé l’instance à 30 places sur `127.0.0.1:25576` et s’est arrêté après un refus de l’EULA.
+
+### Recette Paper locale du 3 décembre 2026
+
+Après accord sur l’EULA pour cette instance, Paper 26.3 build 242 a chargé le JAR Nocturne compilé sur `127.0.0.1:25576`. Java 25 a démarré le serveur avec `-Dnocturne.localOfflineBots=true -Dnocturne.acceleratedTest=true`. Le lanceur Node `--local` a annoncé 24 profils et la console a confirmé zéro connexion automatique. Un client automatisé a généré l’arène via le menu d’administration et la confirmation native. Les essais se sont déroulés en difficulté paisible, puis la difficulté initiale a été rétablie.
+
+| Scénario sur Paper | Résultat observé |
+| --- | --- |
+| Partie classique, 11 bots et 1 opérateur en jeu | 12 connexions, votes et départage, victoire du Village à l’issue naturelle, retour à une seule connexion avant le scénario suivant. |
+| Partie à 24 bots, opérateur spectateur | 25 connexions et début de la première nuit. Après arrêt volontaire du processus de bots en cours de partie, Nocturne a signalé leur perte, interrompu la partie et libéré le lobby. |
+| Arrêt, redémarrage et reconnexion | Les deux arrêts Paper se terminent avec le code 0. Les 24 sièges sont présents au redémarrage. Un bot avec une entrée de récupération persistante s’est reconnecté, a quitté via `/nocturne leave` et son entrée a été effacée. |
+
+Mesures ponctuelles de `spark tps`, médiane et 95e centile des durées de tick sur dix secondes. Au repos, 0,4 et 0,8 ms. À 12 connexions, 1,7 et 2,9 ms pour 20,0 TPS sur dix secondes. Au lancement à 25 connexions, 0,9 et 9,0 ms pour 19,71 TPS, avec un pic de 172,3 ms. La session s’est terminée sans instance Paper active.
+
+Restent à vérifier dans cette recette le rendu et les sons dans le client officiel, la fin naturelle à 24 bots, la perte des bots avant le lancement et le refus de téléportation injecté sur Paper. Le refus de téléportation est déjà couvert par un test Java.
+
+### Confidentialité de la révélation des rôles
+
+Le JAR de `cb811b5` (SHA-256 `4DA49BA21A1B718BAA2E856C1643359FB12D478F22326616B0FD917E190F17A6`) a joué une révélation réelle sur Paper 26.3 build 242, instance isolée liée à `127.0.0.1:25586`. Six clients de protocole ont reçu chacun une carte privée distincte, ainsi qu’un même objet témoin public du type `ItemDisplay`. La pause au 36e tick a supprimé les six cartes avant leur expiration au 56e tick. Les six clients ont reçu le retrait de leur carte et Paper s’est arrêté avec le code 0. L’écoute et le rendu du client Minecraft officiel restent à vérifier.
+
 ## Évolution des stratégies et de l’expérience
 
 La campagne autonome a terminé naturellement **100 000 parties sur 100 000**, sans exception ni dépassement des limites, en **105,806 s** sur deux threads. Les 190 groupes contiennent chacun 526 ou 527 parties, de 6 à 24 joueurs, avec des compositions équilibrées et aléatoires, les quatre comportements courants et le comportement stratégique historique. La graine de départ est `20261203`. Les résultats globaux comptent 36 866 victoires du Village, 52 844 de la Meute, 8 991 du Loup Blanc, 561 des Amoureux et 738 matchs nuls. La moyenne est de 853,4 secondes virtuelles, avec un maximum de 2 628 secondes.
@@ -38,7 +127,7 @@ L’instance de recette a été préparée dans `/workspace/scratch/nocturne-pap
 
 `./gradlew --offline clean build engineTest` et `pnpm test` ont réussi. La suite Java passe de 186 à **189 tests**, dont **139** dans la suite autonome. Les campagnes de 1 000 et 10 000 parties de 6 à 24 joueurs ont été réexécutées. Les **9 tests Node** passent. Aucun échec et aucun test ignoré. La copie du JAR dans `plugins/` est identique à l’artefact compilé.
 
-Les votes mettent à jour les compteurs immédiatement et déclenchent au plus une sérialisation groupée après cinq battements de l’horloge serveur. Une victoire, une récompense individuelle ou l’arrêt propre force la sauvegarde des votes en attente. Un arrêt brutal peut perdre le lot non encore écrit. Sur un fichier synthétique de 182 878 caractères (1 000 joueurs et 1 000 parties), la médiane de 25 lots sous Java 25 est de **393 ms CPU pour 24 sérialisations**, contre **27,7 ms pour une**. Ce microbenchmark mesure la sérialisation YAML seule.
+Dans la V8 livrée, les compteurs sont mis à jour au dépouillement, à raison d’un bulletin par votant et par scrutin comptabilisé. Les écritures restent groupées après cinq battements de l’horloge serveur. Une victoire, une récompense individuelle ou l’arrêt propre force la sauvegarde des votes en attente. Un arrêt brutal peut perdre le lot non encore écrit. Sur un fichier synthétique de 182 878 caractères (1 000 joueurs et 1 000 parties), la médiane de 25 lots sous Java 25 est de **393 ms CPU pour 24 sérialisations**, contre **27,7 ms pour une**. Ce microbenchmark historique mesure la sérialisation YAML seule.
 
 Les nouveaux rapports écrivent `format-version: 2` et enregistrent la version de la stratégie des bots. Les rapports sans version et ceux au format 1 utilisent la stratégie `V1`. Si leurs anciens réglages omettent le mode accéléré, des durées incompatibles avec le mode normal permettent de le retrouver. Lorsque les durées conviennent aux deux modes, le mode normal reste le choix historique. Un format ou une version de stratégie inconnus sont signalés dans les logs et le fichier reste intact. Le rejeu applique la stratégie enregistrée et utilise le moteur et les scénarios du binaire courant.
 

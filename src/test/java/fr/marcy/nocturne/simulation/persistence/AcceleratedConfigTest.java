@@ -196,6 +196,6 @@ class AcceleratedConfigTest {
         var commandSection = pluginYaml.getConfigurationSection("commands.nocturne");
         assertNotNull(commandSection);
         assertNull(commandSection.get("permission"), "La commande racine /nocturne ne doit pas bloquer join/leave côté Brigadier");
-        assertEquals("/nocturne <join|leave|admin|test>", commandSection.getString("usage"));
+        assertEquals("/nocturne <join|leave|journal|admin|test>", commandSection.getString("usage"));
     }
 }

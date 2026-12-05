@@ -132,8 +132,7 @@ class AuditTest {
     }
 
     /**
-     * VERIF BUG-06: Voting for the same target twice toggles/cancels the vote and does not
-     * double-count the participant's vote tally.
+     * VERIF BUG-06: A canceled ballot does not count when the vote closes.
      */
     @Test
     void testVoteToggleDoesNotInflateVoteCount() {
@@ -160,14 +159,14 @@ class AuditTest {
 
         ActionToken token = session.token();
         // First vote: casts ballot
-        session.submit(voter, ActionType.VOTE, List.of(target), token);
+        assertTrue(session.submit(voter, ActionType.VOTE, List.of(target), token));
         assertEquals(target, session.selectedVote(voter));
-        assertEquals(1, pVoter.votesCast());
+        assertEquals(0, pVoter.votesCast());
 
         // Second vote on same target: cancels ballot
-        session.submit(voter, ActionType.VOTE, List.of(target), token);
+        assertTrue(session.submit(voter, ActionType.VOTE, List.of(target), token));
         assertNull(session.selectedVote(voter));
-        // Vote count must not increase on un-vote/cancel!
-        assertEquals(1, pVoter.votesCast());
+        for (int second = 0; second < rules.duration("day-vote"); second++) session.tick();
+        assertEquals(0, pVoter.votesCast());
     }
 }

@@ -1,0 +1,13 @@
+
+name: NocturneV91Preview
+version: '0.1'
+main: nocturne.preview.V91Preview
+api-version: '26.3'
+depend: [Nocturne]
+commands:
+  ux:
+    description: Comparer les écrans Nocturne V9 et V9.1 dans le laboratoire local
+    permission: nocturneux.preview
+permissions:
+  nocturneux.preview:
+    default: op

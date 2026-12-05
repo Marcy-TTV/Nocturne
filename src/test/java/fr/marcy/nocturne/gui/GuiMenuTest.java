@@ -34,6 +34,24 @@ import static org.junit.jupiter.api.Assertions.*;
  * Tests for GUI menu presentation, independence flags, and button controls.
  */
 class GuiMenuTest {
+    @Test
+    void chronicleFiltersDistinguishAnnouncementsFromEliminationsAndCouncilDecisions() {
+        var death = fr.marcy.nocturne.game.GameSession.ChronicleEntry.visible(2, "death.announced",
+                java.util.Map.of("player", "Clara", "role", "WITCH"));
+        var ballot = fr.marcy.nocturne.game.GameSession.ChronicleEntry.visible(2, "chronicle.vote-result",
+                java.util.Map.of("result", "Clara : 5", "voter", "Aubin"));
+        var distinction = fr.marcy.nocturne.game.GameSession.ChronicleEntry.visible(2, "events.individual",
+                java.util.Map.of("player", "Clara"));
+        assertTrue(PlayerMenu.ChronicleFilter.DEATHS.includes(death));
+        assertFalse(PlayerMenu.ChronicleFilter.DEATHS.includes(ballot));
+        assertTrue(PlayerMenu.ChronicleFilter.COUNCIL.includes(ballot));
+        assertFalse(PlayerMenu.ChronicleFilter.COUNCIL.includes(death));
+        assertFalse(PlayerMenu.ChronicleFilter.COUNCIL.includes(distinction));
+        assertTrue(PlayerMenu.ChronicleFilter.ALL.includes(distinction));
+        assertEquals(java.util.Set.of("player"), death.values().keySet());
+        assertEquals(java.util.Set.of("result"), ballot.values().keySet());
+    }
+
 
     @Test
     void testGuiMenuWrapLines() {

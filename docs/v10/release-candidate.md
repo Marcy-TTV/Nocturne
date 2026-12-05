@@ -1,21 +1,23 @@
 # Nocturne 1.0.0-rc.1 — rapport candidat
 
-**Candidat compilé et jouable sur son périmètre activé, remis pour l’essai personnel.** Le code de production est au commit `68b6465a79fd4e46f4431ba7bf08bac8e07bbf83`, branche `codex/nocturne-v10`. Les commits `fb16fda703c363e53659ea1876f0f54a6c0bc0af` puis `1ff90bab04c8cbacad0f208c01854aef905c0c71` ajoutent respectivement 62 et 6 cas de test, sans modifier le JAR ; les commits documentaires ultérieurs ne le changent pas non plus. Aucun push, fusion, passage à `1.0.0` ou publication n’est effectué. Les branches, worktrees et l’historique Git sont conservés.
+**Candidat compilé et jouable sur son périmètre activé, destiné à l’essai personnel.** Le code de production est au commit `68b6465a79fd4e46f4431ba7bf08bac8e07bbf83`, branche `codex/nocturne-v10`. Les commits `fb16fda703c363e53659ea1876f0f54a6c0bc0af` puis `1ff90bab04c8cbacad0f208c01854aef905c0c71` ajoutent respectivement 62 et 6 cas de test, sans modifier le JAR ; les commits documentaires ultérieurs ne le changent pas non plus. La publication autorisée utilise uniquement la branche de travail, le tag `v1.0.0-rc.1` et une GitHub Pre-release. Aucune fusion dans `main` ni version stable `1.0.0` avant validation personnelle. Les branches, worktrees et l’historique Git sont conservés.
 
 Le mode Classique V9.1 reste séparé du profil Thiercelieux et du module Village optionnel. Le [suivi fonctionnel](implementation-status.md) décrit les rôles et modules disponibles. Aucun travail sur l’intelligence des bots n’a été réalisé : les clients de recette sont des clients techniques à décisions fixes.
 
 ## Installation pour l’essai
 
-Le [lot prêt à copier](../../build/releases/Nocturne-1.0.0-rc.1/) et son [archive ZIP](../../build/releases/Nocturne-1.0.0-rc.1.zip) contiennent le JAR final, le pack, une fiche de démarrage, un manifeste et les empreintes. La carte propriétaire et les données de joueurs ne sont pas incluses. Utiliser **Java 25, Paper 26.3 build 242, client officiel Minecraft Java 26.3**, avec une copie autorisée de la carte existante.
+La [Pre-release GitHub](https://github.com/Marcy-TTV/Nocturne/releases/tag/v1.0.0-rc.1) fournit l’[archive ZIP](https://github.com/Marcy-TTV/Nocturne/releases/download/v1.0.0-rc.1/Nocturne-1.0.0-rc.1.zip), le JAR final, le pack, une fiche de démarrage, un manifeste et les empreintes. Le lot local reste dans `build/releases/Nocturne-1.0.0-rc.1/`, ignoré par Git. La carte propriétaire et les données de joueurs ne sont pas incluses. Utiliser **Java 25, Paper 26.3 build 242, client officiel Minecraft Java 26.3**, avec une copie autorisée de la carte existante.
 
-SHA-256 de l’archive de livraison : `375592604816ACBEA072C315CB5471FD55C3CA11096A999D3351891CF745DA06`. Ses cinq entrées utilisent des séparateurs `/` et leurs empreintes sont identiques aux fichiers du lot ; `SHA256SUMS.txt` donne les empreintes individuelles. Taille de l’archive : 2 765 927 octets.
+La carte **Epic Medieval Village**, de **Lemon-Fox, cocofox3, Splekh, Mikki4000 et Monraelis12**, interdit la remise en ligne ; aucune sauvegarde ni adaptation de la carte n’est jointe. Voir la [publication originale](https://www.planetminecraft.com/project/epic-medieval-village--download--3465028/) et les [droits déjà consignés](../v9/epic-medieval-village.md#carte-et-droits). Le pack contient les créations originales [documentées ici](../../resource-pack/README.md). Les livrets officiels, journaux bruts, configurations privées et données joueurs sont exclus de la livraison.
+
+SHA-256 de l’archive de livraison : `68AFA6FF5375AE29157F4142597850AD6E59B982CF1907B6F62C35B6384FE51A`. Ses cinq entrées utilisent des séparateurs `/` et leurs empreintes sont identiques aux fichiers du lot ; `SHA256SUMS.txt` donne les empreintes individuelles. Taille de l’archive : 2 766 606 octets.
 
 Suivre le [guide d’essai personnel](player-test.md) pour sélectionner Classique/Thiercelieux et Village depuis le lobby, ajuster la composition et jouer entre amis. Les règles et durées, la composition paginée et l’Almanach restent accessibles dans les menus existants.
 
 | Artefact | Emplacement canonique | SHA-256 |
 |---|---|---|
-| Plugin, version interne `1.0.0-rc.1` | [JAR gelé](../../build/paper-v10/candidates/Nocturne-0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256.jar) | `0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256` |
-| Pack conservé | [Nocturne-resource-pack.zip](../../build/distributions/Nocturne-resource-pack.zip) | `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F` |
+| Plugin, version interne `1.0.0-rc.1` | [JAR gelé](https://github.com/Marcy-TTV/Nocturne/releases/download/v1.0.0-rc.1/Nocturne-1.0.0-rc.1.jar) | `0EF00F2D918B7C481AE0FAB0A6837BD0CEC6FF5DED79F5AFA9065BC2C6814256` |
+| Pack conservé | [Nocturne-resource-pack.zip](https://github.com/Marcy-TTV/Nocturne/releases/download/v1.0.0-rc.1/Nocturne-resource-pack.zip) | `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F` |
 
 Le nom historique de sortie Gradle reste `build/libs/Nocturne-1.0.0-dev.jar` pour les lanceurs locaux ; `plugin.yml` porte le numéro RC. Utiliser le JAR gelé ci-dessus ou sa copie identique dans le lot de livraison. L’ancienne copie non hashée `build/paper-v10/candidates/Nocturne-1.0.0-rc.1.jar` est un candidat antérieur.
 
@@ -74,14 +76,14 @@ Les [sources officielles et leurs empreintes](sources.md#complément-ciblé-du-5
 
 ## Audit Cloudflare
 
-Le [skill Cloudflare security-audit](C:/Users/ahmed/.agents/skills/security-audit/SKILL.md) a été chargé et appliqué. Le run extérieur est clos en **`incomplete`, reconnaissance seule** :
+Le [skill Cloudflare security-audit](https://github.com/cloudflare/security-audit-skill) a été chargé et appliqué. Le run extérieur est clos en **`incomplete`, reconnaissance seule** :
 
-- [Rapport](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/REPORT.md), [détail](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/FINDINGS-DETAIL.md), [blocages et reprise](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/NEEDS-VALIDATION.md), [journal des validateurs](C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/validator-results.json).
+- Pièces conservées localement, hors dépôt et hors assets publics : `REPORT.md`, `FINDINGS-DETAIL.md`, `NEEDS-VALIDATION.md` et `validator-results.json`. Le présent résumé public expose leurs limites ; les journaux de travail ne sont pas distribués.
 - **Deux validateurs code 1 avant lecture JSON** : `OS no-follow and nonblocking input protection is unavailable`. Leurs protections n’ont pas été modifiées ou contournées. WSL n’est pas installé.
 - Le sandbox OS requis ne garantit ici ni l’isolation réseau, ni l’environnement minimal, ni les sources/outils en lecture seule et écritures bornées au scratch, ni les limites de ressources et la promotion résistante aux courses. **Aucun code cible n’a été exécuté au titre de cet audit.** Les tests produit antérieurs restent des preuves distinctes.
 - Quatre reconnaissances ont préparé le plan ; **25 unités différées, aucune couverture sécurité revendiquée, aucun finding établi**. Chasse, critiques et vérifications indépendantes n’ont pas commencé. Un registre vide ne prouve pas l’absence de vulnérabilité.
 
-Instruction explicite du [SKILL.md:40](C:/Users/ahmed/.agents/skills/security-audit/SKILL.md:40) : “If every control cannot be enforced, do not execute target code: report the missing sandbox capability as a needs-validation blocker and give a safe validation plan.” Sa règle terminale permet un run explicitement incomplet. La reprise requiert un hôte compatible : conserver le run existant, vérifier le seul diff depuis `68b6465`, exécuter les validateurs inchangés et corriger leurs éventuelles erreurs de données avant affectation ; fournir un sandbox conforme pour toute validation dynamique. **Ne pas refaire la reconnaissance.**
+Instruction explicite du [SKILL.md, Universal execution safety](https://github.com/cloudflare/security-audit-skill/blob/main/SKILL.md#universal-execution-safety) : “If every control cannot be enforced, do not execute target code: report the missing sandbox capability as a needs-validation blocker and give a safe validation plan.” Sa règle terminale permet un run explicitement incomplet. La reprise requiert un hôte compatible : conserver le run existant, vérifier le seul diff depuis `68b6465`, exécuter les validateurs inchangés et corriger leurs éventuelles erreurs de données avant affectation ; fournir un sandbox conforme pour toute validation dynamique. **Ne pas refaire la reconnaissance.**
 
 ## Conditions restantes avant 1.0.0
 

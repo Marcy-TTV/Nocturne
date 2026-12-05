@@ -1,6 +1,6 @@
 # Nocturne 1.0.0-rc.1 — état de livraison
 
-Le développement V10 autorisé le 5 décembre 2026 porte désormais le numéro **1.0.0-rc.1**. Le candidat est compilé et jouable sur son périmètre activé ; les verrous et preuves manquantes ci-dessous restent explicites. **1.0.0**, la fusion dans `main` et la publication attendent la validation personnelle du propriétaire. La branche reste `codex/nocturne-v10` et les worktrees et l’historique sont conservés.
+Le développement V10 autorisé le 5 décembre 2026 porte désormais le numéro **1.0.0-rc.1**. Le candidat est compilé et jouable sur son périmètre activé ; les verrous et preuves manquantes ci-dessous restent explicites. La [Pre-release GitHub](https://github.com/Marcy-TTV/Nocturne/releases/tag/v1.0.0-rc.1) est autorisée ; **1.0.0** et la fusion dans `main` attendent la validation personnelle du propriétaire. La branche reste `codex/nocturne-v10` et les worktrees et l’historique sont conservés.
 
 Les huit arbitrages D01–D08 de la révision 3 sont approuvés. D05 refuse uniquement les compositions dont la victoire demeure indéterminée ; D06 exige une vraie recette humaine de l’espionnage ; D07 préserve la carte et interdit d’inventer les textes manquants ; D08 suspend les décisions obligatoires expirées sans choisir à la place du joueur.
 
@@ -37,6 +37,6 @@ Le JAR final gelé est `build/paper-v10/candidates/Nocturne-0EF00F2D918B7C481AE0
 
 Le pack conserve le SHA-256 `0F9EA08B6B622E5A0B9201DF3E01B655B769AF4492C20241FB59B6CFD83E504F`. La carte, l’audio et les cinématiques sont préservés ; la recette protocolaire ne remplace pas l’examen visuel et sonore humain.
 
-Le skill **Cloudflare security-audit** est présent et chargé. Le run extérieur `C:/Users/ahmed/security-audit-skill/Nocturne-main/run-1/` est clos en **`incomplete`**, reconnaissance seule : pas d’isolation OS dynamique conforme et deux validateurs code 1 avant lecture JSON, faute de protections no-follow et nonblocking sous Windows. 25 unités différées, aucune exécution cible au titre de cet audit, aucune couverture sécurité ni absence de vulnérabilité revendiquées. Le rapport candidat décrit les pièces et la reprise requise.
+Le skill **Cloudflare security-audit** est présent et chargé. Le run extérieur, conservé localement et non publié, est clos en **`incomplete`**, reconnaissance seule : pas d’isolation OS dynamique conforme et deux validateurs code 1 avant lecture JSON, faute de protections no-follow et nonblocking sous Windows. 25 unités différées, aucune exécution cible au titre de cet audit, aucune couverture sécurité ni absence de vulnérabilité revendiquées. Le rapport candidat décrit les pièces et la reprise requise.
 
-L’[essai personnel](player-test.md), la validation D06, les interactions encore partielles et la clôture conforme de l’audit restent à acquérir. Ces limites interdisent de présenter ce RC comme la version finale intégralement validée. Aucun push ni fusion n’est effectué.
+L’[essai personnel](player-test.md), la validation D06, les interactions encore partielles et la clôture conforme de l’audit restent à acquérir. Ces limites interdisent de présenter ce RC comme la version finale intégralement validée. La publication reste un candidat marqué Pre-release, sans fusion dans `main` ni version stable.

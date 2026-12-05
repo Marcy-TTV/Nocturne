@@ -243,7 +243,7 @@ public final class SimulationMenu implements AutoCloseable {
         var preset = editor.draft;
         Map<RoleId, Integer> counts = preset.roleCounts(preset.seed() == null ? 0 : preset.seed());
         GuiMenu menu = view(player, "Composition de simulation", () -> edit(player, editor));
-        for (RoleId role : RoleId.values()) {
+        for (RoleId role : roles.all().stream().map(definition -> definition.id()).toList()) {
             int count = counts.getOrDefault(role, 0);
             int max = roles.get(role).unique() ? 1 : preset.participants();
             menu.button(role.ordinal(), RolePresentation.icon(role), messages.roleName(role) + " · " + count,

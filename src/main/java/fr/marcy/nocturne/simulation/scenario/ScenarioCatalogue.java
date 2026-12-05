@@ -9,6 +9,7 @@ import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -142,7 +143,7 @@ public final class ScenarioCatalogue {
 
     private static void assignment(ScenarioExecution run) {
         run.start();
-        for (RoleId role : RoleId.values()) {
+        for (RoleId role : new RoleRegistry().all().stream().map(definition -> definition.id()).toList()) {
             run.check(run.players(role).size() == run.roles.getOrDefault(role, 0), "Quantité attribuée conforme pour " + role + ".");
         }
         var revelations = run.events("role");

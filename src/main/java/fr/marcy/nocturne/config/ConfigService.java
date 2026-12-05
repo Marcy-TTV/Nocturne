@@ -1,8 +1,10 @@
 package fr.marcy.nocturne.config;
 
 import fr.marcy.nocturne.game.GameRules;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -35,6 +37,7 @@ import java.util.regex.Pattern;
 public final class ConfigService implements AutoCloseable {
     public static final int MAX_COMPOSITION_NAME_LENGTH = 32;
     private static final String NAMED_COMPOSITIONS = "named-compositions";
+    private static final String THIERCELIEUX = "thiercelieux";
     private static final Pattern COMPOSITION_NAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} _'’-]*");
     private final JavaPlugin plugin;
     private final Map<String, YamlConfiguration> files = new LinkedHashMap<>();
@@ -87,7 +90,8 @@ public final class ConfigService implements AutoCloseable {
         return yaml;
     }
 
-    private void validate() {
+    void validate() {
+        ruleProfile();
         clamp("minimum-players", 6, 24, 6);
         clamp("maximum-players", 6, 24, 24);
         clamp("reconnect-grace-seconds", 5, 600, 60);
@@ -100,11 +104,12 @@ public final class ConfigService implements AutoCloseable {
             config().set("resource-pack.enabled", false);
             plugin.getLogger().warning("Pack désactivé : URL HTTPS et empreinte SHA-1 de 40 caractères obligatoires.");
         }
+        String distributionPath = roleDistributionPath(ruleProfile());
         for (String key : roleCounts().keySet()) {
-            int amount = roles().getInt("roles." + key);
+            int amount = roles().getInt(distributionPath + "." + key);
             if (amount < 0 || amount > 24) {
-                roles().set("roles." + key, Math.max(0, Math.min(24, amount)));
-                plugin.getLogger().warning("Quantité de rôle corrigée : " + key);
+                roles().set(distributionPath + "." + key, Math.max(0, Math.min(24, amount)));
+                if (plugin != null) plugin.getLogger().warning("Quantité de rôle corrigée : " + key);
             }
         }
     }
@@ -180,6 +185,21 @@ public final class ConfigService implements AutoCloseable {
 
     public boolean autoJoinServer() { return bool("dedicated-auto-join", true); }
 
+    public RuleProfile ruleProfile() { return readRuleProfile(config()); }
+
+    /** Changes the next lobby only; callers refresh it after validating their setup. */
+    public void setRuleProfile(RuleProfile profile) {
+        config().set("rule-profile", Objects.requireNonNull(profile, "profile").name());
+    }
+
+    private static RuleProfile readRuleProfile(ConfigurationSection section) {
+        Object raw = section.get("rule-profile");
+        if (raw != null && !(raw instanceof String)) {
+            throw new IllegalArgumentException("rule-profile doit être CLASSIC ou THIERCELIEUX.");
+        }
+        return RuleProfile.parse((String) raw);
+    }
+
     public boolean connectedBotsEnabled() {
         return Boolean.getBoolean("nocturne.localOfflineBots")
                 || bool("connected-bots.enabled", false)
@@ -191,7 +211,7 @@ public final class ConfigService implements AutoCloseable {
         var section = config().getConfigurationSection("timers");
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
         GameRules rules = new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
-                false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false));
+                false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false), ruleProfile());
         return bool("express-pace", false) ? rules.withExpressPace() : rules;
     }
 
@@ -239,14 +259,15 @@ public final class ConfigService implements AutoCloseable {
             overrides.put(key, number.intValue());
         }
         return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(),
-                true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents());
+                true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents(), normal.ruleProfile());
     }
 
     public Map<RoleId, Integer> presetRoles(int size) {
-        var assignment = new RoleAssignmentService();
+        RuleProfile profile = ruleProfile();
+        var assignment = new RoleAssignmentService(profile);
         YamlConfiguration rolesYaml = roles();
         if (rolesYaml == null) return assignment.preset(size);
-        var presetsSection = rolesYaml.getConfigurationSection("presets");
+        var presetsSection = rolesYaml.getConfigurationSection(profile == RuleProfile.CLASSIC ? "presets" : "thiercelieux.presets");
         if (presetsSection == null) return assignment.preset(size);
         Map<Integer, Map<RoleId, Integer>> tiers = new LinkedHashMap<>();
         for (String tierKey : presetsSection.getKeys(false)) {
@@ -289,33 +310,59 @@ public final class ConfigService implements AutoCloseable {
     }
 
     public Map<String, Integer> roleCounts() {
+        RuleProfile profile = ruleProfile();
+        var section = roles().getConfigurationSection(roleDistributionPath(profile));
         Map<String, Integer> result = new LinkedHashMap<>();
-        var section = roles().getConfigurationSection("roles");
-        if (section != null) for (String key : section.getKeys(false)) result.put(key, section.getInt(key));
+        if (section == null) presetRoles(8).forEach((role, count) -> result.put(role.name(), count));
+        else for (var role : new RoleRegistry(profile).all()) result.put(role.id().name(), section.getInt(role.id().name(), 0));
         return Collections.unmodifiableMap(result);
     }
 
     public void setRoleCount(String key, int value) {
         if (!key.matches("[A-Za-z_]+")) throw new IllegalArgumentException("Identifiant de rôle invalide");
-        roles().set("roles." + key, Math.max(0, Math.min(24, value)));
+        RoleId role;
+        try { role = RoleId.valueOf(key.toUpperCase(Locale.ROOT)); }
+        catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Identifiant de rôle invalide."); }
+        RuleProfile profile = ruleProfile();
+        var registry = new RoleRegistry(profile);
+        if (!registry.supports(role)) {
+            throw new IllegalArgumentException("Ce rôle n'est pas disponible dans le profil " + profile.displayName() + ".");
+        }
+        if (!registry.playable(role)) {
+            throw new IllegalArgumentException("Ce rôle n'est pas encore disponible pour une partie.");
+        }
+        String path = roleDistributionPath(profile);
+        if (roles().getConfigurationSection(path) == null) {
+            roles().createSection(path, yamlRoleCounts(presetRoles(8)));
+        }
+        roles().set(path + "." + role.name(), Math.max(0, Math.min(24, value)));
     }
 
-    public record RoleComposition(String name, Map<RoleId, Integer> counts) {
-        public RoleComposition { counts = Map.copyOf(counts); }
+    public record RoleComposition(String name, Map<RoleId, Integer> counts, RuleProfile ruleProfile) {
+        public RoleComposition {
+            counts = Map.copyOf(counts);
+            Objects.requireNonNull(ruleProfile, "ruleProfile");
+        }
+        public RoleComposition(String name, Map<RoleId, Integer> counts) { this(name, counts, RuleProfile.CLASSIC); }
         public int size() { return counts.values().stream().mapToInt(Integer::intValue).sum(); }
     }
 
     public Map<RoleId, Integer> compositionSnapshot() {
-        return validatedComposition(readCompositionCounts(roles().getConfigurationSection("roles")));
+        RuleProfile profile = ruleProfile();
+        var section = roles().getConfigurationSection(roleDistributionPath(profile));
+        Map<RoleId, Integer> counts = section == null ? presetRoles(8) : readCompositionCounts(section);
+        return validatedComposition(counts, profile);
     }
 
     public List<RoleComposition> roleCompositions() {
-        var section = roles().getConfigurationSection(NAMED_COMPOSITIONS);
+        RuleProfile profile = ruleProfile();
+        String compositionPath = namedCompositionsPath(profile);
+        var section = roles().getConfigurationSection(compositionPath);
         if (section == null) return List.of();
         var result = new ArrayList<RoleComposition>();
         for (String key : section.getKeys(false)) {
             // A damaged entry must not prevent access to the other compositions.
-            try { result.add(readComposition(key)); }
+            try { result.add(readComposition(key, profile)); }
             catch (IllegalArgumentException ignored) { }
         }
         result.sort(Comparator.comparing(RoleComposition::name, String.CASE_INSENSITIVE_ORDER));
@@ -323,13 +370,20 @@ public final class ConfigService implements AutoCloseable {
     }
 
     public RoleComposition saveRoleComposition(String name, Map<RoleId, Integer> snapshot) {
+        return saveRoleComposition(name, snapshot, ruleProfile());
+    }
+
+    public RoleComposition saveRoleComposition(String name, Map<RoleId, Integer> snapshot, RuleProfile profile) {
+        if (Objects.requireNonNull(profile, "profile") != ruleProfile()) {
+            throw new IllegalArgumentException("Le profil a changé. Rouvrez la composition avant de l'enregistrer.");
+        }
         String normalized = compositionName(name);
-        Map<RoleId, Integer> counts = validatedComposition(snapshot);
+        Map<RoleId, Integer> counts = validatedComposition(snapshot, profile);
         String key = normalized.toLowerCase(Locale.ROOT);
-        String path = NAMED_COMPOSITIONS + "." + key;
+        String path = namedCompositionsPath(profile) + "." + key;
         if (roles().isSet(path)) {
-            var existing = readComposition(key);
-            if (!existing.counts().equals(counts)) {
+            var existing = readComposition(key, profile);
+            if (!existing.counts().equals(counts) || existing.ruleProfile() != profile) {
                 throw new IllegalArgumentException("Une autre composition porte déjà ce nom. Choisissez un nom différent.");
             }
             saveRoles();
@@ -337,33 +391,44 @@ public final class ConfigService implements AutoCloseable {
         }
         roles().createSection(path, Map.of("name", normalized, "roles", yamlRoleCounts(counts)));
         saveRoles();
-        return new RoleComposition(normalized, counts);
+        return new RoleComposition(normalized, counts, profile);
     }
 
     public void applyRoleComposition(RoleComposition displayed) {
         var current = requireUnchangedComposition(displayed);
-        roles().createSection("roles", yamlRoleCounts(current.counts()));
+        String distributionPath = roleDistributionPath(current.ruleProfile());
+        roles().createSection(distributionPath, yamlRoleCounts(current.counts()));
+        config().set("rule-profile", current.ruleProfile().name());
+        saveConfig();
         saveRoles();
     }
 
     public void removeRoleComposition(RoleComposition displayed) {
         var current = requireUnchangedComposition(displayed);
-        roles().set(NAMED_COMPOSITIONS + "." + current.name().toLowerCase(Locale.ROOT), null);
+        roles().set(namedCompositionsPath(current.ruleProfile()) + "." + current.name().toLowerCase(Locale.ROOT), null);
         saveRoles();
     }
 
     private RoleComposition requireUnchangedComposition(RoleComposition displayed) {
-        var current = readComposition(compositionName(displayed.name()).toLowerCase(Locale.ROOT));
+        var current = readComposition(compositionName(displayed.name()).toLowerCase(Locale.ROOT), displayed.ruleProfile());
         if (!current.equals(displayed)) throw new IllegalArgumentException("Cette composition a changé. Rouvrez la liste.");
         return current;
     }
 
-    private RoleComposition readComposition(String key) {
-        var section = roles().getConfigurationSection(NAMED_COMPOSITIONS + "." + key);
+    private RoleComposition readComposition(String key, RuleProfile profile) {
+        var section = roles().getConfigurationSection(namedCompositionsPath(profile) + "." + key);
         if (section == null) throw new IllegalArgumentException("Cette composition est absente ou illisible.");
         String name = compositionName(section.getString("name", ""));
         if (!name.toLowerCase(Locale.ROOT).equals(key)) throw new IllegalArgumentException("Le nom de cette composition est incohérent.");
-        return new RoleComposition(name, validatedComposition(readCompositionCounts(section.getConfigurationSection("roles"))));
+        return new RoleComposition(name, validatedComposition(readCompositionCounts(section.getConfigurationSection("roles")), profile), profile);
+    }
+
+    private static String roleDistributionPath(RuleProfile profile) {
+        return profile == RuleProfile.CLASSIC ? "roles" : THIERCELIEUX + ".roles";
+    }
+
+    private static String namedCompositionsPath(RuleProfile profile) {
+        return profile == RuleProfile.CLASSIC ? NAMED_COMPOSITIONS : THIERCELIEUX + "." + NAMED_COMPOSITIONS;
     }
 
     private static String compositionName(String name) {
@@ -393,19 +458,19 @@ public final class ConfigService implements AutoCloseable {
         return result;
     }
 
-    private static Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts) {
+    private static Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts, RuleProfile profile) {
         long total = counts.values().stream().filter(Objects::nonNull).mapToLong(Integer::intValue).sum();
         if (total < 6 || total > 24) throw new IllegalArgumentException("Une composition doit compter de 6 à 24 rôles.");
-        var errors = new RoleAssignmentService().validate(counts, (int) total, 6);
+        var errors = new RoleAssignmentService(profile).validate(counts, (int) total, 6);
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
         var canonical = new EnumMap<RoleId, Integer>(RoleId.class);
-        for (RoleId role : RoleId.values()) canonical.put(role, counts.getOrDefault(role, 0));
+        for (var role : new RoleRegistry(profile).all()) canonical.put(role.id(), counts.getOrDefault(role.id(), 0));
         return Collections.unmodifiableMap(canonical);
     }
 
     private static Map<String, Integer> yamlRoleCounts(Map<RoleId, Integer> counts) {
         var yaml = new LinkedHashMap<String, Integer>();
-        for (RoleId role : RoleId.values()) yaml.put(role.name(), counts.get(role));
+        for (RoleId role : RoleId.values()) if (counts.containsKey(role)) yaml.put(role.name(), counts.get(role));
         return yaml;
     }
 

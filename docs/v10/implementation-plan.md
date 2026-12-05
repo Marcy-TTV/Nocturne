@@ -1,6 +1,6 @@
-# Plan d’implémentation proposé
+# Plan d’implémentation V10
 
-Ce dossier est la première livraison demandée : recherche et conception. Aucun lot de jeu ci-dessous n’est commencé. Les deux profils **Classique Nocturne V9.1** et **Thiercelieux** sont exigés par le propriétaire. La validation du dossier doit fixer les seules conventions de gameplay encore proposées avant toute implémentation. Chaque lot livre ensuite du code jouable, un JAR et ses preuves, sur la branche V10 ; aucune intégration dans `main` n’est autorisée par ce plan.
+Le propriétaire a validé la révision 3 et autorisé l’implémentation complète le 5 décembre 2026. Les recommandations D01–D08 sont retenues, avec les précisions consignées dans [le suivi d’implémentation](implementation-status.md). Les archives du dossier approuvé restent conservées. Les deux profils **Classique Nocturne V9.1** et **Thiercelieux** sont maintenus. Chaque lot livre du code, un JAR et ses preuves sur la branche V10 ; aucune intégration dans `main` avant l’essai personnel du propriétaire.
 
 ## Socle et premier morceau jouable
 

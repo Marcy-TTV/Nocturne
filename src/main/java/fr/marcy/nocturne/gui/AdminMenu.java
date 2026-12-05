@@ -4,6 +4,7 @@ import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.config.ConfigService.RoleComposition;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
@@ -30,7 +31,6 @@ public final class AdminMenu {
     private final ConfigService config;
     private final ArenaManager arena;
     private final MessageService messages;
-    private final RoleRegistry registry = new RoleRegistry();
 
     public AdminMenu(GameController game, ConfigService config, ArenaManager arena, MessageService messages) {
         this.game = game; this.config = config; this.arena = arena; this.messages = messages;
@@ -140,6 +140,16 @@ public final class AdminMenu {
     private void gameSettings(Player player) {
         var menu = compact(player, "Règles et durées", () -> preparation(player));
         menu.button(11, Material.BOOK, "Règles", List.of(), admin(player, () -> rules(player)));
+        RuleProfile selected = config.ruleProfile();
+        RuleProfile next = selected == RuleProfile.CLASSIC ? RuleProfile.THIERCELIEUX : RuleProfile.CLASSIC;
+        menu.button(13, Material.WRITABLE_BOOK, "Profil : " + selected.displayName(),
+                List.of("Prochaine partie · cliquez pour choisir " + next.displayName(),
+                        "Les distributions restent séparées par profil."), edit(player, () -> {
+                    config.setRuleProfile(next);
+                    config.saveConfig();
+                    game.refreshLobbyRules();
+                    gameSettings(player);
+                }));
         menu.button(15, Material.CLOCK, "Durées", List.of(), admin(player, () -> timers(player)));
         menu.open(player);
     }
@@ -173,15 +183,22 @@ public final class AdminMenu {
     private void roles(Player player) {
         GuiMenu menu = back(player, "Composition", () -> preparation(player));
         int slot = 0;
-        for (RoleId role : RoleId.values()) {
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile());
+        for (var definition : activeRegistry.all()) {
+            RoleId role = definition.id();
             int value = config.roleCounts().getOrDefault(role.name(), 0);
             menu.button(slot++, RolePresentation.icon(role), messages.roleName(role) + " : " + value,
-                    List.of("Gauche +1 ; droite −1", "Majuscule : pas de 5", registry.get(role).unique() ? "Rôle unique" : "Plusieurs exemplaires possibles"), event -> {
+                    List.of("Gauche +1 ; droite −1", "Majuscule : pas de 5", activeRegistry.get(role).unique() ? "Rôle unique" : "Plusieurs exemplaires possibles"), event -> {
                         if (!editable(player)) return;
+                        if (!new RoleRegistry(config.ruleProfile()).supports(role)) {
+                            messages.send(player, Component.text("Le profil a changé. Rouvrez la composition des rôles."));
+                            roles(player);
+                            return;
+                        }
                         int delta = event.isShiftClick() ? 5 : 1;
                         if (event.isRightClick()) delta = -delta;
                         else if (!event.isLeftClick()) return;
-                        int max = registry.get(role).unique() ? 1 : 24;
+                        int max = activeRegistry.get(role).unique() ? 1 : 24;
                         config.setRoleCount(role.name(), Math.max(0, Math.min(max, config.roleCounts().getOrDefault(role.name(), 0) + delta)));
                         config.saveRoles(); roles(player);
                     });
@@ -215,8 +232,8 @@ public final class AdminMenu {
             var composition = saved.get(index);
             var lore = new ArrayList<String>();
             lore.add(composition.size() + " rôles");
-            for (RoleId role : RoleId.values()) {
-                int count = composition.counts().get(role);
+            for (RoleId role : new RoleRegistry(composition.ruleProfile()).all().stream().map(definition -> definition.id()).toList()) {
+                int count = composition.counts().getOrDefault(role, 0);
                 if (count > 0) lore.add(count + " × " + messages.roleName(role));
             }
             lore.add("Clic gauche pour charger. Clic droit pour supprimer.");
@@ -240,6 +257,7 @@ public final class AdminMenu {
     }
 
     private void saveComposition(Player player, int page) {
+        RuleProfile capturedProfile = config.ruleProfile();
         Map<RoleId, Integer> snapshot;
         try { snapshot = config.compositionSnapshot(); }
         catch (IllegalArgumentException error) {
@@ -250,7 +268,7 @@ public final class AdminMenu {
         AdminDialogs.text(game.plugin(), player, "Nom de la composition (" + size + " rôles)", "",
                 ConfigService.MAX_COMPOSITION_NAME_LENGTH, compositionDialogGuard(player), name -> {
                     try {
-                        var saved = config.saveRoleComposition(name, snapshot);
+                        var saved = config.saveRoleComposition(name, snapshot, capturedProfile);
                         messages.send(player, Component.text("Composition « " + saved.name() + " » mémorisée."));
                     } catch (IllegalArgumentException error) {
                         sendCompositionError(player, error);
@@ -266,6 +284,7 @@ public final class AdminMenu {
             compositions(player, page);
             return;
         }
+        game.refreshLobbyRules();
         messages.send(player, Component.text("Composition « " + composition.name() + " » chargée."));
         int present = game.session().participants().size();
         int minimum = config.integer("minimum-players", 6);
@@ -338,9 +357,14 @@ public final class AdminMenu {
 
     private void timers(Player player) {
         GuiMenu menu = back(player, "Durées", () -> gameSettings(player));
-        String[] keys = {"ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK", "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION", "DAY_VOTE", "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END"};
-        String[] labels = {"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Fin de partie"};
-        int[] defaults = {12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 20};
+        boolean officialProfile = config.ruleProfile() == RuleProfile.THIERCELIEUX;
+        String[] keys = timerKeys(config.ruleProfile()).toArray(String[]::new);
+        String[] labels = officialProfile
+                ? new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Électorat du Bouc", "Fin de partie"}
+                : new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Fin de partie"};
+        int[] defaults = officialProfile
+                ? new int[]{12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 25, 20}
+                : new int[]{12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 20};
         for (int i = 0; i < keys.length; i++) {
             String key = keys[i]; String label = labels[i]; String configKey = key.equals("HUNTER") ? "shoot" : key.toLowerCase(java.util.Locale.ROOT).replace('_', '-'); int fallback = defaults[i];
             boolean discussion = key.equals("DAY_DISCUSSION");
@@ -366,6 +390,14 @@ public final class AdminMenu {
             });
         }
         menu.open(player);
+    }
+
+    static List<String> timerKeys(RuleProfile profile) {
+        var keys = new ArrayList<>(List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK",
+                "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION", "DAY_VOTE",
+                "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END"));
+        if (profile == RuleProfile.THIERCELIEUX) keys.add(keys.size() - 1, "SCAPEGOAT");
+        return List.copyOf(keys);
     }
 
     private void toggle(GuiMenu menu, Player player, int slot, String key, String label, boolean fallback, Runnable reopen) {
@@ -533,8 +565,9 @@ public final class AdminMenu {
         lines.add("Java : " + System.getProperty("java.version"));
         lines.add("Serveur : " + Bukkit.getVersion());
         Map<RoleId, Integer> counts = new java.util.EnumMap<>(RoleId.class);
-        for (RoleId id : RoleId.values()) counts.put(id, config.roleCounts().getOrDefault(id.name(), 0));
-        lines.addAll(new RoleAssignmentService().validate(counts, game.session().participants().size(), config.integer("minimum-players", 6)));
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile());
+        for (var role : activeRegistry.all()) counts.put(role.id(), config.roleCounts().getOrDefault(role.id().name(), 0));
+        lines.addAll(new RoleAssignmentService(activeRegistry).validate(counts, game.session().participants().size(), config.integer("minimum-players", 6)));
         GuiMenu menu = back(player, "État du serveur", () -> tools(player));
         menu.button(13, Material.COMPARATOR, "État du serveur", lines, null);
         menu.open(player);

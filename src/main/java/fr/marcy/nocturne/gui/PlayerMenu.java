@@ -5,6 +5,7 @@ import fr.marcy.nocturne.game.GameSession;
 import fr.marcy.nocturne.game.win.GameResult;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.NightTurn;
@@ -15,6 +16,7 @@ import fr.marcy.nocturne.persistence.StatsService.Distinction;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import fr.marcy.nocturne.world.ArenaManager.Landmark;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.TooltipDisplay;
@@ -272,18 +274,36 @@ public final class PlayerMenu {
     }
 
     private void roleStats(Player player, StatsService stats) {
-        var menu = controller.inventory(36, "Vos statistiques par rôle");
+        roleStats(player, stats, 0);
+    }
+
+    private void roleStats(Player player, StatsService stats, int page) {
         var totals = stats.roleStats(player.getUniqueId());
-        var roles = RoleId.values();
-        for (int index = 0; index < roles.length; index++) {
-            RoleId role = roles[index];
+        var roles = statRoleIds(controller.session().rules().ruleProfile());
+        int pageSize = 15;
+        int pageCount = Math.max(1, (roles.size() + pageSize - 1) / pageSize);
+        int currentPage = Math.clamp(page, 0, pageCount - 1);
+        var menu = controller.inventory(pageCount > 1 ? 54 : 36, "Vos statistiques par rôle");
+        int first = currentPage * pageSize;
+        int end = Math.min(first + pageSize, roles.size());
+        for (int index = first; index < end; index++) {
+            RoleId role = roles.get(index);
+            int pageIndex = index - first;
             var result = totals.getOrDefault(role, new StatsService.RoleStats(0, 0));
             var icon = GuiMenu.item(RolePresentation.icon(role), controller.messages().roleName(role),
                     List.of("Parties terminées · " + result.played(), "Victoires · " + result.wins()));
-            menu.button(10 + index / 5 * 9 + index % 5,
+            menu.button(10 + pageIndex / 5 * 9 + pageIndex % 5,
                     illustratedItem(player, icon, role.name().toLowerCase(java.util.Locale.ROOT)), null);
         }
-        menu.button(27, Material.ARROW, "Archives", List.of(), e -> dossier(player));
+        if (pageCount == 1) {
+            menu.button(27, Material.ARROW, "Archives", List.of(), e -> dossier(player));
+        } else {
+            menu.button(49, Material.ARROW, "Archives", List.of(), e -> dossier(player));
+            if (currentPage > 0) menu.button(45, Material.ARROW, "Page précédente", List.of(),
+                    e -> roleStats(player, stats, currentPage - 1));
+            if (currentPage + 1 < pageCount) menu.button(53, Material.ARROW, "Page suivante", List.of(),
+                    e -> roleStats(player, stats, currentPage + 1));
+        }
         menu.open(player);
     }
 
@@ -496,13 +516,23 @@ public final class PlayerMenu {
         menu.button(12, Material.ENDER_EYE, "La nuit", List.of("Ouvrez le Journal à votre tour.", "Le chat du village ferme la nuit."), null);
         menu.button(14, Material.SHIELD, "Le Capitaine", List.of("Il départage les votes à égalité.", "Il n'a pas de voix supplémentaire.", "À sa mort, il désigne son successeur."), null);
         menu.button(16, Material.SPECTRAL_ARROW, "Après la mort", List.of("Observez le village en spectateur.", "Votre chat reste réservé aux morts.", "Ne révélez aucun secret aux vivants."), null);
-        menu.button(19, Material.WRITTEN_BOOK, "Almanach des rôles", List.of("Consulter les dix rôles et leurs pouvoirs."), e -> roles(player));
+        menu.button(19, Material.WRITTEN_BOOK, "Almanach des rôles",
+                List.of(roleHelp(controller.session().rules().ruleProfile())), e -> roles(player));
         if (controller.lobby()) menu.button(21, Material.PAPER, "Atelier du vote",
                 List.of("Apprenez à poser, déplacer et retirer un bulletin."), e -> startVoteLesson(player));
         if (controller.lobby() && !controller.practice()) menu.button(23, Material.SPYGLASS, "Atelier de nuit",
                 List.of("Essayez les pouvoirs de la Voyante, du Salvateur et de la Sorcière."),
                 e -> new NightWorkshop(controller, () -> rules(player)).open(player));
         menu.button(18, Material.ARROW, "Retour", List.of(), e -> open(player)); menu.open(player);
+    }
+
+    static List<RoleId> statRoleIds(RuleProfile profile) {
+        return new RoleRegistry(profile).all().stream().map(role -> role.id()).toList();
+    }
+
+    static String roleHelp(RuleProfile profile) {
+        return profile == RuleProfile.CLASSIC ? "Consulter les dix rôles et leurs pouvoirs."
+                : "Consulter les rôles disponibles et leurs pouvoirs.";
     }
     private void startVoteLesson(Player player) {
         if (!controller.lobby()) return;
@@ -549,13 +579,33 @@ public final class PlayerMenu {
         menu.open(player);
     }
     private void roles(Player player) {
-        GuiMenu menu = controller.inventory(27, "Almanach de Nocturne");
-        int slot = 0;
-        for (RoleId role : RoleId.values()) {
-            menu.button(slot++, RolePresentation.icon(role), controller.messages().roleName(role),
+        roles(player, 0);
+    }
+
+    private void roles(Player player, int page) {
+        var availableRoles = new RoleRegistry(controller.session().rules().ruleProfile()).all().stream()
+                .map(role -> role.id()).toList();
+        int pageSize = availableRoles.size() <= 21 ? 21 : 45;
+        int pageCount = Math.max(1, (availableRoles.size() + pageSize - 1) / pageSize);
+        int currentPage = Math.clamp(page, 0, pageCount - 1);
+        GuiMenu menu = controller.inventory(pageSize == 21 ? 27 : 54, "Almanach de Nocturne");
+        int first = currentPage * pageSize;
+        int end = Math.min(first + pageSize, availableRoles.size());
+        for (int index = first; index < end; index++) {
+            RoleId role = availableRoles.get(index);
+            menu.button(index - first, RolePresentation.icon(role), controller.messages().roleName(role),
                     List.of(controller.messages().roleDescription(role)), null);
         }
-        menu.button(22, Material.ARROW, "Règles", List.of(), e -> rules(player)); menu.open(player);
+        if (pageSize == 21) {
+            menu.button(22, Material.ARROW, "Règles", List.of(), e -> rules(player));
+        } else {
+            menu.button(49, Material.ARROW, "Règles", List.of(), e -> rules(player));
+            if (currentPage > 0) menu.button(45, Material.ARROW, "Page précédente", List.of(),
+                    e -> roles(player, currentPage - 1));
+            if (currentPage + 1 < pageCount) menu.button(53, Material.ARROW, "Page suivante", List.of(),
+                    e -> roles(player, currentPage + 1));
+        }
+        menu.open(player);
     }
     public void actions(Player player) {
         closeActionDialog(player);
@@ -594,6 +644,10 @@ public final class PlayerMenu {
 
     private void openAction(Player player, GameSession game, ActionToken token, ActionType action) {
         if (!controller.current(game, token) || !game.availableActions(player.getUniqueId()).contains(action)) return;
+        if (action == ActionType.ELECTORATE) {
+            targets(player, game, token, action, List.of());
+            return;
+        }
         if (action.targetCount() == 0) confirm(player, game, token, action, List.of());
         else targets(player, game, token, action, List.of());
     }
@@ -641,6 +695,7 @@ public final class PlayerMenu {
 
     static List<String> actionLore(GameSession game, ActionType action) {
         return switch (action) {
+            case ELECTORATE -> List.of("Choisissez qui votera au prochain jour.");
             case VOTE -> game.phase() == GamePhase.DAY_NOMINATION
                     ? List.of("Les premières places passent au scrutin.") : List.of();
             case PACK_VOTE -> List.of("Une égalité épargne les cibles.");
@@ -661,6 +716,10 @@ public final class PlayerMenu {
     private void targets(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected) {
         UUID actor = player.getUniqueId();
         if (!controller.current(game, token) || !game.availableActions(actor).contains(action)) return;
+        if (action == ActionType.ELECTORATE) {
+            electorate(player, game, token, selected);
+            return;
+        }
         boolean worker = controller.clientBot(player);
         var menu = controller.inventory(36, targetTitle(game, action)).phaseBound()
                 .botView("targets:" + action + ":" + selected);
@@ -682,6 +741,38 @@ public final class PlayerMenu {
             else open(player);
         }).botControl("back", back);
         if (!worker) targetControls(player, game, token, action, selected, menu);
+        menu.open(player);
+    }
+
+    private void electorate(Player player, GameSession game, ActionToken token, List<UUID> selected) {
+        var menu = controller.inventory(54, "Les voix du prochain jour").phaseBound()
+                .botView("electorate:" + selected);
+        int slot = 0;
+        for (UUID candidate : game.eligibleTargets(player.getUniqueId(), ActionType.ELECTORATE)) {
+            var item = head(candidate, game.name(candidate), List.of(
+                    selected.contains(candidate) ? "Pourra voter" : "Ne votera pas",
+                    "Cliquez pour modifier ce choix."));
+            if (selected.contains(candidate)) accent(item);
+            menu.button(slot++, item, event -> {
+                if (!controller.current(game, token)) return;
+                var updated = new ArrayList<>(selected);
+                if (!updated.remove(candidate)) updated.add(candidate);
+                electorate(player, game, token, List.copyOf(updated));
+            });
+        }
+        menu.button(45, Material.LIME_DYE, "Confirmer · " + selected.size() + " voix",
+                List.of("Enregistrez les personnes autorisées au prochain vote."), event -> {
+                    if (controller.submit(player, ActionType.ELECTORATE, selected, token)
+                            && controller.current(game, token)
+                            && !game.availableActions(player.getUniqueId()).isEmpty()) actions(player);
+                });
+        menu.button(47, Material.BELL, "Tout le village", List.of("Autoriser chaque survivant."), event ->
+                electorate(player, game, token, game.eligibleTargets(player.getUniqueId(), ActionType.ELECTORATE)));
+        menu.button(48, Material.BARRIER, "Personne", List.of("Le prochain jour n’aura pas de scrutin."), event ->
+                electorate(player, game, token, List.of()));
+        menu.button(49, Material.GRAY_DYE, "Passer", List.of("Le village entier pourra voter."), event -> {
+            controller.pass(player, token);
+        });
         menu.open(player);
     }
 
@@ -903,13 +994,13 @@ public final class PlayerMenu {
         case PACK_VOTE -> "Vote de la meute"; case WHITE_KILL -> "Trahir un Loup"; case HEAL -> "Potion de vie";
         case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
         case REPRIEVE -> "Accorder le sursis";
-        case DEFY_RAVEN -> "Contester le présage";
+        case DEFY_RAVEN -> "Contester le présage"; case ELECTORATE -> "Choisir le prochain électorat";
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
         case INSPECT -> Material.ENDER_EYE; case WHITE_KILL -> Material.WHITE_DYE; case HEAL -> Material.HONEY_BOTTLE;
         case POISON -> Material.POTION; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
         case REPRIEVE -> Material.GOLD_NUGGET;
-        case DEFY_RAVEN -> Material.SHEARS;
+        case DEFY_RAVEN -> Material.SHEARS; case ELECTORATE -> Material.WRITABLE_BOOK;
     }; }
 }

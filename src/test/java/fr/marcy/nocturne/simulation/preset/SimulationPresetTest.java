@@ -2,6 +2,7 @@ package fr.marcy.nocturne.simulation.preset;
 
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -20,6 +21,7 @@ class SimulationPresetTest {
                 different.add(first);
                 assertEquals(first, preset.roleCounts(seed));
                 assertTrue(assignment.validate(first, size, 6).isEmpty(), first::toString);
+                assertTrue(first.keySet().stream().allMatch(new RoleRegistry()::supports), first::toString);
             }
             assertTrue(different.size() > 1, "La composition ne doit pas ignorer la graine.");
         }

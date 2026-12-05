@@ -356,6 +356,7 @@ public final class BotPolicy {
                 }
                 yield ally ? 0 : herd;
             }
+            case ELECTORATE -> 0;
         };
     }
 
@@ -389,6 +390,7 @@ public final class BotPolicy {
                 yield base + (knownAlly ? 0 : suspicion);
             }
             case WHITE_KILL -> loved ? -200 : self ? -100 : 0;
+            case ELECTORATE -> 0;
             case SHOOT, RAVEN -> harmfulScore(candidate, self, loved, knownAlly);
             default -> 0;
         };
@@ -465,7 +467,7 @@ public final class BotPolicy {
     private Candidate scripted(List<Candidate> candidates, GamePhase phase, int night, ActionType action) {
         int offset = switch (action) {
             case CUPID, PACK_VOTE, HEAL, POISON, WHITE_KILL -> night - 1;
-            case PROTECT, INSPECT, RAVEN, SHOOT, SUCCESSOR, REPRIEVE, DEFY_RAVEN -> night + seat - 2;
+            case PROTECT, INSPECT, RAVEN, SHOOT, SUCCESSOR, REPRIEVE, DEFY_RAVEN, ELECTORATE -> night + seat - 2;
             case VOTE -> phase == GamePhase.MAYOR_ELECTION ? seat - 1 : night;
         };
         return candidates.get(Math.floorMod(offset, candidates.size()));

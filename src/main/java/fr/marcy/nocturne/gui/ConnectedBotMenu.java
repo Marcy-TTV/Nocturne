@@ -287,7 +287,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         var preset = editor.draft;
         GuiMenu menu = view(player, "Composition des rôles", () -> edit(player, editor));
         var counts = preset.roleCounts();
-        for (RoleId role : RoleId.values()) {
+        for (RoleId role : roleRegistry.all().stream().map(definition -> definition.id()).toList()) {
             int count = counts.getOrDefault(role, 0);
             int max = roleRegistry.get(role).unique() ? 1 : preset.participants();
             menu.button(role.ordinal(), RolePresentation.icon(role), roleName(role) + " · " + count,
@@ -313,7 +313,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private void selectRole(Player player, Editor editor, String title, Runnable back, Consumer<RoleId> set) {
         GuiMenu menu = view(player, title, back);
         var counts = editor.draft.roleCounts();
-        for (RoleId role : RoleId.values()) {
+        for (RoleId role : roleRegistry.all().stream().map(definition -> definition.id()).toList()) {
             int count = counts.getOrDefault(role, 0);
             button(menu, role.ordinal(), RolePresentation.icon(role), roleName(role),
                     List.of(count + " place(s) dans la composition."), () -> set.accept(role));

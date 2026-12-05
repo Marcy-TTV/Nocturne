@@ -1,4 +1,7 @@
 # NOCTURNE | LOUP-GAROU — configuration du prochain lobby.
+# CLASSIC conserve les règles V9.1. THIERCELIEUX active le profil officiel V10.
+# Le profil est figé lors de la création du lobby et ne change jamais une partie en cours.
+rule-profile: CLASSIC
 minimum-players: 6
 # true sur un serveur dédié Nocturne (rejoint automatiquement le village à la connexion).
 # false sur un serveur multi-modes (les joueurs entrent et sortent via /nocturne join et /nocturne leave).
@@ -46,4 +49,6 @@ timers:
   tie-break: 20
   shoot: 15
   successor: 15
+  # Choix du Bouc émissaire : sans réponse, tous les survivants gardent leur vote.
+  scapegoat: 25
   game-end: 20

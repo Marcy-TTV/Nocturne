@@ -156,6 +156,13 @@ public final class GameController implements PlayerMenu.Context {
         return title == null ? player.getName() : player.getName() + " · " + title;
     }
     public GameSession session() { return session; }
+    /** Rebuilds only an idle/lobby session so newly selected immutable rules take effect. */
+    public void refreshLobbyRules() {
+        if (session.phase() != GamePhase.IDLE && session.phase() != GamePhase.LOBBY) {
+            throw new IllegalStateException("Le profil ne peut changer qu’au lobby.");
+        }
+        session = copyLobby(createSession(), session.participants().values());
+    }
     public PlayerMenu menu() { return menu; }
     public void admin(Consumer<Player> opener) { admin = opener; }
     public void practicing(java.util.function.BooleanSupplier active) { practicing = active; }
@@ -659,7 +666,8 @@ public final class GameController implements PlayerMenu.Context {
                 GameResult result = session.result();
                 if (result != null && result.outcome() != GameResult.Outcome.FORCED) presentFinale(result);
             }
-            if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")) {
+            if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")
+                    || event.key().equals("scapegoat-turn")) {
                 Player actor = Bukkit.getPlayer(event.recipient());
                 if (actor != null && managed(actor.getUniqueId())) {
                     // Restores the connected client's action route after the death transition.

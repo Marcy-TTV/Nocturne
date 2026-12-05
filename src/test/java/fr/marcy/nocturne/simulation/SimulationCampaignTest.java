@@ -12,6 +12,7 @@ import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.Camp;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import fr.marcy.nocturne.simulation.engine.SimulationRun;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset.BotBehavior;
@@ -138,7 +139,8 @@ public class SimulationCampaignTest {
         assertTrue(anomalies.isEmpty(), () -> "Des anomalies ont été détectées sur 10 000 parties (" + anomalies.size() + ") : "
                 + anomalies.stream().limit(10).toList());
         assertEquals(totalGames, completedCount.get(), "Les 10 000 parties doivent toutes se terminer sans blocage ni exception.");
-        assertEquals(EnumSet.allOf(RoleId.class), coveredRoles,
+        Set<RoleId> classicRoles = new RoleRegistry().all().stream().map(role -> role.id()).collect(Collectors.toSet());
+        assertEquals(classicRoles, coveredRoles,
                 "Tous les rôles (Cupidon, Loup Blanc, Bouffon, Sorcière, Chasseur, Salvateur, Corbeau, Voyante, Loup, Villageois) doivent être exercés.");
     }
 

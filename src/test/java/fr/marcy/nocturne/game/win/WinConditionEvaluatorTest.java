@@ -1,5 +1,6 @@
 package fr.marcy.nocturne.game.win;
 
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.RoleId;
 import org.junit.jupiter.api.Test;
@@ -247,5 +248,132 @@ class WinConditionEvaluatorTest {
         var result = evaluator.evaluate(all, Set.of()).orElseThrow();
         assertEquals(GameResult.Outcome.LOVERS, result.outcome());
         assertEquals(Set.of(white.id(), jester.id()), result.winners());
+    }
+
+    @Test void explicitClassicProfilePreservesLegacyParityAndIndividualAwards() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var village = player(2, RoleId.VILLAGER);
+        var jester = player(3, RoleId.JESTER);
+        jester.die();
+        var all = List.of(wolf, village, jester);
+        var individual = Set.of(jester.id());
+
+        var legacy = evaluator.evaluate(all, individual).orElseThrow();
+        var classic = evaluator.evaluate(all, individual, RuleProfile.CLASSIC).orElseThrow();
+
+        assertEquals(legacy, classic);
+        assertEquals(GameResult.Outcome.WOLVES, classic.outcome());
+        assertEquals(Set.of(wolf.id()), classic.winners());
+        assertEquals(individual, classic.individualWinners());
+    }
+
+    @Test void thiercelieuxContinuesAtParityAndWithAWolfMajorityWhileAVillagerLives() {
+        var wolfA = player(1, RoleId.WEREWOLF);
+        var wolfB = player(2, RoleId.WEREWOLF);
+        var villager = player(3, RoleId.VILLAGER);
+        var witch = player(4, RoleId.WITCH);
+        var all = List.of(wolfA, wolfB, villager, witch);
+
+        assertEquals(GameResult.Outcome.WOLVES, evaluator.evaluate(all, Set.of()).orElseThrow().outcome());
+        assertTrue(evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).isEmpty(),
+                "La parité ne doit pas clore la partie officielle.");
+
+        villager.die();
+        assertTrue(evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).isEmpty(),
+                "Une Sorcière survivante peut encore agir, même face à une majorité de Loups.");
+    }
+
+    @Test void thiercelieuxPackWinsAfterVillageEliminationAndDeadLoyalWolvesShareVictory() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var deadWolf = player(2, RoleId.WEREWOLF);
+        var villager = player(3, RoleId.VILLAGER);
+        var seer = player(4, RoleId.SEER);
+        var jester = player(5, RoleId.JESTER);
+        deadWolf.die();
+        villager.die();
+        seer.die();
+        jester.die();
+
+        var result = evaluator.evaluate(List.of(wolf, deadWolf, villager, seer, jester),
+                Set.of(jester.id()), RuleProfile.THIERCELIEUX).orElseThrow();
+
+        assertEquals(GameResult.Outcome.WOLVES, result.outcome());
+        assertEquals(Set.of(wolf.id(), deadWolf.id()), result.winners());
+        assertEquals(Set.of(jester.id()), result.individualWinners());
+    }
+
+    @Test void thiercelieuxVillageVictoryIncludesDeadLoyalVillageMembers() {
+        var village = player(1, RoleId.VILLAGER);
+        var deadSeer = player(2, RoleId.SEER);
+        var wolf = player(3, RoleId.WEREWOLF);
+        deadSeer.die();
+        wolf.die();
+
+        var result = evaluator.evaluate(List.of(village, deadSeer, wolf), Set.of(),
+                RuleProfile.THIERCELIEUX).orElseThrow();
+
+        assertEquals(GameResult.Outcome.VILLAGE, result.outcome());
+        assertEquals(Set.of(village.id(), deadSeer.id()), result.winners());
+    }
+
+    @Test void thiercelieuxMixedLoversContinueUntilTheyAreTheOnlySurvivors() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var village = player(2, RoleId.VILLAGER);
+        var outsider = player(3, RoleId.VILLAGER);
+        wolf.link(village.id());
+        village.link(wolf.id());
+        var all = List.of(wolf, village, outsider);
+
+        assertTrue(evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).isEmpty());
+        outsider.die();
+
+        var result = evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).orElseThrow();
+        assertEquals(GameResult.Outcome.LOVERS, result.outcome());
+        assertEquals(Set.of(wolf.id(), village.id()), result.winners());
+    }
+
+    @Test void thiercelieuxLivingWhiteWolfStillPreventsPackVictoryAndWinsAlone() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var white = player(2, RoleId.WHITE_WOLF);
+        var village = player(3, RoleId.VILLAGER);
+        village.die();
+        var all = List.of(wolf, white, village);
+
+        assertTrue(evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).isEmpty(),
+                "La disparition du Village n’annule pas l’objectif solitaire du Blanc.");
+        wolf.die();
+
+        var result = evaluator.evaluate(all, Set.of(), RuleProfile.THIERCELIEUX).orElseThrow();
+        assertEquals(GameResult.Outcome.WHITE_WOLF, result.outcome());
+        assertEquals(Set.of(white.id()), result.winners());
+    }
+
+    @Test void thiercelieuxExtinctionKeepsIndividualJesterVictoryWithoutAwardingACamp() {
+        var wolf = player(1, RoleId.WEREWOLF);
+        var village = player(2, RoleId.VILLAGER);
+        var jester = player(3, RoleId.JESTER);
+        wolf.die();
+        village.die();
+        jester.die();
+
+        var result = evaluator.evaluate(List.of(wolf, village, jester), Set.of(jester.id()),
+                RuleProfile.THIERCELIEUX).orElseThrow();
+
+        assertEquals(GameResult.Outcome.DRAW, result.outcome());
+        assertTrue(result.winners().isEmpty());
+        assertEquals(Set.of(jester.id()), result.individualWinners());
+    }
+
+    @Test void thiercelieuxWhiteAndOrdinaryWolfLoversKeepTheirDeterministicImpasse() {
+        var white = player(1, RoleId.WHITE_WOLF);
+        var wolf = player(2, RoleId.WEREWOLF);
+        white.link(wolf.id());
+        wolf.link(white.id());
+
+        var result = evaluator.evaluate(List.of(white, wolf), Set.of(), RuleProfile.THIERCELIEUX)
+                .orElseThrow();
+
+        assertEquals(GameResult.Outcome.DRAW, result.outcome());
+        assertTrue(result.winners().isEmpty());
     }
 }

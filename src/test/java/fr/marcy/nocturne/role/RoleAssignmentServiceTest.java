@@ -16,13 +16,17 @@ class RoleAssignmentServiceTest {
     @Test void registryContainsExactlyTenDistinctRoles() {
         var registry = new RoleRegistry();
         assertEquals(10, registry.all().size());
+        for (RoleId id : List.of(RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT)) {
+            assertFalse(registry.supports(id));
+        }
         for (RoleId id : RoleId.values()) {
             var role = registry.get(id);
             assertEquals(id, role.id());
             assertEquals(id.camp(), role.camp());
             assertFalse(role.frenchName().isBlank());
             assertFalse(role.description().isBlank());
-            assertEquals(id != RoleId.VILLAGER && id != RoleId.WEREWOLF, role.unique());
+            boolean group = id == RoleId.TWO_SISTERS || id == RoleId.THREE_BROTHERS;
+            assertEquals(!group && id != RoleId.VILLAGER && id != RoleId.WEREWOLF, role.unique());
         }
     }
 
@@ -54,7 +58,7 @@ class RoleAssignmentServiceTest {
         assertEquals(one, two);
         assertEquals(24, one.size());
         for (RoleId id : RoleId.values()) {
-            assertEquals(preset.get(id).intValue(), one.values().stream().filter(id::equals).count());
+            assertEquals(preset.getOrDefault(id, 0).intValue(), one.values().stream().filter(id::equals).count());
         }
         assertThrows(UnsupportedOperationException.class, () -> one.clear());
     }

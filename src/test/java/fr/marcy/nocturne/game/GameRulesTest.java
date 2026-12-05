@@ -10,6 +10,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GameRulesTest {
     @Test
+    void legacyConstructorsKeepClassicAndCopiesRetainSelectedProfile() {
+        assertEquals(RuleProfile.CLASSIC, GameRules.defaults().ruleProfile());
+        assertEquals(RuleProfile.CLASSIC, GameRules.acceleratedDefaults().ruleProfile());
+        assertEquals(RuleProfile.CLASSIC, GameRules.devRules(Map.of(), 3, 5, true).ruleProfile());
+        assertEquals(RuleProfile.CLASSIC, new GameRules(Map.of(), 6, 60, false, false, true, true, true).ruleProfile());
+
+        var classic = GameRules.defaults();
+        var official = classic.withRuleProfile(RuleProfile.THIERCELIEUX);
+        assertEquals(RuleProfile.CLASSIC, classic.ruleProfile());
+        assertEquals(RuleProfile.THIERCELIEUX, official.withExpressPace().ruleProfile());
+        assertEquals(classic.timers(), official.timers());
+        var fast = GameRules.acceleratedDefaults().withRuleProfile(RuleProfile.THIERCELIEUX);
+        assertEquals(RuleProfile.THIERCELIEUX, fast.withConnectedBotMinimums(Set.of()).ruleProfile());
+        assertThrows(NullPointerException.class, () -> classic.withRuleProfile(null));
+    }
+
+    @Test
+    void scapegoatMandatoryChoiceHasBoundedConfigurableDeadline() {
+        assertEquals(25, GameRules.defaults().duration("scapegoat"));
+        assertEquals(2, GameRules.acceleratedDefaults().duration("scapegoat"));
+        assertEquals(42, new GameRules(Map.of("scapegoat", 42), 6, 60).duration("scapegoat"));
+        assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of("scapegoat", 0), 6, 60));
+        assertThrows(IllegalArgumentException.class, () -> new GameRules(Map.of("scapegoat", 61), 6, 60));
+    }
+
+    @Test
     void accelerationJvmPropertyCannotAlterOrdinaryRules() {
         String key = GameRules.ACCELERATED_TEST_PROPERTY;
         String previous = System.getProperty(key);

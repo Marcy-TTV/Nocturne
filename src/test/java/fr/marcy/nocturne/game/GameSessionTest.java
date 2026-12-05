@@ -59,7 +59,7 @@ class GameSessionTest {
 
         pinned.forEach((id, role) -> assertEquals(role, first.participants().get(id).role()));
         for (var role : RoleId.values()) {
-            assertEquals(counts.get(role).longValue(), first.alive().stream().filter(player -> player.role() == role).count());
+            assertEquals(counts.getOrDefault(role, 0).longValue(), first.alive().stream().filter(player -> player.role() == role).count());
         }
         for (UUID id : ids) assertEquals(first.participants().get(id).role(), second.participants().get(id).role());
         var assignments = first.drainEvents().stream().filter(event -> event.key().equals("role")).toList();

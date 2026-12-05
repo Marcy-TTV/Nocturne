@@ -1,5 +1,6 @@
 package fr.marcy.nocturne.game.win;
 
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.Camp;
 import fr.marcy.nocturne.role.RoleId;
@@ -24,6 +25,15 @@ public final class WinConditionEvaluator {
     }
 
     public Optional<GameResult> evaluate(Collection<Participant> all, Set<UUID> individual) {
+        return evaluate(all, individual, RuleProfile.CLASSIC);
+    }
+
+    /**
+     * Keeps the existing individual objectives and applies the selected pack victory rule.
+     * Thiercelieux requires the village's elimination; numerical parity alone does not end it.
+     */
+    public Optional<GameResult> evaluate(Collection<Participant> all, Set<UUID> individual, RuleProfile profile) {
+        Objects.requireNonNull(profile, "profile");
         List<Participant> alive = all.stream().filter(Participant::alive).toList();
         if (alive.isEmpty()) {
             return Optional.of(new GameResult(GameResult.Outcome.DRAW, Set.of(), individual));
@@ -86,7 +96,10 @@ public final class WinConditionEvaluator {
             long livingLoyalVillage = alive.stream()
                     .filter(p -> objectives.get(p.id()) == Objective.VILLAGE)
                     .count();
-            if (livingLoyalWolves > 0 && livingLoyalWolves >= livingLoyalVillage) {
+            boolean packObjectiveReached = profile == RuleProfile.CLASSIC
+                    ? livingLoyalWolves >= livingLoyalVillage
+                    : livingLoyalVillage == 0;
+            if (livingLoyalWolves > 0 && packObjectiveReached) {
                 Set<UUID> winners = all.stream()
                         .filter(p -> objectives.get(p.id()) == Objective.WOLVES)
                         .map(Participant::id)

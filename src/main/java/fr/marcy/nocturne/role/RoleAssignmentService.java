@@ -1,5 +1,6 @@
 package fr.marcy.nocturne.role;
 
+import fr.marcy.nocturne.game.RuleProfile;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -16,7 +17,8 @@ public final class RoleAssignmentService {
     private final RoleRegistry registry;
 
     public RoleAssignmentService() { this(new RoleRegistry()); }
-    public RoleAssignmentService(RoleRegistry registry) { this.registry = registry; }
+    public RoleAssignmentService(RuleProfile profile) { this(new RoleRegistry(profile)); }
+    public RoleAssignmentService(RoleRegistry registry) { this.registry = Objects.requireNonNull(registry); }
 
     public List<String> validate(Map<RoleId, Integer> counts, int count, int minimum) {
         List<String> errors = new ArrayList<>();
@@ -48,16 +50,32 @@ public final class RoleAssignmentService {
             }
             int amount = entry.getValue();
             total += amount;
+            if (amount > 0 && !registry.supports(entry.getKey())) {
+                String required = entry.getKey() == RoleId.JESTER ? "Classique" : "Thiercelieux";
+                errors.add(registry.get(entry.getKey()).frenchName() + " nécessite le profil " + required + ".");
+            } else if (amount > 0 && !registry.playable(entry.getKey())) {
+                errors.add(registry.get(entry.getKey()).frenchName() + " n’est pas encore disponible pour une partie.");
+            }
             if (amount < 0 || amount > 24) errors.add("Quantité invalide pour " + registry.get(entry.getKey()).frenchName() + ".");
             if (registry.get(entry.getKey()).unique() && amount > 1) errors.add(registry.get(entry.getKey()).frenchName() + " est un rôle unique.");
+            if (entry.getKey() == RoleId.TWO_SISTERS && amount != 0 && amount != 2) {
+                errors.add("Deux Sœurs doit être présent exactement deux fois ou être absent.");
+            }
+            if (entry.getKey() == RoleId.THREE_BROTHERS && amount != 0 && amount != 3) {
+                errors.add("Trois Frères doit être présent exactement trois fois ou être absent.");
+            }
         }
         if (total != count) {
             errors.add("Impossible de démarrer : " + count + " participants sont présents, mais " + total + " rôles sont configurés.");
         }
         int wolves = quantityOrZero(counts, RoleId.WEREWOLF);
         int white = quantityOrZero(counts, RoleId.WHITE_WOLF);
-        if (wolves < 1) errors.add("Au moins un Loup-Garou normal est nécessaire.");
-        if (white > 0 && wolves < 1) errors.add("Le Loup-Garou Blanc nécessite au moins un Loup-Garou normal.");
+        if (registry.profile() == RuleProfile.CLASSIC) {
+            if (wolves < 1) errors.add("Au moins un Loup-Garou normal est nécessaire.");
+            if (white > 0 && wolves < 1) errors.add("Le Loup-Garou Blanc nécessite au moins un Loup-Garou normal.");
+        } else if ((long) wolves + white < 1) {
+            errors.add("Au moins un Loup-Garou est nécessaire.");
+        }
         long villagers = counts.entrySet().stream().filter(e -> e.getKey() != null && e.getValue() != null)
                 .filter(e -> e.getKey().camp() == Camp.VILLAGE).mapToLong(Map.Entry::getValue).sum();
         if (villagers < minVillagers) {
@@ -65,7 +83,9 @@ public final class RoleAssignmentService {
                     ? "Au moins une personne du Village est nécessaire."
                     : "Au moins deux personnes du Village sont nécessaires en mode développement.");
         }
-        if ((long) wolves + white >= villagers) errors.add("La meute serait déjà majoritaire au lancement.");
+        if (registry.profile() == RuleProfile.CLASSIC && (long) wolves + white >= villagers) {
+            errors.add("La meute serait déjà majoritaire au lancement.");
+        }
     }
 
     private static int quantityOrZero(Map<RoleId, Integer> counts, RoleId role) {
@@ -129,7 +149,7 @@ public final class RoleAssignmentService {
         if (count < 6 || count > 24) throw new IllegalArgumentException("Le nombre de participants doit être compris entre 6 et 24.");
         int base = count >= 24 ? 24 : count >= 20 ? 20 : count >= 16 ? 16 : count >= 12 ? 12 : count >= 8 ? 8 : 6;
         Map<RoleId, Integer> roles = new EnumMap<>(RoleId.class);
-        for (RoleId id : RoleId.values()) roles.put(id, 0);
+        for (Role role : registry.all()) roles.put(role.id(), 0);
         roles.put(RoleId.WEREWOLF, base == 6 ? 1 : base == 8 ? 2 : base == 12 ? 3 : base == 16 ? 4 : base == 20 ? 5 : 6);
         roles.put(RoleId.SEER, 1);
         if (base == 6 || base >= 12) roles.put(RoleId.GUARD, 1);
@@ -138,8 +158,8 @@ public final class RoleAssignmentService {
             roles.put(RoleId.HUNTER, 1);
             roles.put(RoleId.CUPID, 1);
         }
-        if (base >= 16) roles.put(RoleId.RAVEN, 1);
-        if (base >= 20) {
+        if (base >= 16 && registry.profile() == RuleProfile.CLASSIC) roles.put(RoleId.RAVEN, 1);
+        if (base >= 20 && registry.profile() == RuleProfile.CLASSIC) {
             roles.put(RoleId.WHITE_WOLF, 1);
             roles.put(RoleId.JESTER, 1);
         }
@@ -163,7 +183,7 @@ public final class RoleAssignmentService {
         if (raw == null || raw.isEmpty()) return preset(count);
 
         Map<RoleId, Integer> roles = new EnumMap<>(RoleId.class);
-        for (RoleId id : RoleId.values()) roles.put(id, 0);
+        for (Role role : registry.all()) roles.put(role.id(), 0);
         long total = 0;
         for (var entry : raw.entrySet()) {
             RoleId role = entry.getKey();

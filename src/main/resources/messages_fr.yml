@@ -184,6 +184,13 @@ events:
   raven-defied: '<color:#E8BB77>Vous brisez le présage. Les deux voix disparaissent en échange de votre bulletin.</color>'
   hunter-turn: '<color:#E5B95B>Votre dernier tir : choisissez une cible ou passez dans les <seconds> secondes.</color>'
   successor-turn: '<color:#E5B95B>Désignez le prochain Capitaine dans les <seconds> secondes.</color>'
+  scapegoat-turn: '<color:#E5B95B>Avant de partir, choisissez les voix du prochain jour. <seconds> secondes.</color>'
+  electorate-chosen: '<color:#E8BB77>Au prochain jour, seuls pourront voter : <players>.</color>'
+  no-electorate: '<gray>Aucun joueur ne peut prendre part à ce scrutin.</gray>'
+  idiot-revealed: '<color:#E8BB77><player> révèle son rôle d’Idiot du Village. Il reste en vie, mais ne vote plus.</color>'
+  captain-abolished: '<gray>L’insigne de Capitaine disparaît du conseil.</gray>'
+  village-powers-lost: '<color:#C43B3B>La sagesse de l’Ancien s’éteint. Les pouvoirs du Village sont perdus.</color>'
+  successor-unset: '<gray>Le siège du Capitaine reste vacant.</gray>'
   deterministic-choice: '<gray>Le sort du village désigne <player>.</gray>'
 
 # Noms et descriptions modifiables affichés aux joueurs.

@@ -3,6 +3,7 @@ package fr.marcy.nocturne.simulation.preset;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -53,7 +54,8 @@ public record SimulationPreset(String name, int participants, boolean human, Gam
     private Map<RoleId, Integer> randomComposition(RoleAssignmentService assignment, long actualSeed) {
         int wolves = assignment.preset(participants).get(RoleId.WEREWOLF);
         var random = new Random(actualSeed);
-        var eligible = new ArrayList<>(List.of(RoleId.values()));
+        // This historical validation tool keeps its Classic deck and seeded shuffle.
+        var eligible = new ArrayList<>(new RoleRegistry().all().stream().map(role -> role.id()).toList());
         eligible.remove(RoleId.VILLAGER);
         eligible.remove(RoleId.WEREWOLF);
         Collections.shuffle(eligible, random);

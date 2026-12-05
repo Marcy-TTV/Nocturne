@@ -17,6 +17,9 @@ public final class RolePresentation {
             case "RAVEN" -> Material.FEATHER;
             case "WHITE_WOLF" -> Material.WHITE_DYE;
             case "JESTER", "FOOL" -> Material.CARVED_PUMPKIN;
+            case "ELDER" -> Material.OAK_SAPLING;
+            case "IDIOT" -> Material.FEATHER;
+            case "SCAPEGOAT" -> Material.GOAT_HORN;
             default -> Material.WHEAT;
         };
     }
@@ -31,6 +34,9 @@ public final class RolePresentation {
             case "RAVEN" -> "Corbeau";
             case "WHITE_WOLF" -> "Loup-Garou Blanc";
             case "JESTER", "FOOL" -> "Bouffon";
+            case "ELDER" -> "Ancien";
+            case "IDIOT" -> "Idiot du Village";
+            case "SCAPEGOAT" -> "Bouc Émissaire";
             default -> "Villageois";
         };
     }
@@ -45,6 +51,9 @@ public final class RolePresentation {
             case "RAVEN" -> "Votre cible recevra deux voix au prochain vote.";
             case "WHITE_WOLF" -> "Gagnez seul. Attaquez un Loup les nuits paires.";
             case "JESTER", "FOOL" -> "Faites-vous exécuter par le vote du Village.";
+            case "ELDER" -> "Résistez à une attaque de Loup. Votre condamnation retire les pouvoirs du Village.";
+            case "IDIOT" -> "Un premier verdict vous révèle et vous prive du vote. Le suivant vous tue.";
+            case "SCAPEGOAT" -> "Une égalité vous condamne. Désignez les électeurs de la prochaine journée.";
             default -> "Discutez, observez et éliminez les Loups par le vote.";
         };
     }

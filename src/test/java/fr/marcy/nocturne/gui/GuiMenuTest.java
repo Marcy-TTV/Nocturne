@@ -5,19 +5,25 @@ import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.presentation.TextLayout;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
@@ -34,6 +40,56 @@ import static org.junit.jupiter.api.Assertions.*;
  * Tests for GUI menu presentation, independence flags, and button controls.
  */
 class GuiMenuTest {
+    @Test
+    void classicRoleStatisticsKeepTheHistoricalTenRolesInOrder() {
+        assertEquals(List.of(RoleId.VILLAGER, RoleId.WEREWOLF, RoleId.SEER, RoleId.WITCH,
+                RoleId.GUARD, RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF,
+                RoleId.JESTER), PlayerMenu.statRoleIds(RuleProfile.CLASSIC));
+    }
+
+    @Test
+    void officialRoleStatisticsOnlyOfferPlayableRolesForTheSelectedProfile() {
+        var roles = PlayerMenu.statRoleIds(RuleProfile.THIERCELIEUX);
+        var registry = new RoleRegistry(RuleProfile.THIERCELIEUX);
+        assertFalse(roles.contains(RoleId.JESTER));
+        assertTrue(roles.containsAll(List.of(RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT)));
+        assertTrue(roles.stream().allMatch(registry::playable));
+        assertEquals(roles.size(), roles.stream().distinct().count());
+    }
+
+    @Test
+    void timersKeepTheClassicOrderAndOnlyOfferTheScapegoatInTheOfficialProfile() {
+        var classic = List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "CUPID", "GUARD", "SEER", "PACK",
+                "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION",
+                "DAY_VOTE", "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END");
+        assertEquals(classic, AdminMenu.timerKeys(RuleProfile.CLASSIC));
+
+        var official = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
+        assertEquals(classic, official.stream().filter(key -> !key.equals("SCAPEGOAT")).toList());
+        assertEquals(1L, official.stream().filter("SCAPEGOAT"::equals).count());
+        assertEquals("SCAPEGOAT", official.get(official.size() - 2));
+        assertEquals("GAME_END", official.getLast());
+    }
+
+    @Test
+    void roleHelpKeepsTheClassicCountWithoutLimitingTheOfficialCatalogue() {
+        assertEquals("Consulter les dix rôles et leurs pouvoirs.", PlayerMenu.roleHelp(RuleProfile.CLASSIC));
+        assertEquals("Consulter les rôles disponibles et leurs pouvoirs.",
+                PlayerMenu.roleHelp(RuleProfile.THIERCELIEUX));
+    }
+
+    @Test
+    void officialAnnouncementsExplainTheIdiotAndKeepAnEmptyBallotNeutral() throws Exception {
+        try (var reader = new InputStreamReader(Objects.requireNonNull(
+                getClass().getResourceAsStream("/messages_fr.yml")), StandardCharsets.UTF_8)) {
+            var messages = YamlConfiguration.loadConfiguration(reader);
+            assertEquals("<color:#E8BB77><player> révèle son rôle d’Idiot du Village. Il reste en vie, mais ne vote plus.</color>",
+                    messages.getString("events.idiot-revealed"));
+            assertEquals("<gray>Aucun joueur ne peut prendre part à ce scrutin.</gray>",
+                    messages.getString("events.no-electorate"));
+        }
+    }
+
     @Test
     void chronicleFiltersDistinguishAnnouncementsFromEliminationsAndCouncilDecisions() {
         var death = fr.marcy.nocturne.game.GameSession.ChronicleEntry.visible(2, "death.announced",

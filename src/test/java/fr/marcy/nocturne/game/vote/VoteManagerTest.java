@@ -29,6 +29,15 @@ class VoteManagerTest {
         assertEquals(1, votes.ballots().size());
     }
 
+    @Test void captainWeightChangesOnlyTheVoteTotalNotTheBallotCount() {
+        var votes = election();
+        votes.weight(a, 2);
+        assertTrue(votes.cast(a, b));
+        assertEquals(2, votes.totals().get(b));
+        assertEquals(1, votes.ballots().size());
+        assertThrows(IllegalArgumentException.class, () -> votes.weight(a, 3));
+    }
+
     @Test void selectingTheSameCandidateAgainCancelsTheVote() {
         var votes = election(); votes.cast(a, b);
         assertTrue(votes.cast(a, b));

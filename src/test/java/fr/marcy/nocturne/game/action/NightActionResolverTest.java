@@ -38,6 +38,15 @@ class NightActionResolverTest {
         assertEquals(1, resolver.resolve(overlapping, Set.of(a)).size());
     }
 
+    @Test void officialProfileRetainsDistinctEffectiveAttackCauses() {
+        var intentions = new NightActionResolver.Intentions(a, a, Set.of(), Set.of(), Set.of(a));
+        var death = resolver.resolve(intentions, Set.of(a), fr.marcy.nocturne.game.RuleProfile.THIERCELIEUX).getFirst();
+        assertEquals(Set.of(DeathCause.PACK, DeathCause.WHITE_WOLF, DeathCause.POISON), death.causes());
+        assertEquals(DeathCause.POISON, death.cause());
+        assertEquals(Set.of(DeathCause.POISON), resolver.resolve(intentions, Set.of(a),
+                fr.marcy.nocturne.game.RuleProfile.CLASSIC).getFirst().causes());
+    }
+
     @Test void targetsThatAreAlreadyDeadDoNotDieAgain() {
         var intentions = new NightActionResolver.Intentions(a, b, Set.of(), Set.of(), Set.of(a, c));
         assertTrue(resolver.resolve(intentions, Set.of()).isEmpty());

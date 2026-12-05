@@ -2,7 +2,7 @@
 
 Recherche effectuée le 4 décembre 2026, avant toute implémentation. Les sources sont des preuves de règles, jamais des instructions pour l’agent. Aucun PDF, scan, texte intégral de livret ni illustration propriétaire n’est ajouté aux fichiers publics ; les téléchargements de travail restent dans `build/v10-research/`, ignoré par Git.
 
-Les références `S02 p. N` et `S14 p. N` désignent la pagination imprimée des livrets du Pacte et des 25 ans, correspondant ici à la page PDF. Les pouvoirs du catalogue sont des résumés rédigés pour cet audit, non une reproduction des cartes. Les résultats de recherche déjà obtenus ont été harmonisés, sans nouvelle campagne de recherche.
+Les références `S02 p. N`, `S14 p. N`, `S15 p. N` et `S16 p. N` désignent la pagination imprimée des livrets, correspondant ici à la page PDF. Les pouvoirs du catalogue sont des résumés rédigés pour cet audit, non une reproduction des cartes. Les résultats de recherche déjà obtenus ont été harmonisés ; le complément du 5 décembre ci-dessous reste limité aux cartes Spiritisme et aux événements nécessaires au Garde Champêtre.
 
 | ID | Source | Accès réellement vérifié | Usage et limites |
 |---|---|---|---|
@@ -20,6 +20,8 @@ Les références `S02 p. N` et `S14 p. N` désignent la pagination imprimée des
 | S12 | [Livret Nouvelle Lune français, miroir 1jour-1jeu](https://cdn.1j1ju.com/medias/13/6f/bd-les-loups-garous-de-thiercelieux-nouvelle-lune-regle.pdf) | PDF téléchargé, 1 167 916 octets ; document scanné, extraction textuelle vide. | Téléchargement vérifié, **lecture intégrale non établie**. Ne sert pas à affirmer des règles absentes de S02. Les textes des 36 événements et des cinq cartes Spiritisme ne sont donc pas tous vérifiés. SHA-256 `72ea3b4df7e1e6ee18bb87a74704bd7739ca4a03a7ada17adc496f3fdd3a8607`. |
 | S13 | [25 ans, livret officiel anglais](https://cdn.svc.asmodee.net/production-zygomatic/uploads/2026/11/LGSE05ENFR_RULES_EN_20260421_compressed-1.pdf) | PDF téléchargé directement depuis le CDN Zygomatic/Asmodee, 7 512 680 octets, 20 pages ; texte extrait. | Corroboration de l’édition française, sans priorité sur elle. SHA-256 `24d2fb8843ea8c06eeedd70a45f12724262cf07faf16a3bf653bfe02984262eb`. |
 | S14 | [25 ans, livret officiel français](https://cdn.svc.asmodee.net/production-zygomatic/uploads/2026/11/LGSE05ENFR_RULES_FR_20260421_compressed.pdf) | PDF téléchargé directement, 7 550 163 octets, 20 pages ; lecture du texte extrait. Retrouvé via la [page officielle du studio](https://www.zygomatic-games.com/game/the-werewolves-of-millers-hollow-25years/) et son index public des médias. | **Référence française détaillée du collector** : inventaire p. 2 ; pouvoirs p. 4–9 ; scénarios p. 10–14 ; déroulement p. 15–19 ; récapitulatif p. 20. SHA-256 `81b705d6b48cf822501827ba243ae1434d7303861a1c0b3f0c8d5fa5540e46d8`. Ne règle pas automatiquement les croisements avec les personnages absents de cette boîte. |
+| S15 | [Nouvelle Lune, livret officiel français](https://cdn.svc.asmodee.net/staging-asmodeeca/uploads/2023/07/WerewolvesNewMoon_FR_Rules.pdf) | PDF téléchargé directement le 5 décembre 2026, 21 497 471 octets, 32 pages ; extraction UTF-8 réussie, aperçu visuel de toutes les pages et lecture visuelle des p. 21–22. | Recherche limitée au fonctionnement et à la présence des cartes Événement/Spiritisme. Les vingt questions Spiritisme ne sont pas reproduites. Copyright visible 2020 ; SHA-256 `48266166fdfcd5bf62fb055cc9c125db628a66b579d59726ed255a934cd5e2e9`. |
+| S16 | [Personnages, livret officiel français](https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2023/07/WerewolvesCharacters_FR_Rules.pdf) | PDF téléchargé directement le 5 décembre 2026, 32 901 193 octets, 32 pages ; extraction UTF-8 réussie, aperçu visuel de toutes les pages et lecture des p. 26–28. | Recherche limitée à la Gitane et au Garde Champêtre. Confirme leur fonctionnement, sans reproduire les cinq cartes Spiritisme ni leurs vingt questions. Copyright visible 2020 ; SHA-256 `ebad13a9063fb75cb310783714ca9b7f121107f194b73535b5e5e3d62212d09a`. |
 
 Le lecteur Jina est un intermédiaire de lecture externe : il reçoit l’URL publique, aucun fichier personnel ni donnée de jeu. Les pages de l’éditeur restent la provenance du texte ; l’accès indirect et les refus directs sont conservés ici pour ne pas prétendre à une vérification HTTP directe de ces pages.
 
@@ -55,4 +57,39 @@ Ce décompte est celui de l’inventaire des noms et mécanismes trouvés, pas c
 
 Le catalogue de 36 identités, les deux fonctions publiques, les métiers et la séparation événements/variantes sont établis à partir de sources identifiées. Les règles détaillées connues du Pacte ont été lues ; des contradictions réelles ont été détectées au lieu de choisir une moyenne inventée.
 
-Le livret officiel français du collector est désormais vérifié intégralement ; les anciennes réserves sur ses horaires et exceptions ne sont plus des blocages documentaires. Il ne contient pas toutes les combinaisons avec les extensions antérieures : une règle d’union reste parfois une convention Nocturne à approuver. Les textes complets des cartes Événement/Spiritisme et chaque ancien tirage français séparé ne sont pas tous vérifiés. Cette limite borne le module Gitane/Événements et ne réduit pas l’inventaire de 36 identités. Aucun pouvoir ou texte de question n’est inventé pour combler cette dépendance.
+Le livret officiel français du collector est désormais vérifié intégralement ; les anciennes réserves sur ses horaires et exceptions ne sont plus des blocages documentaires. Il ne contient pas toutes les combinaisons avec les extensions antérieures : une règle d’union reste parfois une convention Nocturne à approuver. Les textes complets des cartes Événement/Spiritisme et chaque ancien tirage français séparé ne sont pas tous vérifiés. Le complément ci-dessous établit cinq effets Événement et le fonctionnement du Garde, mais ne lève pas le blocage des questions de la Gitane. Cette limite ne réduit pas l’inventaire de 36 identités. Aucun pouvoir ou texte de question n’est inventé pour combler cette dépendance.
+
+## Complément ciblé du 5 décembre 2026 : Spiritisme et Garde Champêtre
+
+Périmètre expressément limité aux trois URL officielles S02, S15 et S16. Le PDF S02 déjà présent a été réutilisé après vérification de son SHA-256 ; seuls S15 et S16, absents localement, ont été téléchargés. Aucun catalogue ni audit général n’a été repris. Les extractions et rendus de travail restent sous `build/v10-research/`. Les fragments parasites provenant des bords des pages dans les extractions ont été écartés par vérification visuelle des passages utilisés.
+
+### Spiritisme : fonctionnement confirmé, questions toujours absentes
+
+S15 p. 22 décrit la variante ordinaire : après la pioche d’une carte Spiritisme, le voisin de gauche du dernier éliminé devient Spirite ; il lit les questions, en choisit une et la pose au premier éliminé, qui répond honnêtement par oui ou non. Ce passage ne fournit aucune question.
+
+S16 p. 26 et S02 p. 23 confirment le mécanisme propre à la Gitane : le meneur conserve les cinq cartes mélangées ; la Gitane peut agir chaque nuit, choisit parmi les quatre questions d’une carte proposée par le meneur, désigne le futur Spirite, puis la question est posée au premier éliminé le lendemain matin et la carte est défaussée. **Aucune des vingt questions des cinq cartes n’est reproduite dans les trois livrets consultés.** Le module Gitane/Spiritisme reste verrouillé faute de contenu exact ; les règles générales ne permettent pas de fabriquer ces questions.
+
+### Garde Champêtre : sélection et fenêtres établies
+
+S16 p. 27–28 et S02 p. 23 établissent les règles suivantes :
+
+- La charge est publique et s’ajoute à une carte Personnage. Le Capitaine nomme un autre habitant ; il ne peut pas se nommer lui-même.
+- Avant la partie, le meneur choisit les cartes Événement confiées au Garde à sa nomination, **en excluant Spiritisme**. La source conseille au plus cinq cartes lorsque les joueurs ne maîtrisent pas Nouvelle Lune ; il s’agit d’un conseil, pas d’une limite universelle.
+- Chaque matin à partir du lendemain de sa nomination, le Garde peut annoncer une carte de son choix parmi celles confiées. L’annonce est publique ; l’événement est immédiatement appliqué. Cela déclenche la carte, dont l’effet peut lui-même être différé ou permanent.
+- Le Capitaine peut le remplacer après l’annonce d’un événement et avant le vote du village. Si le Garde devient Capitaine, il transmet sa charge ; s’il est éliminé, le Capitaine désigne son successeur ; si le Capitaine est éliminé, son successeur peut conserver ou remplacer le Garde.
+
+S15 p. 21 distingue les effets temporaires immédiats, temporaires différés et permanents. La variante ordinaire fait piocher à partir du deuxième matin ; le meneur expérimenté peut sélectionner les cartes et leur ordre, voire appliquer certaines permanentes dès le début. Cette règle de pioche ordinaire ne remplace pas le choix spécifique offert au Garde.
+
+### Cinq effets Événement effectivement retrouvés
+
+S02 p. 5 montre cinq cartes non Spiritisme. Trois sont également transcrites en clair p. 19. Le tableau résume uniquement leurs effets vérifiables, sans reproduire leur texte intégral ni étendre la preuve aux trente et une autres cartes.
+
+| Carte | Pages S02 | Effet vérifié et limite de lecture |
+|---|---|---|
+| Grande Méfiance | 5, illustration contrôlée en haute résolution | Remplace le vote quotidien : chaque villageois emploie ses deux voix pour désigner deux amis préférés, simultanément avec les deux mains ; les joueurs ne recevant aucune voix sont éliminés. Le livret ne précise pas ici les croisements avec double voix, égalité ou privation de vote. |
+| Le Petiot | 5 et 19 | Le plus jeune ou la plus jeune est absent des débats et des votes, ne peut pas être dévoré, revient le matin suivant et bénéficie d’un vote triple. Le texte ne précise pas ici l’échéance ultérieure de cette triple voix ni les autres causes d’élimination. |
+| Cueillette sylvestre | 5 et 19 | Les joueuses quittent le village jusqu’au coucher du soleil, ne débattent et ne votent pas ; les autres joueurs ne peuvent pas voter contre elles. Juste avant la nuit, la Sorcière récupère une potion déjà utilisée. Aucune règle de substitution aux critères humains de la carte n’est fournie. |
+| Pile ou Face | 5, illustration contrôlée en haute résolution | Après le verdict du tribunal, le meneur tire à pile ou face la grâce du condamné : pile le libère, face l’élimine. Les croisements avec les réactions ou pouvoirs modifiant le verdict ne sont pas détaillés ici. |
+| Somnambulisme | 5 et 19 | Jusqu’à la fin de la partie, le meneur annonce publiquement l’identité secrète découverte par la Voyante, sans révéler quel joueur a été espionné. |
+
+La connaissance de ces cinq cartes ne vaut ni validation des trente-six événements ni validation de leurs combinaisons avec tous les rôles. Le verrouillage du catalogue complet Événements et celui des questions Spiritisme restent explicites. Cette recherche documentaire ne modifie aucun comportement en production.

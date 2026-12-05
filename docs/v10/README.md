@@ -1,10 +1,10 @@
-# Dossier de conception Nocturne V10
+# Nocturne V10 — conception approuvée et implémentation
 
-La V9.1 reste le mode **Classique** inchangé ; le profil **Thiercelieux** est séparé. Cette livraison est une conception, pas une version jouable : aucun code de jeu ni test V10 n’a été exécuté.
+La V9.1 reste le mode **Classique** ; le profil **Thiercelieux** est séparé. Le propriétaire a approuvé la révision 3 et autorisé l’implémentation le 5 décembre 2026. Le [suivi d’implémentation](implementation-status.md) et le [registre des interactions exécutées](critical-interaction-execution.md) décrivent le candidat jouable et ses limites actuelles. Les dossiers de conception et leurs archives conservent les décisions examinées ; ils ne constituent pas un rapport d’exécution.
 
 Commencez avec le [catalogue interactif, révision 3](catalogue.html). Recherchez parmi les **36 personnages**, leurs pouvoirs, camps, conditions de victoire, interactions et adaptations Minecraft ; filtrez les fiches et annotez-les dans votre navigateur. Il s’ouvre hors ligne. La recherche dans l’interface ne sollicite que les documents de conception locaux.
 
-Les **8 arbitrages** en attente sont les seuls choix de gameplay pour le propriétaire : référence des éditions, transfert Servante, ordre autour des verdicts, croisements entre pouvoirs, victoires concurrentes, adaptation de la Petite Fille, modules Village/Spiritisme et choix humains sans réponse. Les deux profils ne sont pas en question. Les faits explicites du livret français 25 ans ne sont pas soumis à nouveau à validation.
+Les **8 arbitrages** D01–D08 sont approuvés, avec les précisions du suivi d’implémentation. La validation humaine de la Petite Fille et les textes exacts de Spiritisme restent nécessaires aux fonctionnalités concernées. Les deux profils sont conservés.
 
 Documents principaux : [sources](sources.md), [interactions](interactions.md) (52 obligations et 15 fixtures proposées), [architecture](architecture.md), [expérience](experience.md), [compositions](compositions.md), [plan de validation](validation-plan.md) (36 contrats et 52 groupes de scénarios futurs), [plan d’implémentation](implementation-plan.md), [décisions](decisions.md), [revue indépendante](reviews/independent-review.md), [ADR](../adr/adr-0001-moteur-modulaire-v10.md) et [plan versionné](plan/index.html).
 

@@ -192,17 +192,34 @@ public final class AdminMenu {
     }
 
     private void roles(Player player) {
+        roles(player, 0);
+    }
+
+    static List<List<RoleId>> compositionRolePages(RuleProfile profile, boolean villageModule) {
+        var roles = new RoleRegistry(profile, villageModule).all().stream().map(role -> role.id()).toList();
+        var pages = new ArrayList<List<RoleId>>();
+        for (int first = 0; first < roles.size(); first += 21) {
+            pages.add(List.copyOf(roles.subList(first, Math.min(first + 21, roles.size()))));
+        }
+        return List.copyOf(pages);
+    }
+
+    private void roles(Player player, int page) {
         GuiMenu menu = back(player, "Composition", () -> preparation(player));
         int slot = 0;
-        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile());
-        for (var definition : activeRegistry.all()) {
-            RoleId role = definition.id();
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
+        var pages = compositionRolePages(activeRegistry.profile(), activeRegistry.villageModule());
+        int currentPage = Math.clamp(page, 0, pages.size() - 1);
+        for (RoleId role : pages.get(currentPage)) {
             int value = config.roleCounts().getOrDefault(role.name(), 0);
             menu.button(slot++, RolePresentation.icon(role), messages.roleName(role) + " : " + value,
                     List.of("Gauche +1 ; droite −1", "Majuscule : pas de 5", activeRegistry.get(role).unique() ? "Rôle unique" : "Plusieurs exemplaires possibles"), event -> {
                         if (!editable(player)) return;
-                        if (!new RoleRegistry(config.ruleProfile()).supports(role)) {
-                            messages.send(player, Component.text("Le profil a changé. Rouvrez la composition des rôles."));
+                        RoleRegistry currentRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
+                        if (currentRegistry.profile() != activeRegistry.profile()
+                                || currentRegistry.villageModule() != activeRegistry.villageModule()
+                                || !currentRegistry.playable(role)) {
+                            messages.send(player, Component.text("Les règles ont changé. Rouvrez la composition des rôles."));
                             roles(player);
                             return;
                         }
@@ -211,7 +228,7 @@ public final class AdminMenu {
                         else if (!event.isLeftClick()) return;
                         int max = activeRegistry.get(role).unique() ? 1 : 24;
                         config.setRoleCount(role.name(), Math.max(0, Math.min(max, config.roleCounts().getOrDefault(role.name(), 0) + delta)));
-                        config.saveRoles(); roles(player);
+                        config.saveRoles(); roles(player, currentPage);
                     });
         }
         int count = game.session().participants().size();
@@ -229,6 +246,10 @@ public final class AdminMenu {
             if (count < 6 || count > 24) { messages.send(player, Component.text("Il faut de 6 à 24 participants.")); return; }
             preset(count); roles(player);
         }));
+        if (currentPage > 0) menu.button(47, Material.ARROW, "Page précédente", List.of(),
+                admin(player, () -> roles(player, currentPage - 1)));
+        if (currentPage + 1 < pages.size()) menu.button(51, Material.ARROW, "Page suivante", List.of(),
+                admin(player, () -> roles(player, currentPage + 1)));
         menu.open(player);
     }
 
@@ -243,7 +264,7 @@ public final class AdminMenu {
             var composition = saved.get(index);
             var lore = new ArrayList<String>();
             lore.add(composition.size() + " rôles");
-            for (RoleId role : new RoleRegistry(composition.ruleProfile()).all().stream().map(definition -> definition.id()).toList()) {
+            for (RoleId role : RoleId.values()) {
                 int count = composition.counts().getOrDefault(role, 0);
                 if (count > 0) lore.add(count + " × " + messages.roleName(role));
             }
@@ -605,7 +626,7 @@ public final class AdminMenu {
         lines.add("Java : " + System.getProperty("java.version"));
         lines.add("Serveur : " + Bukkit.getVersion());
         Map<RoleId, Integer> counts = new java.util.EnumMap<>(RoleId.class);
-        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile());
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
         for (var role : activeRegistry.all()) counts.put(role.id(), config.roleCounts().getOrDefault(role.id().name(), 0));
         lines.addAll(new RoleAssignmentService(activeRegistry).validate(counts, game.session().participants().size(), config.integer("minimum-players", 6)));
         GuiMenu menu = back(player, "État du serveur", () -> tools(player));

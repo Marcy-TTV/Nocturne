@@ -601,7 +601,13 @@ public final class PlayerMenu {
     }
 
     static List<RoleId> statRoleIds(RuleProfile profile) {
-        return new RoleRegistry(profile).all().stream().map(role -> role.id()).toList();
+        // Historical Village results stay accessible when the module is switched off.
+        return new RoleRegistry(profile, true).all().stream().map(role -> role.id()).toList();
+    }
+
+    static List<RoleId> almanacRoleIds(fr.marcy.nocturne.game.GameRules rules) {
+        return new RoleRegistry(rules.ruleProfile(), rules.villageModule()).all().stream()
+                .map(role -> role.id()).toList();
     }
 
     static String roleHelp(RuleProfile profile) {
@@ -657,8 +663,7 @@ public final class PlayerMenu {
     }
 
     private void roles(Player player, int page) {
-        var availableRoles = new RoleRegistry(controller.session().rules().ruleProfile()).all().stream()
-                .map(role -> role.id()).toList();
+        var availableRoles = almanacRoleIds(controller.session().rules());
         int pageSize = availableRoles.size() <= 21 ? 21 : 45;
         int pageCount = Math.max(1, (availableRoles.size() + pageSize - 1) / pageSize);
         int currentPage = Math.clamp(page, 0, pageCount - 1);

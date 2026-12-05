@@ -4,7 +4,7 @@
 
 **Le village s’endort. Les soupçons restent éveillés.**
 
-Loup-Garou autonome pour Minecraft Java · V9.1 · 6 à 24 joueurs
+Loup-Garou autonome pour Minecraft Java · V10 en validation · 6 à 24 joueurs
 
 [Installer](docs/guides/installation.md) · [Règles et rôles](docs/guides/gameplay.md) · [Documentation](docs/README.md)
 
@@ -15,6 +15,8 @@ Loup-Garou autonome pour Minecraft Java · V9.1 · 6 à 24 joueurs
 Dans un village médiéval, chaque visage cache une allégeance. Le jour, les habitants débattent et désignent un suspect. La nuit, la Meute chasse et les pouvoirs s’éveillent. Nocturne orchestre la partie : attribution secrète des rôles, votes, actions nocturnes, succession du Capitaine et victoire.
 
 Tout se joue dans le **client officiel Minecraft Java**, sans mod obligatoire. Le serveur applique les règles ; aucun meneur extérieur, aucune IA générative, aucune API ni aucun service payant supplémentaire n’est nécessaire au jeu.
+
+Cette branche prépare **V10 `10.0.0-preview.1`**. Le mode **Classique V9.1** reste disponible ; le profil **Thiercelieux** ajoute les personnages et le module Village. Consultez le [suivi V10](docs/v10/implementation-status.md) pour les disponibilités et les validations restantes. Ce candidat attend l’essai personnel du propriétaire avant toute fusion dans `main`.
 
 ## Une soirée au village
 
@@ -27,7 +29,7 @@ Tout se joue dans le **client officiel Minecraft Java**, sans mod obligatoire. L
 
 ![Le conseil de jour, au pied du moulin](docs/images/conseil-jour.png)
 
-## Dix rôles, des alliances fragiles
+## Les dix rôles du mode Classique
 
 | Rôle | Pouvoir ou objectif |
 |---|---|
@@ -57,7 +59,7 @@ Capture d’une partie de démonstration : le rôle affiché appartient uniqueme
 
 **Minecraft Java 26.3 · Paper 26.3 build 242 · Java 25.** Aucun autre plugin requis.
 
-1. [Compilez Nocturne](#compiler), puis copiez `build/libs/Nocturne-1.0.0-dev.jar` dans `plugins/` de votre serveur Paper arrêté. Ce nom de fichier historique contient bien la version **9.1.0**, inscrite dans le descripteur du plugin.
+1. [Compilez Nocturne](#compiler), puis copiez `build/libs/Nocturne-1.0.0-dev.jar` dans `plugins/` de votre serveur Paper arrêté. Le nom historique reste stable ; le descripteur du plugin porte la version **10.0.0-preview.1**.
 2. Démarrez Paper, puis ouvrez `/nocturne admin` avec la permission `nocturne.admin` (opérateur par défaut).
 3. Préparez une arène et choisissez une composition adaptée à votre groupe. Rejoignez le lobby avec `/nocturne join`.
 

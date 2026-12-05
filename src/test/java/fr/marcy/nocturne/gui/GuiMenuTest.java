@@ -45,6 +45,93 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class GuiMenuTest {
     @Test
+    void classicCompositionAndAlmanacKeepTheHistoricalTenRolesDespiteTheVillageFlag() {
+        var expected = List.of(RoleId.VILLAGER, RoleId.WEREWOLF, RoleId.SEER, RoleId.WITCH,
+                RoleId.GUARD, RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF,
+                RoleId.JESTER);
+        for (boolean village : List.of(false, true)) {
+            assertEquals(List.of(expected), AdminMenu.compositionRolePages(RuleProfile.CLASSIC, village));
+            assertEquals(expected, PlayerMenu.almanacRoleIds(GameRules.defaults().withVillageModule(village)));
+        }
+    }
+
+    @Test
+    void officialCompositionPagesCoverEveryPlayableRoleOnceWithoutUsingTheControlRows() {
+        var reservedSlots = java.util.Set.of(22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 45, 47, 51, 53);
+        for (boolean village : List.of(false, true)) {
+            var expected = new RoleRegistry(RuleProfile.THIERCELIEUX, village).all().stream()
+                    .map(role -> role.id()).toList();
+            var pages = AdminMenu.compositionRolePages(RuleProfile.THIERCELIEUX, village);
+            var actual = pages.stream().flatMap(List::stream).toList();
+            assertTrue(pages.size() > 1, "Les rôles officiels doivent rester accessibles sur plusieurs pages.");
+            assertEquals(expected, actual, "Aucune carte ne doit disparaître pendant la pagination.");
+            assertEquals(actual.size(), actual.stream().distinct().count());
+            for (var page : pages) {
+                assertFalse(page.isEmpty());
+                assertTrue(page.size() <= 21, "Les cartes restent avant le récapitulatif et les présélections.");
+                for (int slot = 0; slot < page.size(); slot++) {
+                    assertFalse(reservedSlots.contains(slot), "Une commande masquerait " + page.get(slot));
+                }
+            }
+        }
+    }
+
+    @Test
+    void officialMenusOfferTheRavenAndPyromaniacOnlyWhenTheVillageModuleIsEnabled() {
+        var ordinaryRules = GameRules.defaults().withRuleProfile(RuleProfile.THIERCELIEUX);
+        var villageRules = ordinaryRules.withVillageModule(true);
+        var ordinaryComposition = AdminMenu.compositionRolePages(RuleProfile.THIERCELIEUX, false).stream()
+                .flatMap(List::stream).toList();
+        var villageComposition = AdminMenu.compositionRolePages(RuleProfile.THIERCELIEUX, true).stream()
+                .flatMap(List::stream).toList();
+        var ordinaryAlmanac = PlayerMenu.almanacRoleIds(ordinaryRules);
+        var villageAlmanac = PlayerMenu.almanacRoleIds(villageRules);
+        assertEquals(ordinaryComposition, ordinaryAlmanac);
+        assertEquals(villageComposition, villageAlmanac);
+        for (RoleId role : List.of(RoleId.RAVEN, RoleId.PYROMANIAC)) {
+            assertFalse(ordinaryComposition.contains(role), role.name());
+            assertTrue(villageComposition.contains(role), role.name());
+        }
+        assertEquals(java.util.Set.of(RoleId.RAVEN, RoleId.PYROMANIAC), villageComposition.stream()
+                .filter(role -> !ordinaryComposition.contains(role)).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(ordinaryComposition, villageComposition.stream()
+                .filter(role -> role != RoleId.RAVEN && role != RoleId.PYROMANIAC).toList());
+    }
+
+    @Test
+    void officialCompositionAndAlmanacExcludeLockedCardsAndTheClassicJester() {
+        for (boolean village : List.of(false, true)) {
+            var composition = AdminMenu.compositionRolePages(RuleProfile.THIERCELIEUX, village).stream()
+                    .flatMap(List::stream).toList();
+            var almanac = PlayerMenu.almanacRoleIds(GameRules.defaults()
+                    .withRuleProfile(RuleProfile.THIERCELIEUX).withVillageModule(village));
+            for (var menu : List.of(composition, almanac)) {
+                assertFalse(menu.contains(RoleId.LITTLE_GIRL), "D06 reste verrouillé avant sa recette humaine.");
+                assertFalse(menu.contains(RoleId.GYPSY), "Spiritisme reste verrouillé sans ses textes vérifiés.");
+                assertFalse(menu.contains(RoleId.JESTER), "Le Bouffon original appartient au Classique.");
+            }
+        }
+    }
+
+    @Test
+    void lateCatalogueCardsRemainSelectableAfterTheFirstCompositionPage() {
+        var tailRoles = List.of(RoleId.DEVOTED_SERVANT, RoleId.COMEDIAN, RoleId.WILD_CHILD,
+                RoleId.WOLF_DOG, RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN, RoleId.COLOSSUS,
+                RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER);
+        for (boolean village : List.of(false, true)) {
+            var pages = AdminMenu.compositionRolePages(RuleProfile.THIERCELIEUX, village);
+            for (RoleId role : tailRoles) {
+                var containingPages = pages.stream().filter(page -> page.contains(role)).toList();
+                assertEquals(1, containingPages.size(), "Carte absente ou dupliquée : " + role);
+                int slot = containingPages.getFirst().indexOf(role);
+                assertTrue(slot >= 0 && slot < 21, "Carte masquée par les contrôles : " + role);
+                assertFalse(pages.getFirst().contains(role), "La fin du catalogue doit atteindre une autre page.");
+            }
+            assertEquals(RoleId.POWERFUL_WOLF_MOTHER, pages.getLast().getLast());
+        }
+    }
+
+    @Test
     void classicRoleStatisticsKeepTheHistoricalTenRolesInOrder() {
         assertEquals(List.of(RoleId.VILLAGER, RoleId.WEREWOLF, RoleId.SEER, RoleId.WITCH,
                 RoleId.GUARD, RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF,
@@ -52,12 +139,14 @@ class GuiMenuTest {
     }
 
     @Test
-    void officialRoleStatisticsOnlyOfferPlayableRolesForTheSelectedProfile() {
+    void officialRoleStatisticsIncludePlayableVillageCardsEvenWhenTheCurrentModuleIsDisabled() {
         var roles = PlayerMenu.statRoleIds(RuleProfile.THIERCELIEUX);
-        var registry = new RoleRegistry(RuleProfile.THIERCELIEUX);
+        var registry = new RoleRegistry(RuleProfile.THIERCELIEUX, true);
         assertFalse(roles.contains(RoleId.JESTER));
-        assertTrue(roles.containsAll(List.of(RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT)));
+        assertTrue(roles.containsAll(List.of(RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT,
+                RoleId.RAVEN, RoleId.PYROMANIAC)));
         assertTrue(roles.stream().allMatch(registry::playable));
+        assertEquals(registry.all().stream().map(role -> role.id()).toList(), roles);
         assertEquals(roles.size(), roles.stream().distinct().count());
     }
 

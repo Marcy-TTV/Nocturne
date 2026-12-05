@@ -5,6 +5,7 @@
 - [Installation et mise à jour](guides/installation.md)
 - [Règles et rôles](guides/gameplay.md)
 - [Administration](guides/administration.md)
+- [Candidat V10 et disponibilités](v10/implementation-status.md)
 - [Pack de ressources](../resource-pack/README.md)
 - [Epic Medieval Village : carte, crédits et coordonnées](v9/epic-medieval-village.md)
 

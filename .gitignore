@@ -83,4 +83,5 @@ level.dat*
 *.schem
 *.schematic
 crash-reports/
-backups//tools/connected-bots/Lancer-bots.bat
+backups/
+/tools/connected-bots/Lancer-bots.bat

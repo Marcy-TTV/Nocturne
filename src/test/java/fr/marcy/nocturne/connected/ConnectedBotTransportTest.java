@@ -155,7 +155,7 @@ class ConnectedBotTransportTest {
 
     @Test void localServerTemplateAllowsUpTo30ConnectionsOnLocalhostOnly() throws Exception {
         var props = new Properties();
-        try (var reader = Files.newBufferedReader(Path.of("tools/connected-bots/server.local.properties"))) {
+        try (var reader = Files.newBufferedReader(Path.of("tools/connected-bots/server.example.properties"))) {
             props.load(reader);
         }
         assertEquals("127.0.0.1", props.getProperty("server-ip"));

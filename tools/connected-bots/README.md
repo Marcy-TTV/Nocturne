@@ -6,6 +6,8 @@ Le worker se lance depuis ce dossier avec `node nocturne-bots.cjs --online confi
 
 ## Préparer les comptes
 
+Le modèle `server.example.properties` décrit une instance de recette hors ligne limitée à `127.0.0.1:25576`, avec 30 connexions. Ce n’est pas une configuration de serveur public ; les configurations effectivement utilisées restent privées et ignorées par Git.
+
 ### Paper privé hors ligne sur un VPS Linux
 
 Dans `plugins/Nocturne/config.yml` sur le VPS, ajouter `allowOfflineBotsOnMainServer: true` à la racine, puis redémarrer Paper. Ce mode exige impérativement `online-mode=false`, `server-ip=127.0.0.1` et `server-port=25565` dans `server.properties` (accéder au serveur via tunnel SSH ; une whitelist ne protège jamais contre l’usurpation de pseudo en mode hors ligne). Laisser l’option à `false` sur les autres serveurs.

@@ -1,6 +1,6 @@
 # Dépôt public V9.1
 
-Le nettoyage part de `3c67f4c6e35f8ee3aa0f45b6c4c195fd4a2350f7`, la livraison V9.1. Il porte sur la présentation, les guides et le suivi Git. Les sources Java, les tests, les ressources du plugin, les fichiers Gradle et le pack restent identiques à cette référence.
+Le nettoyage part de `3c67f4c6e35f8ee3aa0f45b6c4c195fd4a2350f7`, la livraison V9.1. Il porte sur la présentation, les guides et le suivi Git. Les sources de production, les ressources du plugin, les fichiers Gradle et le pack restent identiques à cette référence. Un test conserve ses assertions et lit désormais `server.example.properties` au lieu du fichier privé `server.local.properties`.
 
 ## Organisation
 

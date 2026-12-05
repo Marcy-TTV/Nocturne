@@ -123,6 +123,9 @@ end:
   wolves: '<color:#C43B3B><bold>LA MEUTE</bold></color>'
   white-wolf: '<color:#C7CFD8><bold>LE LOUP BLANC</bold></color>'
   lovers: '<color:#B78BE6><bold>LES AMOUREUX</bold></color>'
+  angel: '<color:#E5B95B><bold>L’ANGE</bold></color>'
+  flute-player: '<color:#B78BE6><bold>LE JOUEUR DE FLÛTE</bold></color>'
+  abominable-sectarian: '<color:#B78BE6><bold>L’ABOMINABLE SECTAIRE</bold></color>'
   draw: '<gray><bold>ÉGALITÉ</bold></gray>'
   subtitle: '<gray>Les masques tombent enfin. Consultez le Journal pour découvrir les résultats.</gray>'
   individual: '<color:#E5B95B><player> remporte sa victoire individuelle de Bouffon. La partie continue.</color>'
@@ -142,6 +145,7 @@ chat:
   wolves: '<color:#C43B3B>[Meute] <player> <dark_gray>»</dark_gray> <message></color>'
   spectator: '<color:#6687C4>[Spectateurs] <player> <dark_gray>»</dark_gray> <message></color>'
   muted: '<gray>Le village dort. Votre voix ne peut pas traverser la nuit.</gray>'
+  puppet-silenced: '<gray>Votre carte est révélée. Vous gardez votre vote et vos gestes, mais vous ne pouvez plus parler dans les chats de Nocturne.</gray>'
   defense-floor: '<gray>Le Tribunal écoute les finalistes. Le débat public reprendra à l’ouverture du scrutin.</gray>'
   whisper: '<color:#B4A7E8>[À voix basse] <player> <dark_gray>»</dark_gray> <message></color>'
   whisper-hint: '<gray>Pour chuchoter aux vivants à 12 blocs, écrivez <color:#B4A7E8>~ votre message</color> dans le chat.</gray>'
@@ -163,6 +167,36 @@ events:
   siblings: '<color:#B78BE6>Les membres de votre fratrie : <members>.</color>'
   fox-result: '<color:#B78BE6>Groupe inspecté : <players>. Présence d’un Loup : <result>.</color>'
   bear-growl: '<color:#E8BB77>Un grognement d’ours retentit dans le village.</color>'
+  thief-reserve: '<color:#B78BE6>Vos cartes réservées : <cards>.</color> <gray>Choisissez dans le Journal. Deux Loups imposent un échange.</gray>'
+  thief-role: '<color:#E5B95B>Votre nouvelle carte : <role>.</color>'
+  comedian-reserve: '<color:#B78BE6>Votre réserve restante : <cards>.</color>'
+  comedian-reserve-public: '<color:#E8BB77>Les cartes de la réserve du Comédien : <cards>.</color>'
+  comedian-power: '<color:#B78BE6>Vous empruntez le pouvoir de <role> jusqu’au début de la prochaine nuit.</color>'
+  wolf-dog-camp: '<color:#E5B95B>Vous avez définitivement choisi le camp <camp>.</color>'
+  wild-child-model: '<color:#B78BE6>Votre modèle est <player>. Sa mort vous fera rejoindre la meute à la prochaine nuit.</color>'
+  wild-child-joined: '<color:#C43B3B>Votre modèle a disparu. Vous rejoignez désormais la meute.</color>'
+  infection-used: '<color:#B78BE6>Votre tentative d’infection est enregistrée. Votre pouvoir est consommé.</color>'
+  infected: '<color:#C43B3B>Vous avez été infecté. Vous appartenez désormais à la meute ; votre carte reste inchangée.</color>'
+  servant-turn: '<color:#E5B95B><player> est condamné. Vous avez <seconds> secondes pour prendre sa carte cachée dans le Journal, ou passer.</color>'
+  servant-role: '<color:#E5B95B>Vous prenez la carte de <role>. Consultez votre nouveau rôle dans le Journal.</color>'
+  servant-used: '<color:#E5B95B><player> a pris la carte de la personne condamnée.</color>'
+  choice-paused: '<color:#E8BB77>Un choix obligatoire n’a pas été confirmé. La partie est suspendue ; l’organisateur peut la reprendre pour ouvrir une nouvelle fenêtre de choix, ou l’arrêter proprement.</color>'
+  mandatory-choice-paused: '<color:#E8BB77>Le délai de <player> est écoulé pour <choice>. La partie est suspendue ; l’organisateur peut la reprendre pour ouvrir une nouvelle fenêtre de choix, ou l’arrêter proprement.</color>'
+  big-bad-wolf-choice: '<color:#C43B3B>Votre attaque supplémentaire vise <player>.</color>'
+  flute-charmed: '<color:#B78BE6>Vous avez charmé : <players>.</color>'
+  charmed-members: '<color:#B78BE6>Les personnes charmées : <members>.</color>'
+  judge-ready: '<color:#E5B95B>Votre demande de second scrutin est enregistrée. Votre pouvoir est consommé.</color>'
+  judge-second-vote: '<color:#E8BB77>Un second scrutin éliminatoire s’ouvre immédiatement, sans débat.</color>'
+  angel-villager: '<color:#E5B95B>Vous avez survécu au premier cycle. Vous êtes désormais Villageois.</color>'
+  sectarian-group: '<color:#B78BE6>Votre groupe public : <group>. Ses membres : <members>. Membres du groupe opposé : <opponents>.</color>'
+  colossus-turn: '<color:#E5B95B>La meute a attaqué <player>, le Colosse. Loups et Colosse se réveillent pour sa riposte : <seconds> secondes.</color>'
+  colossus-choice: '<color:#E5B95B>Votre riposte désigne <player>.</color>'
+  monkey-inspect: '<color:#B78BE6>La carte de <target> est <role>.</color>'
+  monkey-continue: '<color:#B78BE6>Cette découverte vous permet de continuer vos inspections ou de vous arrêter dans le Journal.</color>'
+  monkey-scream: '<color:#E8BB77>Un cri retentit dans le village : le Singe Savant a rencontré un Loup.</color>'
+  puppet-revealed: '<color:#E8BB77><player> révèle sa carte de Marionnettiste et survit grâce à sa marionnette. La parole lui est retirée, mais son vote et ses gestes restent permis.</color>'
+  mother-choice: '<color:#C43B3B>Votre désignation de <player> est enregistrée.</color>'
+  mother-targeted: '<color:#B78BE6>La Puissante Mère des Loups vous a désigné. Si vous appartenez au Village, votre pouvoir est neutralisé. Vos liens et les effets déjà posés demeurent.</color>'
   death: '<color:#C43B3B><player> quitte le cercle des vivants.</color> <gray>Son rôle était <role>.</gray>'
   mayor: '<color:#E5B95B><player> devient Capitaine du village.</color>'
   individual: '<color:#E5B95B><player> remporte sa victoire de Bouffon. L’histoire du village continue.</color>'
@@ -229,3 +263,48 @@ roles:
   JESTER:
     name: "Bouffon"
     description: "Faites-vous éliminer par le vote public pour gagner individuellement. La partie continue ensuite. Toute autre cause de mort ne vous apporte pas cette victoire."
+  THIEF:
+    name: "Voleur"
+    description: "Lors de votre premier appel, consultez les deux cartes réservées. Vous pouvez en prendre une ou rester Voleur, sauf si les deux sont des Loups : vous devez alors en choisir une."
+  INFECTED_WOLF:
+    name: "Infect Père des Loups"
+    description: "Une fois, remplacez la dévoration de la victime de la meute par une infection secrète. Une infection réussie rallie sa cible à la meute sans changer sa carte."
+  DEVOTED_SERVANT:
+    name: "Servante Dévouée"
+    description: "Si vous n’êtes pas amoureuse, vous pouvez prendre la carte encore cachée d’une personne condamnée, avant sa révélation. Vous gardez vos propres liens et effets personnels ; ses réserves collectives ne sont pas recréées."
+  COMEDIAN:
+    name: "Comédien"
+    description: "Votre réserve publique contient trois cartes autorisées de Villageois à pouvoir. Chaque nuit, empruntez un pouvoir jusqu’au début de la nuit suivante ; sa carte est consommée à son utilisation effective."
+  WILD_CHILD:
+    name: "Enfant Sauvage"
+    description: "Lors de votre premier appel, choisissez un modèle vivant. Sa mort vous fait rejoindre la meute à partir de la nuit suivante, sans changer votre carte."
+  WOLF_DOG:
+    name: "Chien-Loup"
+    description: "Lors de votre premier appel, choisissez secrètement et définitivement le Village ou la meute. Votre carte reste Chien-Loup ; vous ne recevez pas d’autre pouvoir."
+  BIG_BAD_WOLF:
+    name: "Grand-Méchant-Loup"
+    description: "Après l’attaque collective, vous pouvez attaquer une autre personne hors de la meute. Ce pouvoir disparaît dès la mort d’un Loup, d’un Enfant Sauvage ou d’un Chien-Loup, quel que soit son camp."
+  ANGEL:
+    name: "Ange"
+    description: "La partie commence par un débat et un vote avant la première nuit. Vous gagnez si vous mourez par verdict, attaque des Loups ou poison pendant ce premier cycle. Sinon, vous devenez Villageois."
+  ABOMINABLE_SECTARIAN:
+    name: "Abominable Sectaire"
+    description: "Deux groupes publics stables sont formés avant la partie. Vous gagnez lorsque tous les membres de l’autre groupe sont morts. Une infection remplace cet objectif par celui de la meute."
+  FLUTE_PLAYER:
+    name: "Joueur de Flûte"
+    description: "Chaque nuit, charmez deux autres personnes vivantes non encore charmées. Les charmés se reconnaissent. Vous gagnez lorsque tous les autres survivants sont charmés. Après une infection, vous ne charmez plus et rejoignez l’objectif de la meute."
+  STUTTERING_JUDGE:
+    name: "Juge Bègue"
+    description: "Une fois, pendant le vote, demandez secrètement un second scrutin éliminatoire sans débat. Il a lieu après les suites du premier verdict, si la partie continue."
+  COLOSSUS:
+    name: "Colosse"
+    description: "Si une attaque de la meute vous élimine malgré les protections et soins, choisissez un Loup à emporter en fin de nuit, après la Sorcière. Vous vous réveillez alors avec les Loups."
+  SAVANT_MONKEY:
+    name: "Singe Savant"
+    description: "Une seule nuit, avant la Voyante et la meute, inspectez successivement les cartes. Après un Villageois, continuez ou arrêtez-vous. Découvrir un Loup vous élimine immédiatement ; un solitaire met fin aux inspections."
+  PUPPET_MASTER:
+    name: "Marionnettiste"
+    description: "La première attaque de la meute qui vous atteint sacrifie votre marionnette : vous survivez, votre carte est révélée et vous perdez la parole dans les chats de Nocturne. Vous gardez vote et gestes ; une nouvelle attaque vous élimine."
+  POWERFUL_WOLF_MOTHER:
+    name: "Puissante Mère des Loups"
+    description: "Après la meute et avant la Sorcière, pendant chacune des deux premières nuits, désignez une personne pour neutraliser immédiatement son pouvoir si elle appartient au Village. L’amour et les effets déjà posés demeurent ; viser un Loup n’a aucun effet."

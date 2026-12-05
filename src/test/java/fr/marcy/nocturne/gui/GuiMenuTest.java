@@ -1,6 +1,7 @@
 package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.game.ActionType;
+import fr.marcy.nocturne.game.ActionToken;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
 import fr.marcy.nocturne.game.GameRules;
@@ -66,11 +67,35 @@ class GuiMenuTest {
         assertEquals(classic, AdminMenu.timerKeys(RuleProfile.CLASSIC));
 
         var official = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
+        var additions = java.util.Set.of("THIEF", "COMEDIAN", "WOLF_DOG", "WILD_CHILD", "FOX",
+                "BIG_BAD_WOLF", "INFECTED_WOLF", "FLUTE_PLAYER", "SCAPEGOAT", "SERVANT",
+                "SAVANT_MONKEY", "POWERFUL_WOLF_MOTHER", "COLOSSUS");
         assertEquals(classic, official.stream()
-                .filter(key -> !java.util.Set.of("SCAPEGOAT", "FOX").contains(key)).toList());
-        assertEquals(1L, official.stream().filter("SCAPEGOAT"::equals).count());
-        assertEquals(1L, official.stream().filter("FOX"::equals).count());
+                .filter(key -> !additions.contains(key)).toList());
+        for (String key : additions) assertEquals(1L, official.stream().filter(key::equals).count(), key);
+        assertTrue(official.size() < 45, "Les durées doivent laisser les commandes de navigation libres.");
+        assertEquals(30, official.size());
+        assertEquals(official.indexOf("COMEDIAN") + 1, official.indexOf("SAVANT_MONKEY"));
+        assertTrue(official.indexOf("POWERFUL_WOLF_MOTHER") < official.indexOf("WITCH"));
+        assertEquals(official.indexOf("WITCH") + 1, official.indexOf("COLOSSUS"));
         assertEquals("GAME_END", official.getLast());
+    }
+
+    @Test
+    void everyOfficialTimerUsesAnExistingEngineDefaultAndItsOwnReadableLabel() {
+        var keys = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
+        assertEquals(GameRules.defaults().timers().keySet(),
+                keys.stream().map(AdminMenu::timerConfigKey).collect(java.util.stream.Collectors.toSet()));
+        assertEquals("shoot", AdminMenu.timerConfigKey("HUNTER"));
+        assertEquals("Infection", AdminMenu.timerLabel("INFECTED_WOLF"));
+        assertEquals("Joueur de Flûte", AdminMenu.timerLabel("FLUTE_PLAYER"));
+        assertEquals("Singe Savant", AdminMenu.timerLabel("SAVANT_MONKEY"));
+        assertEquals("Puissante Mère des Loups", AdminMenu.timerLabel("POWERFUL_WOLF_MOTHER"));
+        assertEquals("Colosse", AdminMenu.timerLabel("COLOSSUS"));
+        for (String key : keys) {
+            assertFalse(AdminMenu.timerLabel(key).isBlank(), key);
+            assertTrue(GameRules.defaults().duration(AdminMenu.timerConfigKey(key)) > 0, key);
+        }
     }
 
     @Test
@@ -146,6 +171,238 @@ class GuiMenuTest {
         assertEquals("Flairer un trio", PlayerMenu.label(ActionType.FOX_SNIFF));
         assertEquals(List.of("Choisissez le centre du trio à flairer.", "Vous seul recevez le résultat."),
                 PlayerMenu.actionLore(seatingSession(), ActionType.FOX_SNIFF));
+    }
+
+    @Test
+    void conversionAndBlindPowersExplainTheirConsequencesWithoutNamingASecretVictim() {
+        var game = seatingSession();
+        assertEquals("Rejoindre définitivement le camp de la meute.",
+                PlayerMenu.confirmationText(game, ActionType.WOLF_JOIN, List.of()));
+        assertEquals("Rester définitivement dans le camp du Village.",
+                PlayerMenu.confirmationText(game, ActionType.WOLF_STAY, List.of()));
+        assertEquals("Employer votre unique infection à la place de la morsure de la meute.",
+                PlayerMenu.confirmationText(game, ActionType.INFECT, List.of()));
+        assertEquals("Vous révéler et prendre la carte cachée du condamné avant sa révélation.",
+                PlayerMenu.confirmationText(game, ActionType.SERVE, List.of()));
+        assertEquals(List.of("Remplacez la morsure de la meute par une infection.", "Ce pouvoir ne sert qu’une fois."),
+                PlayerMenu.actionLore(game, ActionType.INFECT));
+        assertEquals(List.of("Prenez la carte cachée du condamné.", "Vous découvrez votre nouvelle carte après ce choix."),
+                PlayerMenu.actionLore(game, ActionType.SERVE));
+        assertEquals(List.of("Si votre modèle disparaît, vous rejoindrez la meute."),
+                PlayerMenu.actionLore(game, ActionType.MODEL));
+    }
+
+    @Test
+    void solitaryPowersConfirmTheSelectedNamesAndKeepTheSecondBallotButtonNeutral() {
+        var game = seatingSession();
+        UUID first = new UUID(0, 2), second = new UUID(0, 3);
+        assertEquals("Dévorer Brume lors de votre seconde attaque.",
+                PlayerMenu.confirmationText(game, ActionType.BIG_BAD_WOLF, List.of(first)));
+        assertEquals("Charmer Brume.", PlayerMenu.confirmationText(game, ActionType.CHARM, List.of(first)));
+        assertEquals("Charmer Brume et Cèdre.",
+                PlayerMenu.confirmationText(game, ActionType.CHARM, List.of(first, second)));
+        assertEquals(List.of("Choisissez une ou deux nouvelles personnes à charmer.", "Elles conservent leurs pouvoirs."),
+                PlayerMenu.actionLore(game, ActionType.CHARM));
+        assertEquals("Prévoir un second vote", PlayerMenu.label(ActionType.SECOND_VOTE));
+        assertEquals("Prévoir un second scrutin après les suites du premier verdict.",
+                PlayerMenu.confirmationText(game, ActionType.SECOND_VOTE, List.of()));
+        assertEquals(org.bukkit.Material.PAPER, PlayerMenu.icon(ActionType.SECOND_VOTE));
+        assertEquals(org.bukkit.Material.IRON_AXE, PlayerMenu.icon(ActionType.BIG_BAD_WOLF));
+        assertEquals(org.bukkit.Material.NOTE_BLOCK, PlayerMenu.icon(ActionType.CHARM));
+    }
+
+    @Test
+    void charmConfirmationAcceptsOneOrTwoCurrentTargetsAndRejectsStaleOrForeignChoices() {
+        var game = officialActionSession(RoleId.FLUTE_PLAYER, ActionType.CHARM);
+        UUID actor = new UUID(0, 1), first = new UUID(0, 3), second = new UUID(0, 4), third = new UUID(0, 5);
+        ActionToken token = game.token();
+        assertTrue(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first), token));
+        assertTrue(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first, second), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first, second, third), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first, first), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(actor), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(new UUID(0, 99)), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, first, ActionType.CHARM, List.of(second), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first),
+                new ActionToken(UUID.randomUUID(), token.revision())));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first),
+                new ActionToken(token.sessionId(), token.revision() - 1)));
+        game.participants().get(first).die();
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(first), token));
+        assertTrue(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(second), token));
+        assertTrue(game.submit(actor, ActionType.CHARM, List.of(second), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, actor, ActionType.CHARM, List.of(third), game.token()));
+    }
+
+    @Test
+    void secondAttackAndSecondBallotKeepTheirOwnTargetCounts() {
+        UUID actor = new UUID(0, 1), packmate = new UUID(0, 2), target = new UUID(0, 3);
+        var wolf = officialActionSession(RoleId.BIG_BAD_WOLF, ActionType.BIG_BAD_WOLF);
+        assertTrue(PlayerMenu.selectionAvailable(wolf, actor, ActionType.BIG_BAD_WOLF, List.of(target), wolf.token()));
+        assertFalse(PlayerMenu.selectionAvailable(wolf, actor, ActionType.BIG_BAD_WOLF, List.of(), wolf.token()));
+        assertFalse(PlayerMenu.selectionAvailable(wolf, actor, ActionType.BIG_BAD_WOLF, List.of(packmate), wolf.token()));
+        assertFalse(PlayerMenu.selectionAvailable(wolf, actor, ActionType.BIG_BAD_WOLF,
+                List.of(target, new UUID(0, 4)), wolf.token()));
+
+        var judge = officialActionSession(RoleId.STUTTERING_JUDGE, ActionType.SECOND_VOTE);
+        assertEquals(GamePhase.DAY_VOTE, judge.phase());
+        assertTrue(PlayerMenu.selectionAvailable(judge, actor, ActionType.SECOND_VOTE, List.of(), judge.token()));
+        assertFalse(PlayerMenu.selectionAvailable(judge, actor, ActionType.SECOND_VOTE, List.of(target), judge.token()));
+        assertFalse(PlayerMenu.selectionAvailable(judge, target, ActionType.SECOND_VOTE, List.of(), judge.token()));
+    }
+
+    @Test
+    void lastNightPowersExplainTheirRisksWithoutRevealingTheTargetsCard() {
+        var game = seatingSession();
+        UUID target = new UUID(0, 2);
+        assertEquals("Riposte du Colosse", PlayerMenu.label(ActionType.COLOSSUS_REVENGE));
+        assertEquals("Consulter une carte", PlayerMenu.label(ActionType.MONKEY_INSPECT));
+        assertEquals("Retirer les pouvoirs", PlayerMenu.label(ActionType.MOTHER_SUPPRESS));
+        assertEquals("Éliminer Brume en riposte à l’attaque de la meute.",
+                PlayerMenu.confirmationText(game, ActionType.COLOSSUS_REVENGE, List.of(target)));
+        assertEquals("Consulter la carte de Brume. Découvrir un Loup vous élimine immédiatement.",
+                PlayerMenu.confirmationText(game, ActionType.MONKEY_INSPECT, List.of(target)));
+        assertEquals("Retirer les pouvoirs de Brume si cette personne appartient au Village.",
+                PlayerMenu.confirmationText(game, ActionType.MOTHER_SUPPRESS, List.of(target)));
+        assertEquals(List.of("Choisissez un membre de la meute.", "Votre cible reste secrète pour le Village."),
+                PlayerMenu.actionLore(game, ActionType.COLOSSUS_REVENGE));
+        assertEquals(List.of("Après chaque carte du Village, poursuivez ou arrêtez.",
+                        "Un Loup découvert vous élimine immédiatement.", "Une seule nuit dans la partie."),
+                PlayerMenu.actionLore(game, ActionType.MONKEY_INSPECT));
+        assertEquals(List.of("Désignez secrètement une personne.",
+                        "Si elle appartient au Village, elle perd ses pouvoirs.", "Sa carte ne vous est pas révélée."),
+                PlayerMenu.actionLore(game, ActionType.MOTHER_SUPPRESS));
+        assertEquals(org.bukkit.Material.IRON_SWORD, PlayerMenu.icon(ActionType.COLOSSUS_REVENGE));
+        assertEquals(org.bukkit.Material.BOOK, PlayerMenu.icon(ActionType.MONKEY_INSPECT));
+        assertEquals(org.bukkit.Material.SHEARS, PlayerMenu.icon(ActionType.MOTHER_SUPPRESS));
+        game.participants().get(target).assign(RoleId.SEER);
+        assertEquals("Retirer les pouvoirs de Brume si cette personne appartient au Village.",
+                PlayerMenu.confirmationText(game, ActionType.MOTHER_SUPPRESS, List.of(target)));
+    }
+
+    @Test
+    void monkeyAndMotherConfirmationsRequireOneCurrentTargetAndTheCurrentActor() {
+        for (var entry : Map.of(RoleId.SAVANT_MONKEY, ActionType.MONKEY_INSPECT,
+                RoleId.POWERFUL_WOLF_MOTHER, ActionType.MOTHER_SUPPRESS).entrySet()) {
+            var game = officialActionSession(entry.getKey(), entry.getValue());
+            UUID actor = new UUID(0, 1), first = new UUID(0, 3), second = new UUID(0, 4);
+            ActionType action = entry.getValue();
+            ActionToken token = game.token();
+            assertTrue(PlayerMenu.selectionAvailable(game, actor, action, List.of(first), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(first, second), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(first, first), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(new UUID(0, 99)), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, first, action, List.of(second), token));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(first),
+                    new ActionToken(UUID.randomUUID(), token.revision())));
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(first),
+                    new ActionToken(token.sessionId(), token.revision() - 1)));
+            game.participants().get(first).die();
+            assertFalse(PlayerMenu.selectionAvailable(game, actor, action, List.of(first), token));
+            assertTrue(PlayerMenu.selectionAvailable(game, actor, action, List.of(second), token));
+        }
+    }
+
+    @Test
+    void monkeyCannotConfirmTheSameCardAgainAfterItsPrivateResult() {
+        var game = officialActionSession(RoleId.SAVANT_MONKEY, ActionType.MONKEY_INSPECT);
+        UUID monkey = new UUID(0, 1), first = new UUID(0, 3), next = new UUID(0, 4);
+        ActionToken token = game.token();
+        assertTrue(game.submit(monkey, ActionType.MONKEY_INSPECT, List.of(first), token));
+        assertTrue(game.participants().get(monkey).alive());
+        assertFalse(PlayerMenu.selectionAvailable(game, monkey, ActionType.MONKEY_INSPECT,
+                List.of(first), game.token()));
+        assertTrue(PlayerMenu.selectionAvailable(game, monkey, ActionType.MONKEY_INSPECT,
+                List.of(next), game.token()));
+    }
+
+    @Test
+    void colossusConfirmationOnlyAcceptsOneCurrentPackTargetAndKeepsTheVillageTimerPrivate() {
+        var game = officialRoleSession(RoleId.COLOSSUS);
+        UUID colossus = new UUID(0, 1), wolf = new UUID(0, 2), villager = new UUID(0, 3);
+        for (int tick = 0; tick < 300
+                && !(game.phase() == GamePhase.NIGHT_ACTIONS && game.turn() == NightTurn.PACK); tick++) game.tick();
+        assertEquals(NightTurn.PACK, game.turn());
+        assertTrue(game.submit(wolf, ActionType.PACK_VOTE, List.of(colossus), game.token()));
+        for (int tick = 0; tick < 300
+                && !game.availableActions(colossus).contains(ActionType.COLOSSUS_REVENGE); tick++) game.tick();
+        assertTrue(game.availableActions(colossus).contains(ActionType.COLOSSUS_REVENGE));
+        ActionToken token = game.token();
+        assertTrue(PlayerMenu.selectionAvailable(game, colossus, ActionType.COLOSSUS_REVENGE, List.of(wolf), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, colossus, ActionType.COLOSSUS_REVENGE, List.of(), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, colossus, ActionType.COLOSSUS_REVENGE,
+                List.of(wolf, villager), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, colossus, ActionType.COLOSSUS_REVENGE, List.of(villager), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, wolf, ActionType.COLOSSUS_REVENGE, List.of(colossus), token));
+        assertFalse(PlayerMenu.selectionAvailable(game, colossus, ActionType.COLOSSUS_REVENGE, List.of(wolf),
+                new ActionToken(token.sessionId(), token.revision() - 1)));
+        assertTrue(PlayerMenu.statusLore(game, colossus, "Pouvoirs nocturnes").stream()
+                .anyMatch(line -> line.startsWith("Temps restant :")));
+        assertEquals(List.of("Le village dort.", "Nuit 1"),
+                PlayerMenu.statusLore(game, villager, "Pouvoirs nocturnes"));
+    }
+
+    @Test
+    void villageRosterOnlyShowsThePuppetsPublicCardAfterItsBiteResistance() {
+        var game = officialRoleSession(RoleId.PUPPET_MASTER);
+        UUID puppet = new UUID(0, 1), wolf = new UUID(0, 2);
+        var participant = game.participants().get(puppet);
+        assertEquals(List.of("Vivant", "Connecté"),
+                PlayerMenu.participantLore(game, participant, false, ignored -> "Marionnettiste"));
+        for (int tick = 0; tick < 300
+                && !(game.phase() == GamePhase.NIGHT_ACTIONS && game.turn() == NightTurn.PACK); tick++) game.tick();
+        assertEquals(NightTurn.PACK, game.turn());
+        assertTrue(game.submit(wolf, ActionType.PACK_VOTE, List.of(puppet), game.token()));
+        for (int tick = 0; tick < 300 && game.canSpeak(puppet); tick++) game.tick();
+        assertTrue(participant.alive());
+        assertFalse(game.canSpeak(puppet));
+        assertEquals(List.of("Vivant", "Connecté", "Carte révélée : Marionnettiste",
+                        "Sans parole · vote et gestes conservés"),
+                PlayerMenu.participantLore(game, participant, false, ignored -> "Marionnettiste"));
+        assertEquals(List.of("Description", "Vous êtes vivant.",
+                        "Votre carte est révélée. Vous ne pouvez plus parler dans les chats de Nocturne.",
+                        "Vous conservez votre vote et vos gestes."),
+                PlayerMenu.roleLore(game, participant, "Description"));
+        assertTrue(PlayerMenu.participantLore(game, participant, true, ignored -> "Marionnettiste").stream()
+                .noneMatch(line -> line.contains("Carte révélée") || line.contains("Sans parole")));
+    }
+
+    @Test
+    void aCardConfirmationOnlyAcceptsTheCurrentActorsCurrentOptions() {
+        var game = thiefChoiceSession(false);
+        UUID thief = new UUID(0, 1), outsider = new UUID(0, 2);
+        ActionToken token = game.token();
+        assertEquals(java.util.Set.of(RoleId.SEER, RoleId.VILLAGER), java.util.Set.copyOf(game.roleChoices(thief)));
+        assertTrue(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.SEER, token));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, outsider, RoleId.SEER, token));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.WEREWOLF, token));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.SEER,
+                new ActionToken(UUID.randomUUID(), token.revision())));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.SEER,
+                new ActionToken(token.sessionId(), token.revision() - 1)));
+        assertEquals(List.of("Consultez les cartes proposées.", "Vous pouvez aussi passer."),
+                PlayerMenu.roleChoiceLore(game, thief));
+        assertTrue(PlayerMenu.statusLore(game, thief, GameController.phaseName(game.phase())).stream()
+                .anyMatch(line -> line.startsWith("Temps restant :")));
+        assertFalse(PlayerMenu.statusLore(game, outsider, GameController.phaseName(game.phase())).stream()
+                .anyMatch(line -> line.startsWith("Temps restant :")));
+        assertTrue(game.chooseRole(thief, RoleId.SEER, token));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.SEER, token));
+        assertFalse(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.VILLAGER, game.token()));
+    }
+
+    @Test
+    void mandatoryThiefCardsAreExplainedWithoutOfferingAnOptionalPass() {
+        var game = thiefChoiceSession(true);
+        UUID thief = new UUID(0, 1);
+        assertTrue(game.roleChoiceRequired(thief));
+        assertEquals(List.of("Les deux cartes sont des Loups.", "Vous devez prendre l’une de ces cartes."),
+                PlayerMenu.roleChoiceLore(game, thief));
+        assertTrue(PlayerMenu.roleChoiceAvailable(game, thief, RoleId.WEREWOLF, game.token()));
+        assertFalse(game.pass(thief, game.token()));
+        assertTrue(game.pendingRoleChoice(thief));
     }
 
     @Test
@@ -290,6 +547,47 @@ class GuiMenuTest {
     }
 
     @Test
+    void theJournalUsesActiveCampsAndNeverRevealsTheOriginalOrAnotherPlayersCard() {
+        var game = new GameSession(GameRules.defaults(), 8L);
+        UUID infected = new UUID(0, 1), converted = new UUID(0, 2), formerWolf = new UUID(0, 3);
+        game.join(infected, "Astre");
+        game.join(converted, "Neige");
+        game.join(formerWolf, "Lanterne");
+        var participants = game.participants();
+        participants.get(infected).assign(RoleId.SEER);
+        participants.get(infected).infect();
+        participants.get(infected).replaceRole(RoleId.WITCH);
+        participants.get(converted).assign(RoleId.WOLF_DOG);
+        participants.get(converted).joinWolves();
+        participants.get(formerWolf).assign(RoleId.WEREWOLF);
+        participants.get(formerWolf).replaceRole(RoleId.VILLAGER);
+        assertEquals(List.of("Description", "Vous êtes vivant.", "Potion de vie : disponible",
+                        "Potion de mort : disponible", "Votre meute : Neige"),
+                PlayerMenu.roleLore(game, participants.get(infected), "Description"));
+        assertEquals(List.of("Description", "Vous êtes vivant.", "Votre meute : Astre"),
+                PlayerMenu.roleLore(game, participants.get(converted), "Description"));
+        assertEquals(List.of("Description", "Vous êtes vivant."),
+                PlayerMenu.roleLore(game, participants.get(formerWolf), "Description"));
+        assertEquals(RoleId.SEER, participants.get(infected).initialRole());
+    }
+
+    @Test
+    void aBorrowedWitchPowerShowsItsPotionsWhileTheComedianKeepsItsCard() {
+        var game = new GameSession(GameRules.defaults(), 8L);
+        UUID id = new UUID(0, 1);
+        game.join(id, "Astre");
+        var comedian = game.participants().get(id);
+        comedian.assign(RoleId.COMEDIAN);
+        comedian.borrowPower(RoleId.WITCH, 2);
+        comedian.consumeLife();
+        assertEquals(List.of("Description", "Vous êtes vivant.", "Potion de vie : épuisée", "Potion de mort : disponible"),
+                PlayerMenu.roleLore(game, comedian, "Description"));
+        assertEquals(RoleId.COMEDIAN, comedian.role());
+        comedian.expireBorrowedPower(2);
+        assertEquals(List.of("Description", "Vous êtes vivant."), PlayerMenu.roleLore(game, comedian, "Description"));
+    }
+
+    @Test
     void journalTimerIsPrivateAtNightAndPublicAtTheElection() {
         GameSession game = new GameSession(GameRules.acceleratedDefaults(), 12L);
         UUID wolf = new UUID(0, 1), villager = new UUID(0, 2);
@@ -357,6 +655,43 @@ class GuiMenuTest {
         assertEquals(2, game.night());
         assertEquals(GamePhase.DAWN, game.phase());
         assertEquals("Spectateur", PlayerMenu.participantStatus(game, participant, false));
+    }
+
+    private static GameSession officialActionSession(RoleId role, ActionType action) {
+        var game = officialRoleSession(role);
+        UUID actor = new UUID(0, 1);
+        for (int tick = 0; tick < 300 && !game.availableActions(actor).contains(action); tick++) game.tick();
+        assertTrue(game.availableActions(actor).contains(action), "Le pouvoir doit être proposé à son détenteur.");
+        return game;
+    }
+
+    private static GameSession officialRoleSession(RoleId role) {
+        var game = new GameSession(GameRules.acceleratedDefaults().withRuleProfile(RuleProfile.THIERCELIEUX), 53L);
+        var fixed = new java.util.LinkedHashMap<UUID, RoleId>();
+        for (int index = 1; index <= 6; index++) {
+            UUID id = new UUID(0, index);
+            assertTrue(game.join(id, "Habitant " + index));
+            assertTrue(game.ready(id, true));
+            fixed.put(id, index == 1 ? role : index == 2 ? RoleId.WEREWOLF : RoleId.VILLAGER);
+        }
+        game.start(Map.of(role, 1, RoleId.WEREWOLF, 1, RoleId.VILLAGER, 4), fixed);
+        return game;
+    }
+
+    private static GameSession thiefChoiceSession(boolean mandatory) {
+        var game = new GameSession(GameRules.acceleratedDefaults().withRuleProfile(RuleProfile.THIERCELIEUX), 23L);
+        var fixed = new java.util.LinkedHashMap<UUID, RoleId>();
+        for (int index = 1; index <= 6; index++) {
+            UUID id = new UUID(0, index);
+            assertTrue(game.join(id, "Habitant " + index));
+            assertTrue(game.ready(id, true));
+            fixed.put(id, index == 1 ? RoleId.THIEF : index == 2 ? RoleId.WEREWOLF : RoleId.VILLAGER);
+        }
+        game.start(mandatory ? Map.of(RoleId.THIEF, 1, RoleId.WEREWOLF, 3, RoleId.VILLAGER, 4)
+                : Map.of(RoleId.THIEF, 1, RoleId.WEREWOLF, 1, RoleId.VILLAGER, 5, RoleId.SEER, 1), fixed);
+        for (int tick = 0; tick < 100 && !game.pendingRoleChoice(new UUID(0, 1)); tick++) game.tick();
+        assertTrue(game.pendingRoleChoice(new UUID(0, 1)));
+        return game;
     }
 
     private static GameSession seatingSession() {

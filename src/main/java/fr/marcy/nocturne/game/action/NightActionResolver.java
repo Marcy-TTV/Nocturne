@@ -11,8 +11,16 @@ public final class NightActionResolver {
             if (!causes.contains(cause)) throw new IllegalArgumentException("La cause principale doit être effective.");
         }
     }
-    public record Intentions(UUID packVictim,UUID whiteVictim,Set<UUID> protectedPlayers,
+    public record Intentions(UUID packVictim,UUID whiteVictim,UUID bigBadVictim,UUID colossusVictim,Set<UUID> protectedPlayers,
                              Set<UUID> savedPlayers,Set<UUID> poisonedPlayers) {
+        public Intentions(UUID packVictim, UUID whiteVictim, Set<UUID> protectedPlayers,
+                          Set<UUID> savedPlayers, Set<UUID> poisonedPlayers) {
+            this(packVictim, whiteVictim, null, null, protectedPlayers, savedPlayers, poisonedPlayers);
+        }
+        public Intentions(UUID packVictim, UUID whiteVictim, UUID bigBadVictim, Set<UUID> protectedPlayers,
+                          Set<UUID> savedPlayers, Set<UUID> poisonedPlayers) {
+            this(packVictim, whiteVictim, bigBadVictim, null, protectedPlayers, savedPlayers, poisonedPlayers);
+        }
         public Intentions { protectedPlayers=Set.copyOf(protectedPlayers);savedPlayers=Set.copyOf(savedPlayers);poisonedPlayers=Set.copyOf(poisonedPlayers); }
     }
     public List<Death> resolve(Intentions intentions,Set<UUID> alive){
@@ -36,6 +44,14 @@ public final class NightActionResolver {
         UUID whiteWolf = intentions.whiteVictim();
         if (whiteWolf != null && alive.contains(whiteWolf) && !intentions.protectedPlayers().contains(whiteWolf)) {
             causes.computeIfAbsent(whiteWolf, unused -> EnumSet.noneOf(DeathCause.class)).add(DeathCause.WHITE_WOLF);
+        }
+        UUID bigBadWolf = intentions.bigBadVictim();
+        if (bigBadWolf != null && alive.contains(bigBadWolf) && !intentions.protectedPlayers().contains(bigBadWolf)) {
+            causes.computeIfAbsent(bigBadWolf, unused -> EnumSet.noneOf(DeathCause.class)).add(DeathCause.BIG_BAD_WOLF);
+        }
+        UUID colossus = intentions.colossusVictim();
+        if (colossus != null && alive.contains(colossus)) {
+            causes.computeIfAbsent(colossus, unused -> EnumSet.noneOf(DeathCause.class)).add(DeathCause.COLOSSUS);
         }
         for (UUID poisoned : intentions.poisonedPlayers()) {
             if (alive.contains(poisoned)) causes.computeIfAbsent(poisoned,

@@ -47,6 +47,76 @@ class GameChatTest {
     }
 
     @Test
+    void packChatFollowsTheActiveCampAfterInfectionAndCardReplacement() {
+        var infected = new Participant(UUID.randomUUID(), "Infecté");
+        infected.assign(RoleId.SEER);
+        assertFalse(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, infected));
+        infected.infect();
+        assertTrue(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, infected));
+        infected.replaceRole(RoleId.WITCH);
+        assertTrue(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, infected));
+        assertEquals(RoleId.SEER, infected.initialRole());
+        infected.connected(false);
+        assertFalse(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, infected));
+        infected.connected(true);
+        infected.die();
+        assertFalse(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, infected));
+    }
+
+    @Test
+    void wolfDogOnlyJoinsPackChatAfterItsPrivateCampChoice() {
+        var dog = new Participant(UUID.randomUUID(), "Chien-Loup");
+        dog.assign(RoleId.WOLF_DOG);
+        assertFalse(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, dog));
+        dog.joinWolves();
+        assertTrue(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, dog));
+        assertFalse(GameListener.packChat(GamePhase.DAY_DISCUSSION, NightTurn.PACK, dog));
+        assertFalse(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.SEER, dog));
+        assertEquals(RoleId.WOLF_DOG, dog.role());
+    }
+
+    @Test
+    void aRevealedPuppetCannotSendManagedChatButKeepsItsVoteAndHearsWhispers() {
+        var game = silencedPuppetSession();
+        UUID puppet = new UUID(0, 1);
+        var participant = game.participants().get(puppet);
+        assertTrue(participant.alive());
+        assertEquals(java.util.Optional.of(RoleId.PUPPET_MASTER), game.revealedRole(puppet));
+        assertFalse(GameListener.canSendManagedChat(game, puppet));
+        assertTrue(GameListener.canSendManagedChat(game, new UUID(0, 3)));
+        assertTrue(GameListener.canHearWhisper(participant,
+                new Location(null, 0, 65, 0), new Location(null, 1, 65, 0)));
+
+        until(game, current -> current.phase() == GamePhase.DAY_VOTE);
+        assertTrue(game.availableActions(puppet).contains(ActionType.VOTE));
+        assertFalse(GameListener.canSendManagedChat(game, puppet));
+        game.disconnect(puppet);
+        assertTrue(game.join(puppet, "Marionnettiste"));
+        assertTrue(participant.connected());
+        assertFalse(GameListener.canSendManagedChat(game, puppet));
+
+        participant.infect();
+        assertTrue(GameListener.packChat(GamePhase.NIGHT_ACTIONS, NightTurn.PACK, participant));
+        assertFalse(GameListener.canSendManagedChat(game, puppet), "Le chat de meute est aussi soumis au mutisme.");
+        participant.die();
+        assertTrue(GameListener.spectatorChat(game, puppet));
+        assertTrue(GameListener.canSendManagedChat(game, puppet));
+        assertFalse(GameListener.canHearWhisper(participant,
+                new Location(null, 0, 65, 0), new Location(null, 1, 65, 0)));
+    }
+
+    @Test
+    void managedChatDoesNotAddARestrictionBeforeTheGameStarts() {
+        var game = new GameSession(GameRules.acceleratedDefaults()
+                .withRuleProfile(RuleProfile.THIERCELIEUX), 9042L);
+        UUID puppet = new UUID(0, 1);
+        assertTrue(GameListener.canSendManagedChat(game, puppet));
+        assertTrue(game.join(puppet, "Marionnettiste"));
+        game.participants().get(puppet).assign(RoleId.PUPPET_MASTER);
+        assertTrue(GameListener.canSendManagedChat(game, puppet));
+    }
+
+    @Test
     void aConcealedRustDeathCannotSendOrReceiveSpectatorChatBeforeDawn() {
         var game = new GameSession(GameRules.acceleratedDefaults()
                 .withRuleProfile(RuleProfile.THIERCELIEUX), 9041L);
@@ -79,6 +149,25 @@ class GameChatTest {
         assertTrue(GameListener.spectatorChat(game, rustedWolf));
         assertTrue(GameListener.spectatorChat(game, knight));
         assertFalse(GameListener.spectatorChat(game, otherWolf));
+    }
+
+    private static GameSession silencedPuppetSession() {
+        var game = new GameSession(GameRules.acceleratedDefaults()
+                .withRuleProfile(RuleProfile.THIERCELIEUX), 9043L);
+        var fixed = new java.util.LinkedHashMap<UUID, RoleId>();
+        UUID puppet = new UUID(0, 1), wolf = new UUID(0, 2);
+        for (int index = 1; index <= 6; index++) {
+            UUID id = new UUID(0, index);
+            assertTrue(game.join(id, "Habitant " + index));
+            assertTrue(game.ready(id, true));
+            fixed.put(id, index == 1 ? RoleId.PUPPET_MASTER : index == 2 ? RoleId.WEREWOLF : RoleId.VILLAGER);
+        }
+        game.start(Map.of(RoleId.PUPPET_MASTER, 1, RoleId.WEREWOLF, 1, RoleId.VILLAGER, 4), fixed);
+        until(game, current -> current.phase() == GamePhase.NIGHT_ACTIONS && current.turn() == NightTurn.PACK);
+        assertTrue(game.submit(wolf, ActionType.PACK_VOTE, List.of(puppet), game.token()));
+        until(game, current -> current.phase() == GamePhase.DAWN);
+        assertFalse(game.canSpeak(puppet));
+        return game;
     }
 
     private static void until(GameSession game, Predicate<GameSession> condition) {

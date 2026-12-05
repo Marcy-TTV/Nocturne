@@ -4,6 +4,7 @@ import fr.marcy.nocturne.config.ConfigService;
 import fr.marcy.nocturne.config.ConfigService.RoleComposition;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.RuleProfile;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.presentation.MessageService;
@@ -357,16 +358,10 @@ public final class AdminMenu {
 
     private void timers(Player player) {
         GuiMenu menu = back(player, "Durées", () -> gameSettings(player));
-        boolean officialProfile = config.ruleProfile() == RuleProfile.THIERCELIEUX;
         String[] keys = timerKeys(config.ruleProfile()).toArray(String[]::new);
-        String[] labels = officialProfile
-                ? new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Renard", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Électorat du Bouc", "Fin de partie"}
-                : new String[]{"Attribution", "Transition nocturne", "Cupidon", "Salvateur", "Voyante", "Meute", "Loup Blanc", "Sorcière", "Corbeau", "Aube", "Élection", "Discussion", "Vote du village", "Départage", "Chasseur", "Succession", "Fin de partie"};
-        int[] defaults = officialProfile
-                ? new int[]{12, 8, 15, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 25, 20}
-                : new int[]{12, 8, 15, 15, 15, 30, 15, 20, 15, 8, 45, 120, 75, 20, 15, 15, 20};
+        var defaults = GameRules.defaults();
         for (int i = 0; i < keys.length; i++) {
-            String key = keys[i]; String label = labels[i]; String configKey = key.equals("HUNTER") ? "shoot" : key.toLowerCase(java.util.Locale.ROOT).replace('_', '-'); int fallback = defaults[i];
+            String key = keys[i]; String label = timerLabel(key); String configKey = timerConfigKey(key); int fallback = defaults.duration(configKey);
             boolean discussion = key.equals("DAY_DISCUSSION");
             boolean vote = key.equals("DAY_VOTE") || key.equals("MAYOR_ELECTION");
             boolean transition = List.of("ROLE_REVEAL", "NIGHT_TRANSITION", "DAWN", "GAME_END").contains(key);
@@ -375,7 +370,7 @@ public final class AdminMenu {
             int step = discussion || vote ? 5 : 1;
             int value = config.integer("timers." + configKey, fallback);
             int displaySlot = i;
-            menu.button(displaySlot, Material.CLOCK, labels[i] + " : " + value + " s", List.of("Gauche + · droite −", "Maj. + clic : curseur"), event -> {
+            menu.button(displaySlot, Material.CLOCK, label + " : " + value + " s", List.of("Gauche + · droite −", "Maj. + clic : curseur"), event -> {
                 if (!editable(player) || (!event.isLeftClick() && !event.isRightClick())) return;
                 if (event.isShiftClick()) {
                     UUID sessionId = game.session().sessionId();
@@ -397,10 +392,39 @@ public final class AdminMenu {
                 "WHITE_WOLF", "WITCH", "RAVEN", "DAWN", "MAYOR_ELECTION", "DAY_DISCUSSION", "DAY_VOTE",
                 "TIE_BREAK", "HUNTER", "SUCCESSOR", "GAME_END"));
         if (profile == RuleProfile.THIERCELIEUX) {
+            keys.addAll(2, List.of("THIEF", "COMEDIAN", "WOLF_DOG", "WILD_CHILD"));
+            keys.add(keys.indexOf("COMEDIAN") + 1, "SAVANT_MONKEY");
             keys.add(keys.indexOf("SEER") + 1, "FOX");
-            keys.add(keys.size() - 1, "SCAPEGOAT");
+            keys.addAll(keys.indexOf("PACK") + 1, List.of("BIG_BAD_WOLF", "INFECTED_WOLF"));
+            keys.add(keys.indexOf("WITCH"), "POWERFUL_WOLF_MOTHER");
+            keys.add(keys.indexOf("WITCH") + 1, "COLOSSUS");
+            keys.add(keys.indexOf("RAVEN"), "FLUTE_PLAYER");
+            keys.addAll(keys.size() - 1, List.of("SCAPEGOAT", "SERVANT"));
         }
         return List.copyOf(keys);
+    }
+
+    static String timerConfigKey(String key) {
+        return key.equals("HUNTER") ? "shoot" : key.toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+    }
+
+    static String timerLabel(String key) {
+        return switch (key) {
+            case "ROLE_REVEAL" -> "Attribution"; case "NIGHT_TRANSITION" -> "Transition nocturne";
+            case "THIEF" -> "Voleur"; case "COMEDIAN" -> "Comédien";
+            case "SAVANT_MONKEY" -> "Singe Savant";
+            case "WOLF_DOG" -> "Chien-Loup"; case "WILD_CHILD" -> "Enfant Sauvage";
+            case "CUPID" -> "Cupidon"; case "GUARD" -> "Salvateur"; case "SEER" -> "Voyante";
+            case "FOX" -> "Renard"; case "PACK" -> "Meute"; case "BIG_BAD_WOLF" -> "Grand-Méchant-Loup";
+            case "INFECTED_WOLF" -> "Infection"; case "WHITE_WOLF" -> "Loup Blanc";
+            case "POWERFUL_WOLF_MOTHER" -> "Puissante Mère des Loups"; case "COLOSSUS" -> "Colosse";
+            case "WITCH" -> "Sorcière"; case "FLUTE_PLAYER" -> "Joueur de Flûte"; case "RAVEN" -> "Corbeau";
+            case "DAWN" -> "Aube"; case "MAYOR_ELECTION" -> "Élection";
+            case "DAY_DISCUSSION" -> "Discussion"; case "DAY_VOTE" -> "Vote du village";
+            case "TIE_BREAK" -> "Départage"; case "HUNTER" -> "Chasseur"; case "SUCCESSOR" -> "Succession";
+            case "SCAPEGOAT" -> "Électorat du Bouc"; case "SERVANT" -> "Servante"; case "GAME_END" -> "Fin de partie";
+            default -> throw new IllegalArgumentException("Durée inconnue : " + key);
+        };
     }
 
     private void toggle(GuiMenu menu, Player player, int slot, String key, String label, boolean fallback, Runnable reopen) {

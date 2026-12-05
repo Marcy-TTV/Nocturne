@@ -122,6 +122,10 @@ public final class StatsService {
         GameResult result = session.result();
         if (result == null || result.outcome() == GameResult.Outcome.FORCED || !recorded.add(session.sessionId())) return;
         String finishedAt = Instant.now().toString();
+        boolean individualOutcome = switch (result.outcome()) {
+            case WHITE_WOLF, LOVERS, ANGEL, FLUTE_PLAYER, ABOMINABLE_SECTARIAN -> true;
+            default -> false;
+        };
         for (Participant participant : session.participants().values()) {
             UUID id = participant.id(); increment(id, "played");
             stats.set("players." + id + ".last-name", participant.name());
@@ -131,7 +135,7 @@ public final class StatsService {
             if ((teamWin || individualWin) && !awarded) increment(id, "wins");
             if (teamWin && result.outcome() == GameResult.Outcome.VILLAGE) increment(id, "village-wins");
             if (teamWin && result.outcome() == GameResult.Outcome.WOLVES) increment(id, "wolf-wins");
-            if (!awarded && (individualWin || teamWin && (result.outcome() == GameResult.Outcome.WHITE_WOLF || result.outcome() == GameResult.Outcome.LOVERS))) increment(id, "individual-wins");
+            if (!awarded && (individualWin || teamWin && individualOutcome)) increment(id, "individual-wins");
             if (participant.role() != null) {
                 recordRole(id, participant.role(), teamWin || individualWin);
                 String recent = "players." + id + ".recent";

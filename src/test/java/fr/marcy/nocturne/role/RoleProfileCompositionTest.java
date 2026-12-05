@@ -22,7 +22,11 @@ class RoleProfileCompositionTest {
     private static final List<RoleId> PLAYABLE_V10_ROLES = List.of(
             RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.REVEALED_VILLAGER,
             RoleId.TWO_SISTERS, RoleId.THREE_BROTHERS, RoleId.FOX, RoleId.BEAR_TAMER,
-            RoleId.RUSTY_SWORD_KNIGHT);
+            RoleId.RUSTY_SWORD_KNIGHT, RoleId.THIEF, RoleId.COMEDIAN, RoleId.WOLF_DOG,
+            RoleId.WILD_CHILD, RoleId.INFECTED_WOLF, RoleId.DEVOTED_SERVANT,
+            RoleId.BIG_BAD_WOLF, RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN,
+            RoleId.FLUTE_PLAYER, RoleId.STUTTERING_JUDGE, RoleId.COLOSSUS,
+            RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER);
     private final RoleAssignmentService classic = new RoleAssignmentService();
     private final RoleAssignmentService official = new RoleAssignmentService(RuleProfile.THIERCELIEUX);
 
@@ -31,7 +35,7 @@ class RoleProfileCompositionTest {
         var thiercelieux = new RoleRegistry(RuleProfile.THIERCELIEUX);
         assertEquals(RuleProfile.CLASSIC, legacy.profile());
         assertEquals(10, legacy.all().size());
-        assertEquals(17, thiercelieux.all().size());
+        assertEquals(32, thiercelieux.all().size());
         assertTrue(legacy.playable(RoleId.RAVEN));
         assertTrue(thiercelieux.supports(RoleId.RAVEN));
         assertFalse(thiercelieux.playable(RoleId.RAVEN)); // Official buildings are not implemented yet.
@@ -62,7 +66,12 @@ class RoleProfileCompositionTest {
                 case THREE_BROTHERS -> 3;
                 default -> 1;
             };
-            var counts = Map.of(RoleId.WEREWOLF, 1, role, amount, RoleId.VILLAGER, 5 - amount);
+            var counts = switch (role) {
+                case THIEF -> Map.of(RoleId.WEREWOLF, 1, RoleId.THIEF, 1, RoleId.VILLAGER, 6);
+                case COMEDIAN -> Map.of(RoleId.WEREWOLF, 1, RoleId.COMEDIAN, 1, RoleId.SEER, 1,
+                        RoleId.WITCH, 1, RoleId.GUARD, 1, RoleId.VILLAGER, 4);
+                default -> Map.of(RoleId.WEREWOLF, 1, role, amount, RoleId.VILLAGER, 5 - amount);
+            };
             var officialErrors = official.validate(counts, 6, 6);
             if (PLAYABLE_V10_ROLES.contains(role)) assertTrue(officialErrors.isEmpty(), role::name);
             else assertTrue(officialErrors.stream().anyMatch(error -> error.contains("pas encore disponible")), role::name);
@@ -168,6 +177,33 @@ class RoleProfileCompositionTest {
             pinned.forEach((player, role) -> assertEquals(role, assigned.get(player)));
             counts.forEach((role, count) -> assertEquals(count.longValue(),
                     assigned.values().stream().filter(role::equals).count()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> classic.assign(players, counts, 781, pinned));
+    }
+
+    @Test void lotThreeAssignmentRetainsTransformingPlayersAndBothReserves() {
+        var players = players(12);
+        var counts = new EnumMap<RoleId, Integer>(RoleId.class);
+        counts.putAll(Map.of(RoleId.WEREWOLF, 2, RoleId.THIEF, 1, RoleId.COMEDIAN, 1,
+                RoleId.WOLF_DOG, 1, RoleId.WILD_CHILD, 1, RoleId.INFECTED_WOLF, 1,
+                RoleId.DEVOTED_SERVANT, 1, RoleId.SEER, 1, RoleId.WITCH, 1, RoleId.GUARD, 1));
+        counts.put(RoleId.FOX, 1);
+        counts.put(RoleId.VILLAGER, 5);
+        var pinned = Map.of(players.get(0), RoleId.THIEF, players.get(1), RoleId.COMEDIAN,
+                players.get(2), RoleId.WOLF_DOG, players.get(3), RoleId.WILD_CHILD,
+                players.get(4), RoleId.INFECTED_WOLF, players.get(5), RoleId.DEVOTED_SERVANT);
+        assertTrue(official.validate(counts, 12, 6).isEmpty());
+        for (long seed : new long[]{0, 781, Long.MIN_VALUE}) {
+            var deal = official.deal(players, counts, seed, pinned, false);
+            assertEquals(deal, official.deal(players, counts, seed, pinned, false));
+            assertEquals(12, deal.assignment().size());
+            assertEquals(2, deal.thiefReserve().size());
+            assertEquals(3, deal.actorReserve().size());
+            pinned.forEach((player, role) -> assertEquals(role, deal.assignment().get(player)));
+            counts.forEach((role, count) -> assertEquals(count.longValue(),
+                    deal.assignment().values().stream().filter(role::equals).count()
+                            + deal.thiefReserve().stream().filter(role::equals).count()
+                            + deal.actorReserve().stream().filter(role::equals).count()));
         }
         assertThrows(IllegalArgumentException.class, () -> classic.assign(players, counts, 781, pinned));
     }

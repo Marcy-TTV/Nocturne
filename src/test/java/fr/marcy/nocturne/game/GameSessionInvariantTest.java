@@ -39,9 +39,10 @@ class GameSessionInvariantTest {
                 }
             }
         }
-        EnumSet<ActionType> classicActions = EnumSet.allOf(ActionType.class);
-        classicActions.remove(ActionType.ELECTORATE);
-        classicActions.remove(ActionType.FOX_SNIFF);
+        EnumSet<ActionType> classicActions = EnumSet.of(ActionType.VOTE, ActionType.CUPID,
+                ActionType.PROTECT, ActionType.INSPECT, ActionType.PACK_VOTE, ActionType.WHITE_KILL,
+                ActionType.HEAL, ActionType.POISON, ActionType.RAVEN, ActionType.SHOOT,
+                ActionType.SUCCESSOR, ActionType.REPRIEVE, ActionType.DEFY_RAVEN);
         assertEquals(classicActions, exercised);
         assertTrue(observed.containsAll(Set.of("disconnect", "reconnect", "death", "return-lobby", "tribunal-finalists")));
     }

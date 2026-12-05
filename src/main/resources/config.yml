@@ -35,13 +35,24 @@ resource-pack:
 timers:
   role-reveal: 12
   night-transition: 8
+  # Choix V10 : délais bornés de 5 à 60 secondes ; seuls les rôles présents sont appelés.
+  thief: 20
+  comedian: 20
+  savant-monkey: 20
+  wolf-dog: 15
+  wild-child: 20
   cupid: 15
   guard: 15
   seer: 15
   fox: 15
   pack: 30
+  big-bad-wolf: 15
+  infected-wolf: 15
+  powerful-wolf-mother: 15
   white-wolf: 15
   witch: 20
+  colossus: 15
+  flute-player: 20
   raven: 15
   dawn: 8
   mayor-election: 45
@@ -52,4 +63,5 @@ timers:
   successor: 15
   # Choix du Bouc émissaire : sans réponse, tous les survivants gardent leur vote.
   scapegoat: 25
+  servant: 15
   game-end: 20

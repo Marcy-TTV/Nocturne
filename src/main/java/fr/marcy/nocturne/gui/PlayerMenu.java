@@ -61,6 +61,11 @@ public final class PlayerMenu {
         boolean lobby();
         boolean packLoaded(Player player);
         boolean submit(Player player, ActionType action, List<UUID> targets, ActionToken token);
+        default boolean chooseRole(Player player, RoleId role, ActionToken token) {
+            boolean accepted = session().chooseRole(player.getUniqueId(), role, token);
+            flush();
+            return accepted;
+        }
         void flush();
         default boolean practice() { return false; }
         default boolean clientBot(Player player) { return false; }
@@ -123,6 +128,10 @@ public final class PlayerMenu {
         boolean hasLivingRole = participant != null && participant.alive() && participant.role() != null;
         if (showingResults(game)) {
             menu.button(13, accent(GuiMenu.item(Material.WRITTEN_BOOK, "Bilan", List.of())), e -> results(player));
+        } else if (game.pendingRoleChoice(id)) {
+            ActionToken token = game.token();
+            menu.button(13, accent(GuiMenu.item(Material.BOOK, "Choisir une carte", roleChoiceLore(game, id))),
+                    e -> roleChoices(player, game, token)).botControl("actions", 13);
         } else if (!available.isEmpty()) {
             journalAction(player, game, menu, available);
         } else if (!hasLivingRole) {
@@ -167,8 +176,13 @@ public final class PlayerMenu {
         Participant participant = game.participants().get(id);
         if (participant == null || !participant.alive() || participant.role() == null) return;
         var menu = controller.inventory(27, "Mon rôle");
-        menu.button(13, roleItem(player, participant, roleLore(game, participant,
-                controller.messages().roleDescription(participant.role())), controller.messages().roleName(participant.role())), null);
+        var lore = roleLore(game, participant, controller.messages().roleDescription(participant.role()));
+        RoleId power = participant.powerRole();
+        if (power != null && power != participant.role()) {
+            lore.add("Pouvoir emprunté : " + controller.messages().roleName(power));
+            lore.add(controller.messages().roleDescription(power));
+        }
+        menu.button(13, roleItem(player, participant, lore, controller.messages().roleName(participant.role())), null);
         int noteCount = game.nightClues(id).size();
         if (noteCount > 0) menu.button(16, Material.WRITTEN_BOOK, "Carnet nocturne",
                 List.of(noteCount == 1 ? "1 note privée" : noteCount + " notes privées"), e -> openClues(player, game, 0));
@@ -476,15 +490,19 @@ public final class PlayerMenu {
         List<String> lore = new ArrayList<>();
         lore.add(description);
         lore.add(player.alive() ? "Vous êtes vivant." : "Vous êtes spectateur.");
-        if (player.role() == RoleId.WITCH) {
+        if (player.alive() && !game.canSpeak(player.id())) {
+            lore.add("Votre carte est révélée. Vous ne pouvez plus parler dans les chats de Nocturne.");
+            lore.add("Vous conservez votre vote et vos gestes.");
+        }
+        if (player.powerRole() == RoleId.WITCH) {
             lore.add("Potion de vie : " + (player.lifePotion() ? "disponible" : "épuisée"));
             lore.add("Potion de mort : " + (player.deathPotion() ? "disponible" : "épuisée"));
         }
         if (player.lover() != null) lore.add("Votre partenaire : " + game.name(player.lover()));
-        if (player.role().isWolf()) {
-            // The role reveal already names every wolf to the pack, without distinguishing the White Wolf.
+        if (player.wolfAligned()) {
+            // Only the active pack is shared; neither original cards nor special wolf identities are exposed.
             var allies = game.participants().values().stream()
-                    .filter(other -> !other.id().equals(player.id()) && other.role() != null && other.role().isWolf())
+                    .filter(other -> !other.id().equals(player.id()) && other.wolfAligned())
                     .map(Participant::name).toList();
             if (!allies.isEmpty()) lore.add("Votre meute : " + String.join(", ", allies));
         }
@@ -507,8 +525,8 @@ public final class PlayerMenu {
         GuiMenu menu = controller.inventory(36, "Le village"); int slot = 0;
         GameSession game = controller.session();
         for (Participant participant : game.participants().values()) {
-            String status = participantStatus(game, participant, controller.lobby());
-            menu.button(slot++, head(participant.id(), participant.name(), List.of(status, participant.connected() ? "Connecté" : "Emplacement réservé")), null);
+            menu.button(slot++, head(participant.id(), participant.name(),
+                    participantLore(game, participant, controller.lobby(), controller.messages()::roleName)), null);
         }
         menu.button(27, Material.ARROW, "Retour", List.of(), e -> open(player));
 
@@ -517,6 +535,19 @@ public final class PlayerMenu {
     static String participantStatus(GameSession game, Participant participant, boolean lobby) {
         if (lobby) return participant.ready() ? "Prêt" : "En préparation";
         return game.publiclyAlive(participant.id()) ? "Vivant" : "Spectateur";
+    }
+
+    static List<String> participantLore(GameSession game, Participant participant, boolean lobby,
+                                        java.util.function.Function<RoleId, String> roleName) {
+        var lore = new ArrayList<>(List.of(participantStatus(game, participant, lobby),
+                participant.connected() ? "Connecté" : "Emplacement réservé"));
+        if (!lobby) game.revealedRole(participant.id()).ifPresent(role -> {
+            lore.add("Carte révélée : " + roleName.apply(role));
+            if (role == RoleId.PUPPET_MASTER && game.publiclyAlive(participant.id())) {
+                lore.add("Sans parole · vote et gestes conservés");
+            }
+        });
+        return List.copyOf(lore);
     }
     public void rules(Player player) {
         GuiMenu menu = controller.inventory(27, "Les règles de Nocturne");
@@ -624,6 +655,10 @@ public final class PlayerMenu {
         UUID actor = player.getUniqueId();
         var available = game.availableActions(actor);
         ActionToken token = game.token();
+        if (game.pendingRoleChoice(actor)) {
+            roleChoices(player, game, token);
+            return;
+        }
         boolean worker = controller.clientBot(player);
         var menu = controller.inventory(27, worker ? "Votre tour — " + controller.phaseName() : "Votre action")
                 .phaseBound().botView("actions");
@@ -643,7 +678,8 @@ public final class PlayerMenu {
             }
         } else if (!available.contains(ActionType.REPRIEVE)) {
             int pass = worker ? 22 : 26;
-            menu.button(pass, Material.GRAY_DYE, available.stream().anyMatch(PlayerMenu::isBallot) ? "S’abstenir" : "Passer",
+            menu.button(pass, Material.GRAY_DYE, available.contains(ActionType.MONKEY_INSPECT)
+                            ? "Arrêter les inspections" : available.stream().anyMatch(PlayerMenu::isBallot) ? "S’abstenir" : "Passer",
                     List.of(), e -> {
                         if (controller.current(game, token)) controller.pass(player, token);
                     }).botControl("pass", pass);
@@ -651,6 +687,83 @@ public final class PlayerMenu {
         contextNotice(player, game, menu, 24);
         menu.button(worker ? 26 : 18, Material.ARROW, "Retour", List.of(), e -> open(player));
         menu.open(player);
+    }
+
+    private void roleChoices(Player player, GameSession game, ActionToken token) {
+        UUID actor = player.getUniqueId();
+        if (!controller.current(game, token) || !game.pendingRoleChoice(actor)) return;
+        var choices = game.roleChoices(actor);
+        var menu = controller.inventory(27, "Choisir une carte").phaseBound().botView("role-choices");
+        int slot = choices.size() == 1 ? 13 : 11;
+        int step = choices.size() == 2 ? 4 : 2;
+        for (RoleId role : choices) {
+            var item = illustratedItem(player, GuiMenu.item(RolePresentation.icon(role),
+                    controller.messages().roleName(role), List.of(controller.messages().roleDescription(role))),
+                    role.name().toLowerCase(java.util.Locale.ROOT));
+            menu.button(slot, item, e -> confirmRoleChoice(player, game, token, role));
+            slot += step;
+        }
+        if (!game.roleChoiceRequired(actor)) {
+            boolean thief = game.participants().get(actor).role() == RoleId.THIEF;
+            menu.button(26, Material.GRAY_DYE, thief ? "Conserver ma carte" : "Passer", List.of(), e -> {
+                if (controller.current(game, token) && game.pendingRoleChoice(actor) && !game.roleChoiceRequired(actor)) {
+                    controller.pass(player, token);
+                }
+            });
+        }
+        menu.button(18, Material.ARROW, "Retour", roleChoiceLore(game, actor), e -> open(player));
+        menu.open(player);
+    }
+
+    static List<String> roleChoiceLore(GameSession game, UUID actor) {
+        return game.roleChoiceRequired(actor)
+                ? List.of("Les deux cartes sont des Loups.", "Vous devez prendre l’une de ces cartes.")
+                : List.of("Consultez les cartes proposées.", "Vous pouvez aussi passer.");
+    }
+
+    static boolean roleChoiceAvailable(GameSession game, UUID actor, RoleId role, ActionToken token) {
+        return game.token().equals(token) && game.pendingRoleChoice(actor) && game.roleChoices(actor).contains(role);
+    }
+
+    private void confirmRoleChoice(Player player, GameSession game, ActionToken token, RoleId role) {
+        UUID actor = player.getUniqueId();
+        if (!controller.current(game, token) || !roleChoiceAvailable(game, actor, role, token)) return;
+        String name = controller.messages().roleName(role);
+        String decision = game.participants().get(actor).role() == RoleId.COMEDIAN
+                ? "Emprunter le pouvoir de " + name + " jusqu’au début de la prochaine nuit."
+                : "Prendre la carte de " + name + ".";
+        JavaPlugin plugin = controller.dialogPlugin();
+        if (!controller.clientBot(player) && plugin != null) {
+            closeActionDialog(player);
+            player.closeInventory();
+            UUID ticket = UUID.randomUUID();
+            actionDialogs.put(actor, ticket);
+            Consumer<Player> back = viewer -> roleChoices(viewer, game, token);
+            var cancel = dialogButton(plugin, actor, ticket, "Annuler", back);
+            var exit = dialogButton(plugin, actor, ticket, "Retour", back);
+            var accept = dialogButton(plugin, actor, ticket, "Confirmer",
+                    viewer -> submitRoleChoice(viewer, game, token, role));
+            var base = DialogBase.builder(Component.text("Choisir " + name + " ?"))
+                    .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.CLOSE)
+                    .body(List.of(DialogBody.plainMessage(Component.text(decision)))).build();
+            var type = DialogType.multiAction(List.of(cancel, accept)).columns(2).exitAction(exit).build();
+            player.showDialog(Dialog.create(builder -> builder.empty().base(base).type(type)));
+            return;
+        }
+        var menu = controller.inventory(27, "Confirmer votre carte").phaseBound();
+        menu.button(11, Material.LIME_DYE, "Confirmer : " + name, List.of(decision),
+                e -> submitRoleChoice(player, game, token, role));
+        menu.button(15, Material.RED_DYE, "Annuler", List.of(), e -> roleChoices(player, game, token));
+        menu.open(player);
+    }
+
+    private void submitRoleChoice(Player player, GameSession game, ActionToken token, RoleId role) {
+        if (!controller.current(game, token) || !roleChoiceAvailable(game, player.getUniqueId(), role, token)) return;
+        player.closeInventory();
+        if (controller.chooseRole(player, role, token) && controller.current(game, token)
+                && (game.pendingRoleChoice(player.getUniqueId()) || !game.availableActions(player.getUniqueId()).isEmpty())) {
+            actions(player);
+        }
     }
 
     private void openAction(Player player, GameSession game, ActionToken token, ActionType action) {
@@ -670,7 +783,7 @@ public final class PlayerMenu {
                             "Le Corbeau pèse ensuite sur le classement."), null);
         } else if (game.turn() == NightTurn.WITCH && game.packAttackWarded()) {
             Participant actor = game.participants().get(player.getUniqueId());
-            if (actor != null && actor.alive() && actor.role() == RoleId.WITCH) {
+            if (actor != null && actor.alive() && actor.powerRole() == RoleId.WITCH) {
                 menu.button(slot, Material.SHIELD, "Attaque repoussée",
                         List.of(game.name(game.wolfVictim()) + " est sous protection."), null);
             }
@@ -722,6 +835,19 @@ public final class PlayerMenu {
             case SUCCESSOR -> List.of("Transmettez votre insigne.");
             case REPRIEVE -> List.of("Épargnez une personne si elle est condamnée.");
             case DEFY_RAVEN -> List.of("Annulez le présage en renonçant à votre vote.");
+            case WOLF_JOIN -> List.of("Rejoignez définitivement la meute.");
+            case WOLF_STAY -> List.of("Restez définitivement dans le camp du Village.");
+            case MODEL -> List.of("Si votre modèle disparaît, vous rejoindrez la meute.");
+            case INFECT -> List.of("Remplacez la morsure de la meute par une infection.", "Ce pouvoir ne sert qu’une fois.");
+            case SERVE -> List.of("Prenez la carte cachée du condamné.", "Vous découvrez votre nouvelle carte après ce choix.");
+            case BIG_BAD_WOLF -> List.of("Dévorez une autre personne hors de la meute.");
+            case CHARM -> List.of("Choisissez une ou deux nouvelles personnes à charmer.", "Elles conservent leurs pouvoirs.");
+            case SECOND_VOTE -> List.of("Prévoyez un second scrutin après les suites du premier verdict.", "Ce pouvoir ne sert qu’une fois.");
+            case COLOSSUS_REVENGE -> List.of("Choisissez un membre de la meute.", "Votre cible reste secrète pour le Village.");
+            case MONKEY_INSPECT -> List.of("Après chaque carte du Village, poursuivez ou arrêtez.",
+                    "Un Loup découvert vous élimine immédiatement.", "Une seule nuit dans la partie.");
+            case MOTHER_SUPPRESS -> List.of("Désignez secrètement une personne.",
+                    "Si elle appartient au Village, elle perd ses pouvoirs.", "Sa carte ne vous est pas révélée.");
         };
     }
 
@@ -753,6 +879,12 @@ public final class PlayerMenu {
             else open(player);
         }).botControl("back", back);
         if (!worker) targetControls(player, game, token, action, selected, menu);
+        if (action == ActionType.CHARM && selected.size() == 1) {
+            int confirmSlot = worker ? 32 : 29;
+            menu.button(confirmSlot, Material.LIME_DYE, "Charmer 1 personne",
+                    List.of("Confirmez ce choix ou choisissez une seconde personne."),
+                    event -> confirm(player, game, token, action, selected)).botControl("confirm", confirmSlot);
+        }
         menu.open(player);
     }
 
@@ -790,11 +922,12 @@ public final class PlayerMenu {
 
     private void selectTarget(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> selected,
                               UUID target) {
-        if (!controller.current(game, token) || !game.eligibleTargets(player.getUniqueId(), action).contains(target)) return;
+        if (!controller.current(game, token) || selected.contains(target)
+                || !game.eligibleTargets(player.getUniqueId(), action).contains(target)) return;
         if (isBallot(action)) {
             controller.submit(player, action, List.of(target), token);
             if (action != ActionType.PACK_VOTE && controller.current(game, token)) targets(player, game, token, action, List.of());
-        } else if (action == ActionType.CUPID && selected.isEmpty()) {
+        } else if ((action == ActionType.CUPID || action == ActionType.CHARM) && selected.isEmpty()) {
             targets(player, game, token, action, List.of(target));
         } else {
             List<UUID> choice = new ArrayList<>(selected);
@@ -808,11 +941,13 @@ public final class PlayerMenu {
         if (isBallot(action)) {
             menu.button(31, Material.PAPER, ballotLabel(game, player.getUniqueId()), List.of(), null);
         } else if (!selected.isEmpty()) {
-            menu.button(31, Material.PINK_DYE, "Premier choix · " + game.name(selected.getFirst()), List.of(), null);
+            menu.button(31, action == ActionType.CHARM ? Material.NOTE_BLOCK : Material.PINK_DYE,
+                    "Premier choix · " + game.name(selected.getFirst()), List.of(), null);
         }
         contextNotice(player, game, menu, 33);
         if (action != ActionType.REPRIEVE) {
-            menu.button(35, Material.GRAY_DYE, reversibleBallot(game.phase(), action, game.captainElectionRunoff()) ? "S’abstenir" : "Passer", List.of(), e -> {
+            menu.button(35, Material.GRAY_DYE, action == ActionType.MONKEY_INSPECT ? "Arrêter les inspections"
+                    : reversibleBallot(game.phase(), action, game.captainElectionRunoff()) ? "S’abstenir" : "Passer", List.of(), e -> {
                 if (!controller.current(game, token) || !game.availableActions(player.getUniqueId()).contains(action)) return;
                 controller.pass(player, token);
                 if (isBallot(action) && controller.current(game, token)) targets(player, game, token, action, List.of());
@@ -848,7 +983,7 @@ public final class PlayerMenu {
 
     private static List<String> targetLore(UUID actor, GameSession game, ActionType action, UUID target,
                                            List<UUID> selected, Integer votes) {
-        if (!isBallot(action)) return action == ActionType.CUPID
+        if (!isBallot(action)) return action == ActionType.CUPID || action == ActionType.CHARM
                 ? List.of(selected.isEmpty() ? "Premier choix" : "Second choix") : List.of();
         var lore = ballotLore(target.equals(game.selectedVote(actor)), votes, reversibleBallot(game.phase(), action, game.captainElectionRunoff()));
         if (action == ActionType.PACK_VOTE) {
@@ -879,7 +1014,8 @@ public final class PlayerMenu {
     }
 
     private void confirm(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> targets) {
-        if (!controller.current(game, token) || !game.availableActions(player.getUniqueId()).contains(action)) return;
+        if (!controller.current(game, token)
+                || !selectionAvailable(game, player.getUniqueId(), action, targets, token)) return;
         var choice = List.copyOf(targets);
         String decision = confirmationText(game, action, choice);
         JavaPlugin plugin = controller.dialogPlugin();
@@ -901,6 +1037,19 @@ public final class PlayerMenu {
             case HEAL -> "Sauver " + game.name(game.wolfVictim()) + " avec votre potion de vie.";
             case FOX_SNIFF -> "Flairer : " + game.foxTrio(choice.getFirst()).stream().map(game::name)
                     .collect(java.util.stream.Collectors.joining(", ")) + ".";
+            case WOLF_JOIN -> "Rejoindre définitivement le camp de la meute.";
+            case WOLF_STAY -> "Rester définitivement dans le camp du Village.";
+            case INFECT -> "Employer votre unique infection à la place de la morsure de la meute.";
+            case SERVE -> "Vous révéler et prendre la carte cachée du condamné avant sa révélation.";
+            case BIG_BAD_WOLF -> "Dévorer " + game.name(choice.getFirst()) + " lors de votre seconde attaque.";
+            case CHARM -> "Charmer " + choice.stream().map(game::name)
+                    .collect(java.util.stream.Collectors.joining(" et ")) + ".";
+            case SECOND_VOTE -> "Prévoir un second scrutin après les suites du premier verdict.";
+            case COLOSSUS_REVENGE -> "Éliminer " + game.name(choice.getFirst()) + " en riposte à l’attaque de la meute.";
+            case MONKEY_INSPECT -> "Consulter la carte de " + game.name(choice.getFirst())
+                    + ". Découvrir un Loup vous élimine immédiatement.";
+            case MOTHER_SUPPRESS -> "Retirer les pouvoirs de " + game.name(choice.getFirst())
+                    + " si cette personne appartient au Village.";
             default -> choice.stream().map(game::name).collect(java.util.stream.Collectors.joining(" et "));
         };
     }
@@ -953,12 +1102,23 @@ public final class PlayerMenu {
     }
 
     private void submitConfirmation(Player player, GameSession game, ActionToken token, ActionType action, List<UUID> choice) {
-        if (!controller.current(game, token)) return;
+        if (!controller.current(game, token)
+                || !selectionAvailable(game, player.getUniqueId(), action, choice, token)) return;
         player.closeInventory();
         if (controller.submit(player, action, choice, token) && controller.current(game, token)
                 && !game.availableActions(player.getUniqueId()).isEmpty()) {
             actions(player);
         }
+    }
+
+    static boolean selectionAvailable(GameSession game, UUID actor, ActionType action, List<UUID> choice,
+                                      ActionToken token) {
+        if (!game.token().equals(token) || !game.availableActions(actor).contains(action)
+                || choice.stream().distinct().count() != choice.size()) return false;
+        if (action == ActionType.CHARM) {
+            if (choice.isEmpty() || choice.size() > 2) return false;
+        } else if (choice.size() != action.targetCount()) return false;
+        return choice.isEmpty() || game.eligibleTargets(actor, action).containsAll(choice);
     }
 
     public void closeActionDialog(Player player) {
@@ -1013,6 +1173,12 @@ public final class PlayerMenu {
         case POISON -> "Potion de mort"; case RAVEN -> "Marquer de deux voix"; case SHOOT -> "Dernier tir"; case SUCCESSOR -> "Choisir le Capitaine";
         case REPRIEVE -> "Accorder le sursis";
         case DEFY_RAVEN -> "Contester le présage"; case ELECTORATE -> "Choisir le prochain électorat";
+        case WOLF_JOIN -> "Rejoindre la meute"; case WOLF_STAY -> "Rester au village";
+        case MODEL -> "Choisir un modèle"; case INFECT -> "Infecter la morsure";
+        case SERVE -> "Prendre la carte du condamné";
+        case BIG_BAD_WOLF -> "Seconde attaque"; case CHARM -> "Charmer"; case SECOND_VOTE -> "Prévoir un second vote";
+        case COLOSSUS_REVENGE -> "Riposte du Colosse"; case MONKEY_INSPECT -> "Consulter une carte";
+        case MOTHER_SUPPRESS -> "Retirer les pouvoirs";
     }; }
     static Material icon(ActionType action) { return switch (action) {
         case VOTE, PACK_VOTE -> Material.PAPER; case CUPID -> Material.PINK_DYE; case PROTECT -> Material.SHIELD;
@@ -1021,5 +1187,10 @@ public final class PlayerMenu {
         case POISON -> Material.POTION; case RAVEN -> Material.FEATHER; case SHOOT -> Material.BOW; case SUCCESSOR -> Material.GOLDEN_HELMET;
         case REPRIEVE -> Material.GOLD_NUGGET;
         case DEFY_RAVEN -> Material.SHEARS; case ELECTORATE -> Material.WRITABLE_BOOK;
+        case WOLF_JOIN -> Material.BONE; case WOLF_STAY -> Material.WHEAT;
+        case MODEL -> Material.OAK_SAPLING; case INFECT -> Material.RED_DYE; case SERVE -> Material.BOOK;
+        case BIG_BAD_WOLF -> Material.IRON_AXE; case CHARM -> Material.NOTE_BLOCK; case SECOND_VOTE -> Material.PAPER;
+        case COLOSSUS_REVENGE -> Material.IRON_SWORD; case MONKEY_INSPECT -> Material.BOOK;
+        case MOTHER_SUPPRESS -> Material.SHEARS;
     }; }
 }

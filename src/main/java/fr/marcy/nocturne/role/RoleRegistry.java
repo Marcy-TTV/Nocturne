@@ -14,7 +14,11 @@ public final class RoleRegistry {
             RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF, RoleId.JESTER,
             RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.REVEALED_VILLAGER,
             RoleId.TWO_SISTERS, RoleId.THREE_BROTHERS, RoleId.FOX, RoleId.BEAR_TAMER,
-            RoleId.RUSTY_SWORD_KNIGHT);
+            RoleId.RUSTY_SWORD_KNIGHT, RoleId.THIEF, RoleId.COMEDIAN, RoleId.WOLF_DOG,
+            RoleId.WILD_CHILD, RoleId.INFECTED_WOLF, RoleId.DEVOTED_SERVANT,
+            RoleId.BIG_BAD_WOLF, RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN,
+            RoleId.FLUTE_PLAYER, RoleId.STUTTERING_JUDGE, RoleId.COLOSSUS,
+            RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER);
     private final Map<RoleId, Role> roles = new EnumMap<>(RoleId.class);
     private final RuleProfile profile;
 
@@ -51,9 +55,9 @@ public final class RoleRegistry {
         register(new Role(RoleId.LITTLE_GIRL, "Petite Fille", Camp.VILLAGE, "SPYGLASS",
                 "Pendant l’éveil collectif de la meute, vous pouvez tenter d’observer la scène. Les Loups peuvent vous surprendre ; leur appel individuel n’est jamais espionnable.", true));
         register(new Role(RoleId.THIEF, "Voleur", Camp.VILLAGE, "IRON_SWORD",
-                "La première nuit, choisissez l’une des deux cartes réservées. Si elles sont toutes deux des Loups, le choix d’un Loup est obligatoire.", true));
+                "Lors de votre premier appel, consultez les deux cartes réservées. Vous pouvez en prendre une ou rester Voleur, sauf si les deux sont des Loups : vous devez alors en choisir une.", true));
         register(new Role(RoleId.FLUTE_PLAYER, "Joueur de Flûte", Camp.NEUTRAL, "GOAT_HORN",
-                "Chaque nuit, charme de nouvelles personnes. Vous gagnez lorsque tous les autres survivants sont charmés.", true));
+                "Chaque nuit, charmez deux autres personnes vivantes non encore charmées. Les charmés se reconnaissent. Vous gagnez lorsque tous les autres survivants sont charmés. Après une infection, vous ne charmez plus et rejoignez l’objectif de la meute.", true));
         register(new Role(RoleId.PYROMANIAC, "Pyromane", Camp.VILLAGE, "FLINT_AND_STEEL",
                 "Une fois, incendiez un bâtiment pour en chasser l’occupant et déclencher l’effet sur la meute prévu par les règles du Village.", true));
         register(new Role(RoleId.REVEALED_VILLAGER, "Villageois-Villageois", Camp.VILLAGE, "PAPER",
@@ -67,35 +71,35 @@ public final class RoleRegistry {
         register(new Role(RoleId.BEAR_TAMER, "Montreur d’Ours", Camp.VILLAGE, "BELL",
                 "Chaque matin, un grognement public signale si un de vos voisins survivants est Loup. Une infection modifie ce présage selon le profil adopté.", true));
         register(new Role(RoleId.STUTTERING_JUDGE, "Juge Bègue", Camp.VILLAGE, "WRITABLE_BOOK",
-                "Une fois, déclenchez secrètement un scrutin éliminatoire supplémentaire sans débat.", true));
+                "Une fois, pendant le vote, demandez secrètement un second scrutin éliminatoire sans débat. Il a lieu après les suites du premier verdict, si la partie continue.", true));
         register(new Role(RoleId.RUSTY_SWORD_KNIGHT, "Chevalier à l’Épée Rouillée", Camp.VILLAGE, "IRON_SWORD",
                 "Si la meute vous élimine, une contamination différée frappe le premier Loup responsable situé à votre gauche.", true));
         register(new Role(RoleId.BIG_BAD_WOLF, "Grand-Méchant-Loup", Camp.WOLVES, "REDSTONE_BLOCK",
-                "Après l’attaque collective, vous pouvez viser une seconde victime tant qu’aucune des identités définies par la règle n’a été éliminée.", true));
+                "Après l’attaque collective, vous pouvez attaquer une autre personne hors de la meute. Ce pouvoir disparaît dès la mort d’un Loup, d’un Enfant Sauvage ou d’un Chien-Loup, quel que soit son camp.", true));
         register(new Role(RoleId.INFECTED_WOLF, "Infect Père des Loups", Camp.WOLVES, "FERMENTED_SPIDER_EYE",
-                "Une fois, remplacez une dévoration par une infection qui rallie sa cible à la meute.", true));
+                "Une fois, remplacez la dévoration de la victime de la meute par une infection secrète. Une infection réussie rallie sa cible à la meute sans changer sa carte.", true));
         register(new Role(RoleId.DEVOTED_SERVANT, "Servante Dévouée", Camp.VILLAGE, "LEATHER_CHESTPLATE",
-                "Avant la révélation d’une personne condamnée, vous pouvez abandonner votre identité pour prendre sa carte si elle est encore cachée.", true));
+                "Si vous n’êtes pas amoureuse, vous pouvez prendre la carte encore cachée d’une personne condamnée, avant sa révélation. Vous gardez vos propres liens et effets personnels ; ses réserves collectives ne sont pas recréées.", true));
         register(new Role(RoleId.COMEDIAN, "Comédien", Camp.VILLAGE, "PLAYER_HEAD",
-                "Chaque nuit, empruntez temporairement l’un des pouvoirs autorisés de votre réserve préparée avant la partie.", true));
+                "Votre réserve publique contient trois cartes autorisées de Villageois à pouvoir. Chaque nuit, empruntez un pouvoir jusqu’au début de la nuit suivante ; sa carte est consommée à son utilisation effective.", true));
         register(new Role(RoleId.WILD_CHILD, "Enfant Sauvage", Camp.VILLAGE, "OAK_SAPLING",
-                "Choisissez un modèle au début. Sa disparition vous fait rejoindre la meute selon le calendrier du profil.", true));
+                "Lors de votre premier appel, choisissez un modèle vivant. Sa mort vous fait rejoindre la meute à partir de la nuit suivante, sans changer votre carte.", true));
         register(new Role(RoleId.WOLF_DOG, "Chien-Loup", Camp.VILLAGE, "BONE",
-                "Au début, choisissez définitivement de rejoindre le Village ou la meute ; vous ne recevez pas d’autre pouvoir.", true));
+                "Lors de votre premier appel, choisissez secrètement et définitivement le Village ou la meute. Votre carte reste Chien-Loup ; vous ne recevez pas d’autre pouvoir.", true));
         register(new Role(RoleId.ANGEL, "Ange", Camp.NEUTRAL, "FEATHER",
-                "Votre objectif solitaire dépend de votre élimination lors du premier tour ; la fenêtre exacte doit suivre la règle choisie.", true));
+                "La partie commence par un débat et un vote avant la première nuit. Vous gagnez si vous mourez par verdict, attaque des Loups ou poison pendant ce premier cycle. Sinon, vous devenez Villageois.", true));
         register(new Role(RoleId.ABOMINABLE_SECTARIAN, "Abominable Sectaire", Camp.NEUTRAL, "RED_BANNER",
-                "Vous gagnez lorsque le groupe opposé au vôtre a disparu. Les deux groupes sont définis publiquement avant la partie.", true));
+                "Deux groupes publics stables sont formés avant la partie. Vous gagnez lorsque tous les membres de l’autre groupe sont morts. Une infection remplace cet objectif par celui de la meute.", true));
         register(new Role(RoleId.GYPSY, "Gitane", Camp.VILLAGE, "AMETHYST_SHARD",
                 "Avec le module Spiritisme, sélectionnez une question disponible et le Spirite qui la posera au matin.", true));
         register(new Role(RoleId.COLOSSUS, "Colosse", Camp.VILLAGE, "IRON_GOLEM_SPAWN_EGG",
-                "Si la meute vous élimine durant la nuit, choisissez un Loup à emporter en fin de nuit, après la Sorcière.", true));
+                "Si une attaque de la meute vous élimine malgré les protections et soins, choisissez un Loup à emporter en fin de nuit, après la Sorcière. Vous vous réveillez alors avec les Loups.", true));
         register(new Role(RoleId.SAVANT_MONKEY, "Singe Savant", Camp.VILLAGE, "PANDA_SPAWN_EGG",
-                "Une seule nuit, inspectez les blasons avant la Voyante et la meute. Découvrir un Loup vous élimine immédiatement.", true));
+                "Une seule nuit, avant la Voyante et la meute, inspectez successivement les cartes. Après un Villageois, continuez ou arrêtez-vous. Découvrir un Loup vous élimine immédiatement ; un solitaire met fin aux inspections.", true));
         register(new Role(RoleId.PUPPET_MASTER, "Marionnettiste", Camp.VILLAGE, "CARVED_PUMPKIN",
-                "La première désignation de la meute vous révèle et vous prive de parole sans supprimer votre vote ; une seconde vous élimine.", true));
+                "La première attaque de la meute qui vous atteint sacrifie votre marionnette : vous survivez, votre carte est révélée et vous perdez la parole dans les chats de Nocturne. Vous gardez vote et gestes ; une nouvelle attaque vous élimine.", true));
         register(new Role(RoleId.POWERFUL_WOLF_MOTHER, "Puissante Mère des Loups", Camp.WOLVES, "RED_DYE",
-                "Après la meute et avant la Sorcière, pendant les deux premières nuits, vous pouvez neutraliser le pouvoir d’un joueur.", true));
+                "Après la meute et avant la Sorcière, pendant chacune des deux premières nuits, désignez une personne pour neutraliser immédiatement son pouvoir si elle appartient au Village. L’amour et les effets déjà posés demeurent ; viser un Loup n’a aucun effet.", true));
     }
 
     private void register(Role role) {

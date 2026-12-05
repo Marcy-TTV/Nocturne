@@ -22,9 +22,16 @@ class PhaseAnnouncementsTest {
         assertTrue(PhaseStatus.publicCountdown(GamePhase.DAY_DEFENSE));
         assertTrue(PhaseStatus.spectatorPanorama(GamePhase.GAME_END));
         for (GamePhase phase : List.of(GamePhase.ROLE_REVEAL, GamePhase.NIGHT_TRANSITION, GamePhase.NIGHT_ACTIONS,
-                GamePhase.DEATH_RESOLUTION, GamePhase.PAUSED)) {
+                GamePhase.SERVANT_CHOICE, GamePhase.DEATH_RESOLUTION, GamePhase.PAUSED)) {
             assertFalse(PhaseStatus.spectatorPanorama(phase));
         }
+    }
+
+    @Test
+    void theBlindServantWindowSharesOnlyTheLastWishesPresentation() {
+        assertEquals(GamePhase.DEATH_RESOLUTION, PhaseStatus.publicPhase(GamePhase.SERVANT_CHOICE));
+        assertTrue(PhaseStatus.privateWindow(GamePhase.SERVANT_CHOICE));
+        assertFalse(PhaseStatus.publicCountdown(GamePhase.SERVANT_CHOICE));
     }
     @Test
     void resumingTheSameNightOrVoteDoesNotReplayTheCinematic() {

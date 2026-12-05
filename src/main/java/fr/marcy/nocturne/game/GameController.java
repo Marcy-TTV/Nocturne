@@ -11,7 +11,9 @@ import fr.marcy.nocturne.player.SnapshotStore;
 import fr.marcy.nocturne.presentation.ArenaAtmosphere;
 import fr.marcy.nocturne.presentation.ArenaAtmosphere.Scene;
 import fr.marcy.nocturne.presentation.ArenaSoundtrack;
+import fr.marcy.nocturne.presentation.LittleGirlPeek;
 import fr.marcy.nocturne.presentation.MessageService;
+import fr.marcy.nocturne.presentation.PaperLittleGirlScene;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.presentation.RoleRevealStage;
@@ -65,6 +67,9 @@ public final class GameController implements PlayerMenu.Context {
     private final ArenaSoundtrack soundtrack;
     private final VillagePanorama panorama;
     private final RoleRevealStage roleRevealStage;
+    private final PaperLittleGirlScene littleGirlScene;
+    private LittleGirlWindow littleGirlWindow;
+    private record LittleGirlWindow(GameSession game, ActionToken token, LittleGirlPeek.Window peek) {}
     private LocalResourcePack localPack;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
@@ -124,6 +129,23 @@ public final class GameController implements PlayerMenu.Context {
         this.snapshotStore = new SnapshotStore(plugin,config);
         this.journalKey = new NamespacedKey(plugin, "journal"); this.menu = new PlayerMenu(this);
         session = createSession();
+        this.littleGirlScene = new PaperLittleGirlScene(plugin, new LittleGirlPeek.Access() {
+            @Override public boolean eligible(LittleGirlPeek.Window window) {
+                return currentLittleGirlWindow(window);
+            }
+            @Override public boolean wolfPresent(LittleGirlPeek.Window window, UUID wolf) {
+                return currentLittleGirlWindow(window) && window.wolves().contains(wolf)
+                        && littleGirlPackMember(littleGirlWindow.game(), wolf) && littleGirlPlayerPresent(wolf);
+            }
+            @Override public boolean requestVictimReplacement(LittleGirlPeek.Window window, UUID wolf) {
+                if (!wolfPresent(window, wolf)) return false;
+                LittleGirlWindow captured = littleGirlWindow;
+                boolean accepted = captured.game().discoverLittleGirl(wolf, window.girl(), captured.token());
+                flush();
+                return accepted;
+            }
+        }, this::littleGirlFeedback);
+        plugin.getServer().getPluginManager().registerEvents(littleGirlScene, plugin);
         chatContext = new ChatContext(session,session.token());
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (closed) return;
@@ -161,6 +183,7 @@ public final class GameController implements PlayerMenu.Context {
         if (session.phase() != GamePhase.IDLE && session.phase() != GamePhase.LOBBY) {
             throw new IllegalStateException("Le profil ne peut changer qu’au lobby.");
         }
+        closeLittleGirlWindow();
         session = copyLobby(createSession(), session.participants().values());
     }
     public PlayerMenu menu() { return menu; }
@@ -242,7 +265,7 @@ public final class GameController implements PlayerMenu.Context {
             case DAWN -> "L'aube"; case MAYOR_ELECTION -> "Élection du Capitaine";
             case DAY_DISCUSSION -> "Discussion du village"; case DAY_NOMINATION -> "Nominations du Tribunal";
             case DAY_DEFENSE -> "Plaidoiries"; case DAY_VOTE -> "Vote du village";
-            case TIE_BREAK -> "Départage"; case DEATH_RESOLUTION -> "Dernières volontés";
+            case TIE_BREAK -> "Départage"; case SERVANT_CHOICE, DEATH_RESOLUTION -> "Dernières volontés";
             case GAME_END -> "Résultats"; case PAUSED -> "Partie en pause";
         };
     }
@@ -451,6 +474,7 @@ public final class GameController implements PlayerMenu.Context {
         }
         teleportToSeats(destinations);
 
+        closeLittleGirlWindow();
         session = replacement;
         debateRoaming = arena.villageMap() && config.bool("debate-roaming", false);
         connectedTestSession = test ? replacement : null;
@@ -524,6 +548,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        closeLittleGirlWindow();
         cancelFinaleResults();
         roleRevealStage.clear();
         clearVillageWaypoints();
@@ -574,6 +599,15 @@ public final class GameController implements PlayerMenu.Context {
             }
         }
         flush(); return accepted;
+    }
+    @Override public boolean chooseRole(Player player, RoleId role, ActionToken token) {
+        boolean accepted = session.chooseRole(player.getUniqueId(), role, token);
+        if (accepted) {
+            sound(player, Sound.UI_BUTTON_CLICK, 0.4f, 1.3f);
+            messages.send(player, "game.action-accepted");
+        }
+        flush();
+        return accepted;
     }
     @Override public void pass(Player player, ActionToken token) {
         if (session.pass(player.getUniqueId(), token)) {
@@ -703,6 +737,7 @@ public final class GameController implements PlayerMenu.Context {
     private void presentFinale(GameResult result) {
         Scene scene = switch (result.outcome()) {
             case VILLAGE -> Scene.VERDICT;
+            case ANGEL, FLUTE_PLAYER, ABOMINABLE_SECTARIAN -> Scene.VERDICT;
             case WOLVES -> Scene.WOLVES;
             case WHITE_WOLF -> Scene.WHITE_WOLF;
             case LOVERS -> Scene.LOVERS;
@@ -753,6 +788,9 @@ public final class GameController implements PlayerMenu.Context {
     public static String outcomeName(String key) { return switch (key) {
         case "VILLAGE" -> "Victoire du Village"; case "WOLVES" -> "Victoire de la meute";
         case "WHITE_WOLF" -> "Victoire solitaire du Loup-Garou Blanc"; case "LOVERS" -> "Victoire des Amoureux";
+        case "ANGEL" -> "Victoire de l’Ange";
+        case "FLUTE_PLAYER" -> "Victoire du Joueur de Flûte";
+        case "ABOMINABLE_SECTARIAN" -> "Victoire de l’Abominable Sectaire";
         case "FORCED" -> "Chronique interrompue"; default -> "Égalité";
     }; }
     private UUID findByName(String name) { return session.participants().values().stream().filter(p -> p.name().equals(name)).map(Participant::id).findFirst().orElse(null); }
@@ -763,6 +801,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void phaseChanged() {
         if (session.token().equals(presentedToken)) return;
+        closeLittleGirlWindow();
         panorama.stopAll(true);
         presentedToken = session.token();
         GamePhase phase = session.phase();
@@ -781,7 +820,7 @@ public final class GameController implements PlayerMenu.Context {
         for (Player player : viewers) {
             menu.closeActionDialog(player);
             if (samePrivatePhase && !privateClockViewers.contains(player.getUniqueId())
-                    && session.availableActions(player.getUniqueId()).isEmpty()) continue;
+                    && !PhaseStatus.playerCountdown(session, player.getUniqueId())) continue;
             if (player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view) {
                 if ("journal".equals(view.botView())) menu.open(player);
                 else if (view.isPhaseBound()) player.closeInventory();
@@ -865,6 +904,65 @@ public final class GameController implements PlayerMenu.Context {
             updatePrivateClock(player);
         }
         updateClock(); updateHolograms(); updateCaptainBadge();
+        openLittleGirlWindow();
+    }
+    private void openLittleGirlWindow() {
+        GameSession game = session;
+        ActionToken token = game.token();
+        List<UUID> girls = game.participants().keySet().stream()
+                .filter(id -> littleGirlEligible(game, token, id)).toList();
+        if (girls.size() != 1) return;
+        UUID girl = girls.getFirst();
+        Set<UUID> wolves = game.participants().keySet().stream()
+                .filter(id -> littleGirlPackMember(game, id)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (wolves.isEmpty()) return;
+        var window = new LittleGirlPeek.Window(token.revision(), girl, wolves);
+        littleGirlWindow = new LittleGirlWindow(game, token, window);
+        // No automatic approval: the optical prototype stays unavailable before its human recipe passes.
+        if (!littleGirlScene.openPackWindow(window)) littleGirlWindow = null;
+        else {
+            Player player = Bukkit.getPlayer(girl);
+            if (player != null) messages.send(player, Component.text(
+                    "Pendant ce réveil collectif, appuyez sur F pour entrouvrir les yeux. Les Loups peuvent vous repérer.",
+                    NamedTextColor.GRAY));
+        }
+    }
+    private boolean currentLittleGirlWindow(LittleGirlPeek.Window window) {
+        LittleGirlWindow captured = littleGirlWindow;
+        return captured != null && captured.peek() == window && current(captured.game(), captured.token())
+                && littleGirlEligible(captured.game(), captured.token(), window.girl())
+                && littleGirlPlayerPresent(window.girl());
+    }
+    private boolean littleGirlPlayerPresent(UUID id) {
+        Player player = Bukkit.getPlayer(id);
+        return player != null && player.isOnline() && managed(id) && seats.containsKey(id)
+                && player.getWorld() == arena.world();
+    }
+    static boolean littleGirlEligible(GameSession game, ActionToken token, UUID girl) {
+        if (game == null || token == null || !token.equals(game.token()) || !game.officialProfile()
+                || game.phase() != GamePhase.NIGHT_ACTIONS || game.turn() != NightTurn.PACK
+                || game.remainingSeconds() <= 0) return false;
+        Participant participant = game.participants().get(girl);
+        return participant != null && participant.alive() && participant.connected()
+                && !participant.wolfAligned() && participant.powerRole() == RoleId.LITTLE_GIRL;
+    }
+    static boolean littleGirlPackMember(GameSession game, UUID wolf) {
+        Participant participant = game.participants().get(wolf);
+        return participant != null && participant.alive() && participant.connected() && participant.wolfAligned();
+    }
+    private void littleGirlFeedback(Player player, PaperLittleGirlScene.Signal signal) {
+        String text = switch (signal) {
+            case PEEK_OPENED -> "Vous entrouvrez les yeux pour un bref aperçu. F pour les refermer.";
+            case PEEK_CLOSED -> "Vous refermez les yeux.";
+            case GIRL_FOUND -> "Un Loup vous a repérée. Vos yeux se referment.";
+            case WOLF_FOUND -> "Vous avez repéré la Petite Fille.";
+            case REPLACEMENT_REQUESTED -> "Vous avez repéré la Petite Fille et demandé le remplacement de la victime.";
+        };
+        messages.send(player, Component.text(text, NamedTextColor.GRAY));
+    }
+    private void closeLittleGirlWindow() {
+        littleGirlWindow = null;
+        littleGirlScene.close();
     }
     private void returnDebatersToSeats() {
         for (var entry : seats.entrySet()) {
@@ -921,19 +1019,20 @@ public final class GameController implements PlayerMenu.Context {
         clock.progress(timed ? Math.min(1,Math.max(0,(float)session.remainingSeconds()/phaseDuration)) : 1);
         clock.color(switch (phase) {
             case NIGHT_TRANSITION, NIGHT_ACTIONS -> BossBar.Color.BLUE;
-            case DEATH_RESOLUTION -> BossBar.Color.RED;
+            case SERVANT_CHOICE, DEATH_RESOLUTION -> BossBar.Color.RED;
             case PAUSED -> BossBar.Color.PURPLE;
             default -> BossBar.Color.YELLOW;
         });
     }
     private void offerActionAccess(Player player) {
         var available = session.availableActions(player.getUniqueId());
-        if (viewingConnectedAdminMenu(player) || available.isEmpty()) return;
+        boolean roleChoice = session.pendingRoleChoice(player.getUniqueId());
+        if (viewingConnectedAdminMenu(player) || (!roleChoice && available.isEmpty())) return;
         boolean posthumous = player.getGameMode() == GameMode.SPECTATOR
                 && (available.contains(ActionType.SHOOT) || available.contains(ActionType.SUCCESSOR));
         if (clientBot(player) || posthumous) {
             if (!(player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view)
-                    || !"actions".equals(view.botView())) menu.actions(player);
+                    || !(roleChoice ? "role-choices" : "actions").equals(view.botView())) menu.actions(player);
         } else if (!PhaseStatus.privateWindow(session.phase())) {
             player.sendActionBar(messages.text("game.journal-action"));
         }
@@ -945,7 +1044,7 @@ public final class GameController implements PlayerMenu.Context {
         }
     }
     private void updatePrivateClock(Player player) {
-        if (PhaseStatus.privateWindow(session.phase()) && !session.availableActions(player.getUniqueId()).isEmpty()) {
+        if (PhaseStatus.privateWindow(session.phase()) && PhaseStatus.playerCountdown(session, player.getUniqueId())) {
             privateClockViewers.add(player.getUniqueId());
             messages.turnStatus(player, session.remainingSeconds());
         } else clearPrivateClock(player);
@@ -1045,6 +1144,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        closeLittleGirlWindow();
         cancelFinaleResults();
         roleRevealStage.clear();
         atmosphere.reset();

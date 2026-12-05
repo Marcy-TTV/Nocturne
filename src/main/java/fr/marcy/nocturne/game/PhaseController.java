@@ -6,7 +6,7 @@ public final class PhaseController {
     static {
         edge(GamePhase.IDLE,GamePhase.LOBBY);
         edge(GamePhase.LOBBY,GamePhase.IDLE,GamePhase.ROLE_REVEAL);
-        edge(GamePhase.ROLE_REVEAL,GamePhase.NIGHT_TRANSITION);
+        edge(GamePhase.ROLE_REVEAL,GamePhase.NIGHT_TRANSITION,GamePhase.DAY_DISCUSSION);
         edge(GamePhase.NIGHT_TRANSITION,GamePhase.NIGHT_ACTIONS,GamePhase.DAWN);
         edge(GamePhase.NIGHT_ACTIONS,GamePhase.NIGHT_ACTIONS,GamePhase.DAWN);
         edge(GamePhase.DAWN,GamePhase.MAYOR_ELECTION,GamePhase.DAY_DISCUSSION);
@@ -14,8 +14,9 @@ public final class PhaseController {
         edge(GamePhase.DAY_DISCUSSION,GamePhase.DAY_NOMINATION,GamePhase.DAY_VOTE);
         edge(GamePhase.DAY_NOMINATION,GamePhase.DAY_DEFENSE,GamePhase.DAY_VOTE);
         edge(GamePhase.DAY_DEFENSE,GamePhase.DAY_VOTE);
-        edge(GamePhase.DAY_VOTE,GamePhase.TIE_BREAK,GamePhase.NIGHT_TRANSITION);
-        edge(GamePhase.TIE_BREAK,GamePhase.DAY_DISCUSSION,GamePhase.NIGHT_TRANSITION);
+        edge(GamePhase.DAY_VOTE,GamePhase.DAY_VOTE,GamePhase.TIE_BREAK,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE);
+        edge(GamePhase.TIE_BREAK,GamePhase.DAY_DISCUSSION,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION,GamePhase.SERVANT_CHOICE);
+        edge(GamePhase.SERVANT_CHOICE,GamePhase.DAY_VOTE,GamePhase.NIGHT_TRANSITION);
         edge(GamePhase.GAME_END,GamePhase.LOBBY,GamePhase.IDLE);
     }
     private static void edge(GamePhase from,GamePhase...to){ EDGES.put(from,Set.of(to)); }

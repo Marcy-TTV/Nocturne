@@ -9,11 +9,16 @@ public final class PhaseStatus {
     private PhaseStatus() {}
 
     public static GamePhase publicPhase(GamePhase phase) {
-        return phase == GamePhase.NIGHT_ACTIONS ? GamePhase.NIGHT_TRANSITION : phase;
+        return switch (phase) {
+            case NIGHT_ACTIONS -> GamePhase.NIGHT_TRANSITION;
+            case SERVANT_CHOICE -> GamePhase.DEATH_RESOLUTION;
+            default -> phase;
+        };
     }
 
     public static boolean privateWindow(GamePhase phase) {
-        return phase == GamePhase.NIGHT_TRANSITION || phase == GamePhase.NIGHT_ACTIONS || phase == GamePhase.DEATH_RESOLUTION;
+        return phase == GamePhase.NIGHT_TRANSITION || phase == GamePhase.NIGHT_ACTIONS
+                || phase == GamePhase.SERVANT_CHOICE || phase == GamePhase.DEATH_RESOLUTION;
     }
 
     public static boolean publicCountdown(GamePhase phase) {
@@ -24,7 +29,8 @@ public final class PhaseStatus {
     }
 
     public static boolean playerCountdown(GameSession game, UUID player) {
-        return publicCountdown(game.phase()) || (privateWindow(game.phase()) && !game.availableActions(player).isEmpty());
+        return publicCountdown(game.phase()) || (privateWindow(game.phase())
+                && (game.pendingRoleChoice(player) || !game.availableActions(player).isEmpty()));
     }
 
     public static boolean spectatorPanorama(GamePhase phase) {

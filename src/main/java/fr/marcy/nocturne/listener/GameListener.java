@@ -168,6 +168,10 @@ public final class GameListener implements Listener {
     private void routeChat(Player sender, Component message) {
         if (!sender.isOnline() || !controller.managed(sender.getUniqueId())) return;
         var session = controller.session(); Participant source = session.participants().get(sender.getUniqueId());
+        if (!canSendManagedChat(session, sender.getUniqueId())) {
+            controller.messages().send(sender, "chat.puppet-silenced");
+            return;
+        }
         String body = PlainTextComponentSerializer.plainText().serialize(message);
         if (body.equals("~") || body.startsWith("~ ")) {
             whisper(sender, source, body.substring(1).strip());
@@ -238,8 +242,13 @@ public final class GameListener implements Listener {
                 && !game.publiclyAlive(player);
     }
 
+    static boolean canSendManagedChat(GameSession game, UUID player) {
+        return game.phase() == GamePhase.IDLE || game.phase() == GamePhase.LOBBY
+                || game.phase() == GamePhase.GAME_END || spectatorChat(game, player) || game.canSpeak(player);
+    }
+
     private static boolean livingWolf(Participant player) {
-        return livingConnected(player) && player.role() != null && player.role().isWolf();
+        return livingConnected(player) && player.wolfAligned();
     }
     private static boolean livingConnected(Participant player) {
         return player != null && player.connected() && player.alive();

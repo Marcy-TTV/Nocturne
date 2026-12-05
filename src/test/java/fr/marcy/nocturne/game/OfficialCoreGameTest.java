@@ -182,7 +182,7 @@ class OfficialCoreGameTest {
                 .noneMatch(player -> game.availableActions(player.id()).contains(ActionType.VOTE)));
     }
 
-    @Test void inactiveScapegoatDefaultsToTheLivingElectorateAtItsConfiguredDeadline() {
+    @Test void inactiveScapegoatPausesAtItsDeadlineUntilAnOrganizerResumesTheMandatoryChoice() {
         UUID scapegoat = new UUID(0, 1);
         var game = lobby(8, rules(Map.of("scapegoat", 5)), composition(5, 2, RoleId.SCAPEGOAT),
                 pins(RoleId.SCAPEGOAT, RoleId.WEREWOLF));
@@ -191,8 +191,13 @@ class OfficialCoreGameTest {
         until(game, current -> current.phase() == GamePhase.DEATH_RESOLUTION
                 && current.availableActions(scapegoat).contains(ActionType.ELECTORATE));
         for (int i = 0; i < 5; i++) game.tick();
-        assertNotEquals(GamePhase.DEATH_RESOLUTION, game.phase());
+        assertEquals(GamePhase.PAUSED, game.phase());
         assertTrue(game.alive().size() > 0);
+        assertFalse(game.submit(scapegoat, ActionType.ELECTORATE, List.of(), game.token()));
+        assertTrue(game.resume());
+        assertEquals(GamePhase.DEATH_RESOLUTION, game.phase());
+        assertTrue(game.submit(scapegoat, ActionType.ELECTORATE,
+                game.alive().stream().map(Participant::id).toList(), game.token()));
         String expectedElectorate = game.alive().stream().map(Participant::name)
                 .collect(java.util.stream.Collectors.joining(", "));
         assertTrue(game.drainEvents().stream().anyMatch(event -> event.key().equals("electorate-chosen")

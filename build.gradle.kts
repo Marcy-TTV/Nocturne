@@ -66,6 +66,7 @@ val engineTest = sourceSets.create("engineTest") {
     java.setSrcDirs(listOf("src/test/java"))
     java.exclude(
         "fr/marcy/nocturne/game/ArenaSeatingTest.java",
+        "fr/marcy/nocturne/game/GameController*Test.java",
         "fr/marcy/nocturne/simulation/persistence/**",
         "fr/marcy/nocturne/connected/**",
         "fr/marcy/nocturne/gui/**",

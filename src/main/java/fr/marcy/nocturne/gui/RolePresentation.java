@@ -7,20 +7,43 @@ import org.bukkit.Material;
 public final class RolePresentation {
     private RolePresentation() {}
     public static Material icon(RoleId role) {
-        return switch (role.name()) {
-            case "WOLF", "WEREWOLF" -> Material.RED_DYE;
-            case "SEER" -> Material.ENDER_EYE;
-            case "WITCH" -> Material.POTION;
-            case "GUARD", "GUARDIAN" -> Material.SHIELD;
-            case "HUNTER" -> Material.BOW;
-            case "CUPID" -> Material.PINK_DYE;
-            case "RAVEN" -> Material.FEATHER;
-            case "WHITE_WOLF" -> Material.WHITE_DYE;
-            case "JESTER", "FOOL" -> Material.CARVED_PUMPKIN;
-            case "ELDER" -> Material.OAK_SAPLING;
-            case "IDIOT" -> Material.FEATHER;
-            case "SCAPEGOAT" -> Material.GOAT_HORN;
-            default -> Material.WHEAT;
+        return switch (role) {
+            case VILLAGER -> Material.WHEAT;
+            case WEREWOLF -> Material.RED_DYE;
+            case SEER -> Material.ENDER_EYE;
+            case WITCH -> Material.POTION;
+            case GUARD -> Material.SHIELD;
+            case HUNTER -> Material.BOW;
+            case CUPID -> Material.PINK_DYE;
+            case RAVEN -> Material.FEATHER;
+            case WHITE_WOLF -> Material.WHITE_DYE;
+            case JESTER -> Material.CARVED_PUMPKIN;
+            case ELDER -> Material.OAK_SAPLING;
+            case IDIOT -> Material.FEATHER;
+            case SCAPEGOAT -> Material.GOAT_HORN;
+            case LITTLE_GIRL -> Material.SPYGLASS;
+            case THIEF, RUSTY_SWORD_KNIGHT -> Material.IRON_SWORD;
+            case FLUTE_PLAYER -> Material.GOAT_HORN;
+            case PYROMANIAC -> Material.FLINT_AND_STEEL;
+            case REVEALED_VILLAGER -> Material.PAPER;
+            case TWO_SISTERS -> Material.PINK_DYE;
+            case THREE_BROTHERS -> Material.BROWN_DYE;
+            case FOX -> Material.RABBIT_FOOT;
+            case BEAR_TAMER -> Material.BELL;
+            case STUTTERING_JUDGE -> Material.WRITABLE_BOOK;
+            case BIG_BAD_WOLF -> Material.REDSTONE_BLOCK;
+            case INFECTED_WOLF -> Material.FERMENTED_SPIDER_EYE;
+            case DEVOTED_SERVANT -> Material.LEATHER_CHESTPLATE;
+            case COMEDIAN -> Material.PLAYER_HEAD;
+            case WILD_CHILD -> Material.OAK_SAPLING;
+            case WOLF_DOG -> Material.BONE;
+            case ANGEL -> Material.FEATHER;
+            case ABOMINABLE_SECTARIAN -> Material.RED_BANNER;
+            case GYPSY -> Material.AMETHYST_SHARD;
+            case COLOSSUS -> Material.IRON_GOLEM_SPAWN_EGG;
+            case SAVANT_MONKEY -> Material.PANDA_SPAWN_EGG;
+            case PUPPET_MASTER -> Material.CARVED_PUMPKIN;
+            case POWERFUL_WOLF_MOTHER -> Material.RED_DYE;
         };
     }
     public static String name(RoleId role) {

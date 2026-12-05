@@ -1,7 +1,0 @@
-/artifacts/*
-!/artifacts/design-summary.json
-!/artifacts/litematic-report.json
-!/artifacts/verification.json
-!/artifacts/drawings/
-/artifacts/drawings/*
-!/artifacts/drawings/plan-top.png

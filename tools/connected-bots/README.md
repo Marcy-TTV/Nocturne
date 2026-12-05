@@ -2,7 +2,7 @@
 
 Ce processus lance de vrais clients Java **26.3** sur le même ordinateur que Paper. Ils se connectent au serveur, reçoivent ses paquets et cliquent dans le Journal avec les paquets Minecraft habituels. Le pont local transmet leurs consignes et leur état au plugin.
 
-Le [lanceur principal des bots](../../Lancer-bots.bat) utilise jusqu’à 24 pseudos (`BOT1` à `BOT24`) et le pont du [serveur de test local](../../Lancer-serveur-test.bat) par défaut, avec connexion à la demande depuis `/nocturne test` (aucune connexion automatique au démarrage). Le mode hors ligne exige le démarrage explicite du serveur local sur `127.0.0.1:25576` (capacité de 30 connexions pour accueillir jusqu’à 24 bots et un administrateur spectateur). Pour le serveur authentifié, utiliser le lanceur de ce dossier ou l’argument `--online` sur le lanceur principal.
+Le worker se lance depuis ce dossier avec `node nocturne-bots.cjs --online config.json`. Il connecte les comptes à la demande depuis `/nocturne test`, jusqu’à 24 participants. Les lanceurs Windows et configurations propres au poste du mainteneur restent locaux et ne font pas partie de l’installation publique.
 
 ## Préparer les comptes
 
@@ -27,11 +27,11 @@ En jeu, utiliser `/nocturne test` avec `nocturne.admin`. Les options du lanceur 
 
 Il faut un compte Microsoft possédant Minecraft Java et un profil Java distinct pour chaque bot connecté. Pour **11 bots et toi**, prépare 11 autres comptes Java. Les pseudonymes de ces comptes restent ceux de leurs profils Minecraft. Ajoute-les à la liste blanche depuis la console Paper si elle est active. Conserve les réglages d’authentification et de profil sécurisé du serveur.
 
-1. Pour une nouvelle installation, installe Node.js 22 ou plus récent et pnpm. Le lanceur Windows utilise le runtime local `%LOCALAPPDATA%\Nocturne\runtime\node.exe` lorsqu’il est présent.
+1. Pour une nouvelle installation, installe Node.js 22 ou plus récent et pnpm.
 2. Copie `config.example.json` vers `config.json`.
 3. Dans `accounts`, remplace les exemples par les pseudonymes Java exacts des comptes réservés aux bots. Vérifie `minecraftPort` et `bridgeFile` si tu utilises un autre dossier ou port.
 4. Depuis ce dossier, exécute `pnpm install --frozen-lockfile` puis `pnpm autoriser`. Autorise les comptes dans l’ordre indiqué, via le site Microsoft et les codes d’appareil affichés. Un profil différent du pseudo configuré est refusé. Cette étape prépare les comptes avant le lancement d’une partie.
-5. Démarre Paper, puis double-clique sur `Lancer-bots.bat` ou exécute `pnpm start`.
+5. Démarre Paper, puis exécute `pnpm start`.
 6. En jeu, ouvre `/nocturne test` et lance une partie avec les comptes choisis. Le processus ouvre les connexions Minecraft à la demande du plugin. Si une autorisation a expiré, suis les instructions affichées dans la console.
 7. Garde la console des bots ouverte pendant la partie. Ctrl+C coupe les connexions des bots.
 

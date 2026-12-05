@@ -39,3 +39,48 @@ pnpm-debug.log*
 # OS Artifacts
 .DS_Store
 Thumbs.db
+
+# Private workstation launchers (Gradle wrapper remains public)
+/*.bat
+!/gradlew.bat
+/AGENTS.md
+/nocturne-ai/
+/tools/v9-arena/
+/tools/v91-preview/
+/tools/cloud-env.sh
+/tools/setup-cloud.sh
+/tools/connected-bots/start-local.ps1
+/tools/connected-bots/*.local.json
+/tools/connected-bots/*.local.properties
+
+# Retired design experiments and generated arena exports
+/docs/v9/direction-artistique.html
+/docs/v9/images/
+/docs/v9/lisieres/
+/docs/v9/prototype/
+
+# Local server data, credentials and world backups
+.local/
+.env
+.env.*
+!.env.example
+**/connected-bots-bridge.json
+**/bots.local.json
+**/bot-auth/
+**/auth-cache/
+server.properties
+ops.json
+whitelist.json
+usercache.json
+banned-players.json
+banned-ips.json
+eula.txt
+session.lock
+level.dat*
+*.mca
+*.mcr
+*.litematic
+*.schem
+*.schematic
+crash-reports/
+backups//tools/connected-bots/Lancer-bots.bat

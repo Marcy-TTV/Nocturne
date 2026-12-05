@@ -22,7 +22,7 @@ leurs dates sont fixes, afin que deux exécutions produisent les mêmes octets.
 Le format déclaré est exactement `min_format: [97, 1]` et `max_format: [97, 1]`,
 ce qui correspond au format déclaré par Minecraft 26.3. Les 25 pistes ont été
 décodées avec la bibliothèque du client cible. Le chargement, le mix et le rendu
-visuel en jeu figurent dans la [recette client](../docs/VALIDATION.md#vérifications-manuelles-restantes).
+visuel en jeu figurent dans la [recette client](../docs/testing/validation-history.md#vérifications-manuelles-restantes).
 
 ## Hébergement et activation
 

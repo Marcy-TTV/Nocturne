@@ -46,7 +46,7 @@ Compilation complète opérationnelle sous **Java 25** et **Paper 26.3** (`26.3.
   - **B10** : Identification par `uuid` de la victoire individuelle du Bouffon.
   - **B11** : Verrouillage complet du Journal au lobby (touches numériques `1–9` et curseur), application des modèles `nocturne:vote` et `nocturne:power` du pack de ressources, et branchement complet des clés de `messages_fr.yml`.
 
-Le détail des vérifications exécutées (suites `engineTest` et `test`, campagnes de 1 000 et 10 000 parties, tests Node.js et recette E2E sur serveur Paper 26.3 isolé) est consigné dans [VALIDATION.md](docs/VALIDATION.md).
+Le détail des vérifications exécutées (suites `engineTest` et `test`, campagnes de 1 000 et 10 000 parties, tests Node.js et recette E2E sur serveur Paper 26.3 isolé) est consigné dans [VALIDATION.md](docs/testing/validation-history.md).
 
 ---
 

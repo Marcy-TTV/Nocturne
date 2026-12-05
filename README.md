@@ -1,102 +1,101 @@
-# NOCTURNE | LOUP-GAROU
+<div align="center">
 
-Plugin Minecraft de déduction sociale automatisé en français pour serveur Paper **26.3** (Java **25**) : parties de 6 à 24 participants, dix rôles originaux, interactions complètes par menus graphiques et intégration aussi bien sur serveur dédié que sur serveur multi-modes.
+# NOCTURNE
 
-Sur un serveur dédié (`dedicated-auto-join: true`, valeur par défaut), chaque joueur rejoint automatiquement le lobby à la connexion et interagit via son **Journal de Nocturne** (boussole), sans aucune commande requise. Sur un serveur multi-modes (`dedicated-auto-join: false`), les joueurs entrent et sortent librement via `/nocturne join` et `/nocturne leave` (ou `/lg join` / `/lg leave`). Les administrateurs (`nocturne.admin`) disposent de `/nocturne admin` pour configurer et superviser la partie, et de `/nocturne test` pour lancer les diagnostics du moteur ou des parties avec clients Minecraft automatisés.
+**Le village s’endort. Les soupçons restent éveillés.**
 
-## Nocturne V9.1 sur Windows
+Loup-Garou autonome pour Minecraft Java · V9.1 · 6 à 24 joueurs
 
-- **Visite et partie locale authentifiée** avec `Lancer-Nocturne-V9.1.bat`, sur `127.0.0.1:25598`.
-- **Essai en solo avec des clients de test**, dans une instance distincte, avec `Lancer-Nocturne-V9.1-Test.bat`, sur `127.0.0.1:25599`. Tapez `op VOTRE_PSEUDO` dans la console puis `/nocturne test` en jeu.
+[Installer](docs/guides/installation.md) · [Règles et rôles](docs/guides/gameplay.md) · [Documentation](docs/README.md)
 
-Le Journal s’ouvre avec la boussole. En mode Spectateur, utilisez `/nocturne journal`. Les deux lanceurs utilisent une copie de la sauvegarde approuvée de Lemon-Fox. Consultez les [coordonnées, conditions d’utilisation et instructions d’installation de l’arène](docs/v9/epic-medieval-village.md).
+</div>
 
-Le [rapport de validation V9.1](docs/v9.1/validation.md) identifie le JAR livré et les scénarios joués sur Paper.
+![Le conseil et le moulin à la nuit tombée, dans Minecraft Java](docs/images/conseil-nuit.png)
 
----
+Dans un village médiéval, chaque visage cache une allégeance. Le jour, les habitants débattent et désignent un suspect. La nuit, la Meute chasse et les pouvoirs s’éveillent. Nocturne orchestre la partie : attribution secrète des rôles, votes, actions nocturnes, succession du Capitaine et victoire.
 
-## Fonctionnalités Principales
+Tout se joue dans le **client officiel Minecraft Java**, sans mod obligatoire. Le serveur applique les règles ; aucun meneur extérieur, aucune IA générative, aucune API ni aucun service payant supplémentaire n’est nécessaire au jeu.
 
-- **Moteur de règles pur Java :** Entièrement déterministe, reproductible avec graine (seed), validé de façon autonome sans dépendance à Minecraft ainsi que par des campagnes de simulation de 1 000 et 10 000 parties.
-- **10 Rôles complets :** Villageois, Loup-Garou, Voyante, Sorcière (potions de vie et de mort), Salvateur, Chasseur, Cupidon, Corbeau, Loup-Garou Blanc et Bouffon.
-- **Système de vote interactif :** Vote de jour public par clic gauche direct sur l'avatar d'un participant vivant visible ou via l'interface du Journal, avec départage par le Capitaine en cas d'égalité.
-- **Vote nocturne de la meute :** Partage en temps réel des sélections entre les membres de la meute dans leur menu privé (`Choix de : …`) et fenêtre de révision collective.
-- **Gestion d'arène dédiée :** Génération automatique par lots du village dans un monde dédié (`nocturne_arena`) avec sécurisation par barrières invisibles, sans altérer le monde principal, ou utilisation d'emplacements personnalisés.
-- **Préservation atomique des états :** Sauvegarde et restitution durable de l'inventaire, du mode de jeu, de la vie, de la faim et des effets de chaque joueur (`player_state.yml`), y compris après déconnexion en cours de partie.
-- **Sécurité de production :** Pont HTTP de bots connectés désactivé par défaut en production (`connected-bots.enabled: false` : aucun port local ouvert ni jeton écrit sur disque), activé automatiquement sur l'instance locale de test via `Lancer-serveur-test.bat` (`-Dnocturne.localOfflineBots=true`).
-- **Pack de ressources optionnel :** Modèles 32×32 pixel art inclus (10 rôles + modèles d'actions `nocturne:vote` et `nocturne:power`), avec repli automatique sur les items vanilla pour les joueurs sans pack.
+## Une soirée au village
 
----
+- **De 6 à 24 participants.** Compositions de rôles configurables, parties entre joueurs et laboratoire avec clients automatisés pour les essais.
+- **Un Journal personnel.** Rôle secret, pouvoirs, vote, carnet privé et repères du village accessibles depuis la boussole ; accès conservé aux spectateurs par commande.
+- **Des débats qui vivent.** Déplacement dans le village selon les réglages, chuchotements de proximité, vote public et arbitrage du Capitaine.
+- **Une mise en scène sombre.** Révélation du rôle, transitions de nuit et d’aube, panoramas, annonce des morts et finale avec titres, particules et bande-son originale. Le mouvement réduit est disponible.
+- **Une partie suivie jusqu’au bout.** Pause, reconnexion, bilan, chroniques et statistiques ; sauvegarde puis restitution de l’état des joueurs.
+- **Une administration en jeu.** Préparation de l’arène, compositions, durées et supervision depuis les menus natifs de Minecraft.
 
-## Commandes et Permissions
+![Le conseil de jour, au pied du moulin](docs/images/conseil-jour.png)
 
-| Commande | Alias | Permission | Description |
-|---|---|---|---|
-| `/nocturne join` | `/lg join` | Tous les joueurs | Rejoindre le lobby Nocturne (ou reprendre sa place) |
-| `/nocturne leave` | `/lg leave` | Tous les joueurs | Quitter Nocturne et restaurer son inventaire et son monde d'origine |
-| `/nocturne journal` | `/lg journal` | Joueurs rattachés à Nocturne | Retrouver le Journal, y compris en mode Spectateur |
-| `/nocturne admin` | `/lg admin` | `nocturne.admin` (OP par défaut) | Ouvrir le panneau d'administration (reste ouvert pendant les transitions de phase) |
-| `/nocturne test` | `/lg test` | `nocturne.admin` (OP par défaut) | Ouvrir le lanceur de bots connectés (si activé) ou le laboratoire de diagnostics |
+## Dix rôles, des alliances fragiles
 
----
+| Rôle | Pouvoir ou objectif |
+|---|---|
+| Villageois | Observer, convaincre et démasquer la Meute. |
+| Loup-Garou | Choisir une victime avec la Meute pendant la nuit. |
+| Voyante | Découvrir en privé le rôle d’un autre habitant. |
+| Sorcière | Employer ses potions de vie et de mort. |
+| Salvateur | Protéger un habitant pendant la nuit. |
+| Chasseur | Emporter une cible lorsqu’il meurt. |
+| Cupidon | Lier deux destins amoureux. |
+| Corbeau | Peser sur le prochain scrutin. |
+| Loup-Garou Blanc | Trahir la Meute pour gagner seul. |
+| Bouffon | Se faire condamner par le village. |
 
-## Prérequis et Installation
+Les [règles détaillées](docs/guides/gameplay.md) décrivent les conditions de victoire et les variantes, dont les Veillées du Tribunal.
 
-### Prérequis
-- **Serveur Minecraft :** Paper **26.3** (`26.3.build.242-stable` ou compatible).
-- **Java :** JDK **25** LTS ou supérieur.
-- **Aucune dépendance externe requise :** Pas besoin de ProtocolLib, Citizens, WorldGuard ou PlaceholderAPI.
+<details>
+<summary>Quand le village s’endort…</summary>
 
-### Installation
-1. Compilez le projet (`compiler.bat` ou `.\gradlew.bat build`) afin d'obtenir `build/libs/Nocturne-1.0.0-dev.jar`.
-2. Déposez le fichier `.jar` dans le dossier `plugins/` de votre serveur Paper (serveur éteint).
-3. Démarrez le serveur. Sur un serveur multi-modes, passez `dedicated-auto-join: false` dans `plugins/Nocturne/config.yml`.
-4. Connectez-vous avec la permission `nocturne.admin` (ou opérateur) et exécutez `/nocturne admin`.
-5. Dans l'onglet **Arène**, générez le village Nocturne (`nocturne_arena`) ou définissez vos propres emplacements.
-6. Invitez vos joueurs à rejoindre le lobby (automatiquement à la connexion, ou via `/nocturne join`) !
+![Première nuit : annonce de phase et rôle privé de la Voyante](docs/images/premiere-nuit.png)
 
----
+Capture d’une partie de démonstration : le rôle affiché appartient uniquement au joueur qui reçoit ce message.
 
-## Compilation et Tests
+</details>
 
-Le projet utilise **Gradle** (Kotlin DSL) avec Java 25.
+## Installer
 
-```powershell
-# Exécuter les tests du moteur pur (indépendants de Paper/Bukkit)
-.\gradlew.bat engineTest
+**Minecraft Java 26.3 · Paper 26.3 build 242 · Java 25.** Aucun autre plugin requis.
 
-# Exécuter l'ensemble de la suite Java (moteur, campagnes 1 000 & 10 000 parties, YAML, transport, GUI)
-.\gradlew.bat test
+1. [Compilez Nocturne](#compiler), puis copiez `build/libs/Nocturne-1.0.0-dev.jar` dans `plugins/` de votre serveur Paper arrêté. Ce nom de fichier historique contient bien la version **9.1.0**, inscrite dans le descripteur du plugin.
+2. Démarrez Paper, puis ouvrez `/nocturne admin` avec la permission `nocturne.admin` (opérateur par défaut).
+3. Préparez une arène et choisissez une composition adaptée à votre groupe. Rejoignez le lobby avec `/nocturne join`.
 
-# Compiler le plugin et produire build/libs/Nocturne-1.0.0-dev.jar
-.\gradlew.bat build
+Le pack de ressources est embarqué dans le JAR et également produit en ZIP. Il apporte les icônes et la bande-son ; les objets vanilla restent utilisables sans pack. Consultez le [guide d’installation](docs/guides/installation.md) pour le proposer aux joueurs.
+
+**La carte des captures n’est pas incluse.** Epic Medieval Village est une création de Lemon-Fox, avec cocofox3, Splekh, Mikki4000 et Monraelis12. Son utilisation demande une copie obtenue auprès de l’auteur et le respect de ses conditions. Nocturne propose aussi ses arènes générées. [Carte, crédits et installation](docs/v9/epic-medieval-village.md) · [Publication originale](https://www.planetminecraft.com/project/epic-medieval-village--download--3465028/).
+
+## Compiler
+
+Avec un **JDK 25** dans `JAVA_HOME` et un accès aux dépôts Gradle/Maven :
+
+```sh
+git clone https://github.com/Marcy-TTV/Nocturne.git
+cd Nocturne
+./gradlew build engineTest
 ```
 
-Sous Windows, double-cliquez sur `Lancer-serveur-test.bat`, puis rejoignez `127.0.0.1:25576` dans Minecraft Java 26.3. Le lanceur cherche Java 25 dans `.tools/`, `JAVA_HOME`, `PATH` et les environnements Java des installations JetBrains. Dans la console, tapez `op VOTRE_PSEUDO` pour accéder à `/nocturne admin`. Pour un essai avec des bots, lancez également `Lancer-bots.bat` et utilisez `/nocturne test`. L’instance locale accepte 30 connexions, dont jusqu’à 24 bots et un administrateur spectateur. Pour compiler depuis un JDK 25 local dans `.tools/`, utilisez `compiler.bat`.
+Sous Windows, remplacez la dernière commande par :
 
----
+```powershell
+.\gradlew.bat build engineTest
+```
 
-## Configuration et Fichiers
+Le wrapper fournit Gradle ; aucune installation globale de Gradle n’est nécessaire. Le plugin se trouve dans `build/libs/` et le pack dans `build/distributions/`.
 
-Les données et réglages sont stockés dans le dossier `plugins/Nocturne/` :
+## Autour du feu
 
-| Fichier | Description |
+| Commande | Usage |
 |---|---|
-| `config.yml` | Mode d'entrée (`dedicated-auto-join`), pont de test (`connected-bots.enabled`), règles, durées et ambiance |
-| `roles.yml` | Distribution active et paliers `presets` configurables (6 à 24 joueurs) |
-| `messages_fr.yml` | Textes, canaux de chat, annonces et descriptions en français (format MiniMessage) |
-| `arenas.yml` | Configuration du monde et des coordonnées des sièges |
-| `stats.yml` | Statistiques globales par joueur (présents et hors ligne) et audit interne des tirages |
-| `player_state.yml` | Sauvegarde atomique des états joueurs pour restauration sécurisée |
+| `/nocturne join` · `/nocturne leave` | Rejoindre ou quitter la partie. |
+| `/nocturne journal` | Retrouver son Journal, y compris en spectateur. |
+| `/nocturne admin` | Préparer et superviser la partie (`nocturne.admin`). |
+| `/nocturne test` | Ouvrir le laboratoire ou les essais avec bots (`nocturne.admin`). |
+
+L’alias `/lg` est disponible pour ces commandes.
+
+La [documentation](docs/README.md) rassemble l’administration, l’architecture et les outils de test. Le [rapport V9.1](docs/v9.1/validation.md) distingue les parties testées jusqu’à 24 clients des vérifications dans le client officiel. Une soirée réunissant 24 personnes reste à valider.
 
 ---
 
-## Documentation Complète
-
-- [Architecture et organisation des packages](ARCHITECTURE.md)
-- [Guide de développement (Ajouter un rôle, un pouvoir, une règle)](DEVELOPMENT.md)
-- [Règles du jeu et spécification des rôles](GAMEPLAY.md)
-- [Guide d'administration](ADMIN.md)
-- [Laboratoire de simulation et bots connectés](docs/BOTS-CONNECTES.md)
-- [État de validation et recette](docs/VALIDATION.md)
-- [Historique des versions](CHANGELOG.md)
+Captures F2 du client officiel Minecraft Java 26.3, sans shaders ni pack tiers. [Origine des images et crédits](docs/images/README.md). Nocturne est un projet indépendant, non affilié à Mojang ou Microsoft.

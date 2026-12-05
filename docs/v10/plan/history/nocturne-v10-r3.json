@@ -1,0 +1,371 @@
+{
+  "schema_version": 3,
+  "review_id": "nocturne-v10",
+  "revision": 3,
+  "example": false,
+  "title": "Nocturne V10 — conception harmonisée",
+  "summary": "36 personnages et 52 interactions harmonisés avec le livret français des 25 ans ; Classique V9.1 et Thiercelieux conservés.",
+  "scope": "Validation de la conception et des conventions retenues ; premier lot jouable proposé après accord explicite : compatibilité, Ancien, Idiot et Bouc. Les autres rôles attendent leurs conventions et preuves propres. Cette livraison ne commence aucune implémentation.",
+  "game": {
+    "description": "Nocturne est un jeu de Loup-Garou immersif dans Minecraft, exclusivement conçu pour des groupes d'amis humains.\n\nLa V9.1 est notre référence stable. Son gameplay, son audio, ses cinématiques, sa carte et son ergonomie sont validés.\n\nL'objectif de la V10 est d'intégrer l'ensemble des personnages officiels des Loups-Garous de Thiercelieux et de leurs extensions, tout en conservant l'identité propre de Nocturne.",
+    "recorded_from": "Message utilisateur « NOCTURNE V10 — Extension majeure du gameplay », section Vision : trois paragraphes reproduits mot pour mot."
+  },
+  "decisions": [
+    {
+      "id": "profiles",
+      "label": "Deux profils conservés",
+      "value": "Classique V9.1 inchangé et Thiercelieux distinct.",
+      "source": "user",
+      "editable": false,
+      "rationale": "Exigence confirmée dans les demandes de reprise ; elle ne réclame plus un arbitrage.",
+      "affects": [
+        "step:1",
+        "check:1"
+      ],
+      "options": []
+    },
+    {
+      "id": "D01",
+      "label": "D01 — Référence entre éditions",
+      "value": "Livret français 25 ans pour ses 17 identités ; Pacte pour les autres et les fonctions absentes ; descriptions détaillées prioritaires sur les récapitulatifs.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Livret français 25 ans pour ses 17 identités ; Pacte pour les autres et les fonctions absentes ; descriptions détaillées prioritaires sur les récapitulatifs. Traçabilité : C04–C06, C11–C15 ; INT-014/015/033/034/046/052 ; ARB-01/06. Les contrats concernés dès le lot 1.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Livret français 25 ans pour ses 17 identités ; Pacte pour les autres et les fonctions absentes ; descriptions détaillées prioritaires sur les récapitulatifs.",
+          "label": "Recommandation",
+          "impact": "Les contrats concernés dès le lot 1."
+        },
+        {
+          "value": "Pacte pour les anciens personnages, avec seulement les quatre nouveautés 25 ans ajoutées séparément.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D02",
+      "label": "D02 — Transferts de la Servante",
+      "value": "Précisions détaillées Personnages pour les silences du collector : conserver ses propres charme, infection et charge de Garde ; ressources et successions traitées séparément.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Précisions détaillées Personnages pour les silences du collector : conserver ses propres charme, infection et charge de Garde ; ressources et successions traitées séparément. Traçabilité : C01–C03 ; INT-016–023/031/039/049 ; ARB-02 ; FX-03/04/05. Lot 3 et compositions Servante concernées.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Précisions détaillées Personnages pour les silences du collector : conserver ses propres charme, infection et charge de Garde ; ressources et successions traitées séparément.",
+          "label": "Recommandation",
+          "impact": "Lot 3 et compositions Servante concernées."
+        },
+        {
+          "value": "Résumé Pacte pour ses états personnels : perte de son charme et de sa charge de Garde, infection personnelle conservée ; reporter les combinaisons Servante/Cupidon ambiguës.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D03",
+      "label": "D03 — Égalités et ordre du verdict",
+      "value": "Après comptage, Bouc prioritaire sur le départage du Capitaine ; grâce avant Servante ; réactions du premier verdict avant second scrutin du Juge.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Après comptage, Bouc prioritaire sur le départage du Capitaine ; grâce avant Servante ; réactions du premier verdict avant second scrutin du Juge. Traçabilité : C07/C14 ; INT-034–038 ; ARB-03/04. Lot 1 pour Capitaine+Bouc ; ensuite Juge et module Village.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Après comptage, Bouc prioritaire sur le départage du Capitaine ; grâce avant Servante ; réactions du premier verdict avant second scrutin du Juge.",
+          "label": "Recommandation",
+          "impact": "Lot 1 pour Capitaine+Bouc ; ensuite Juge et module Village."
+        },
+        {
+          "value": "Départage du Capitaine avant le sacrifice du Bouc ; le Bouc n’agit qu’en l’absence de départage possible.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D04",
+      "label": "D04 — Croisements de pouvoirs entre extensions",
+      "value": "Adopter les conventions déterministes ci-dessous ; conserver chaque cause et ne dépenser que les résistances effectivement sollicitées.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Adopter les conventions déterministes ci-dessous ; conserver chaque cause et ne dépenser que les résistances effectivement sollicitées. Traçabilité : INT-001–012/015/025/026/028/031/041–045 ; ARB-05/06 ; FX-01/02/08–12/15. Chaque croisement avant son lot ; aucune convention n’est encore un oracle approuvé.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Adopter les conventions déterministes ci-dessous ; conserver chaque cause et ne dépenser que les résistances effectivement sollicitées.",
+          "label": "Recommandation",
+          "impact": "Chaque croisement avant son lot ; aucune convention n’est encore un oracle approuvé."
+        },
+        {
+          "value": "Refuser provisoirement avant distribution les seules compositions où ces croisements non tranchés peuvent survenir.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D05",
+      "label": "D05 — Victoires réellement concurrentes",
+      "value": "Respecter les victoires immédiates et les chaînes obligatoires ; bloquer avant attribution les combinaisons concurrentes sans règle de résultat documentée.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Respecter les victoires immédiates et les chaînes obligatoires ; bloquer avant attribution les combinaisons concurrentes sans règle de résultat documentée. Traçabilité : INT-032/037/046–049 ; ARB-08 ; FX-07/13/14. Seulement les compositions concurrentes sans oracle.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Respecter les victoires immédiates et les chaînes obligatoires ; bloquer avant attribution les combinaisons concurrentes sans règle de résultat documentée.",
+          "label": "Recommandation",
+          "impact": "Seulement les compositions concurrentes sans oracle."
+        },
+        {
+          "value": "Définir une priorité Nocturne nommée ou une victoire partagée pour chaque collision exacte.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D06",
+      "label": "D06 — Espionnage de la Petite Fille",
+      "value": "Aperçu volontaire et partiel de la scène de Meute, avec occasion perceptible de découverte par les Loups pendant la même fenêtre.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Aperçu volontaire et partiel de la scène de Meute, avec occasion perceptible de découverte par les Loups pendant la même fenêtre. Traçabilité : INT-002/026/037/043/045 ; ARB-07 ; expérience. Petite Fille au lot 6 ; recette dédiée après validation de la direction.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Aperçu volontaire et partiel de la scène de Meute, avec occasion perceptible de découverte par les Loups pendant la même fenêtre.",
+          "label": "Recommandation",
+          "impact": "Petite Fille au lot 6 ; recette dédiée après validation de la direction."
+        },
+        {
+          "value": "Différer le personnage jusqu’à un protocole d’observation lisible et équitable, sans le remplacer par une Voyante.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D07",
+      "label": "D07 — Bâtiments et Spiritisme optionnels",
+      "value": "Prévoir des modules fidèles : bâtiments/logements/métiers logiques pour Pyromane/Corbeau, Spiritisme délimité pour Gitane, sans modifier la carte.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Prévoir des modules fidèles : bâtiments/logements/métiers logiques pour Pyromane/Corbeau, Spiritisme délimité pour Gitane, sans modifier la carte. Traçabilité : INT-029/030/038–040/052 ; ARB-07 ; lot 6. Lot 6 pour les rôles dépendants.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Prévoir des modules fidèles : bâtiments/logements/métiers logiques pour Pyromane/Corbeau, Spiritisme délimité pour Gitane, sans modifier la carte.",
+          "label": "Recommandation",
+          "impact": "Lot 6 pour les rôles dépendants."
+        },
+        {
+          "value": "Reporter ces modules et leurs personnages dépendants dans Thiercelieux ; Corbeau classique entièrement conservé.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    },
+    {
+      "id": "D08",
+      "label": "D08 — Choix obligatoire sans réponse humaine",
+      "value": "Passage pour les pouvoirs facultatifs ; suspension d’une fenêtre à choix imposé, puis prolongation/reprise ou arrêt propre par l’organisateur.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Passage pour les pouvoirs facultatifs ; suspension d’une fenêtre à choix imposé, puis prolongation/reprise ou arrêt propre par l’organisateur. Traçabilité : INT-013/024/036/050/051 ; ARB-09. Avant le premier rôle à choix imposé ; n’altère pas Classique V9.1.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Passage pour les pouvoirs facultatifs ; suspension d’une fenêtre à choix imposé, puis prolongation/reprise ou arrêt propre par l’organisateur.",
+          "label": "Recommandation",
+          "impact": "Avant le premier rôle à choix imposé ; n’altère pas Classique V9.1."
+        },
+        {
+          "value": "Définir et annoncer des défauts de choix individuels par rôle avant la partie.",
+          "label": "Alternative",
+          "impact": "Réviser les conventions et leurs scénarios avant le lot concerné."
+        },
+        {
+          "value": "Reporter ce choix et bloquer les compositions concernées.",
+          "label": "Reporter",
+          "impact": "Les autres lots compatibles peuvent être validés séparément."
+        }
+      ]
+    }
+  ],
+  "next_steps": [
+    {
+      "title": "Confirmer les seules conventions de gameplay",
+      "detail": "Choisir D01–D08 dans le catalogue, ou préciser les reports. Le référentiel français 25 ans est déjà lu ; aucune nouvelle recherche ne remplace ces arbitrages."
+    },
+    {
+      "title": "Premier lot après autorisation explicite",
+      "detail": "Ancien, Idiot et Bouc, compatibilité Classique V9.1, causes et réactions minimales. Code, JAR et tests seulement après validation du propriétaire."
+    },
+    {
+      "title": "Éprouver les vrais parcours Minecraft",
+      "detail": "Recette isolée Paper, vues privées, interruptions et essai humain ; aucune refonte des GUI, de l’audio, des cinématiques ou de la carte."
+    },
+    {
+      "title": "Avancer par familles de personnages",
+      "detail": "Lots 2–5 : voisinage, transformations, objectifs et nouveautés ; chaque interaction a une attente sourcée ou une convention approuvée."
+    },
+    {
+      "title": "Modules et rôles physiques selon arbitrages",
+      "detail": "Petite Fille selon protocole à éprouver ; Village et Spiritisme optionnels selon D07. Les textes exacts Spiritisme restent une dépendance avant Gitane."
+    },
+    {
+      "title": "Vérifier jusqu’à 24 clients puis entre amis",
+      "detail": "JAR exact, tests déterministes et Paper ; observation humaine distincte pour rythme et compréhension. Aucune publication ou fusion dans main autorisée."
+    }
+  ],
+  "acceptance": [
+    "Le profil classique conserve ses règles, compositions, données, ressources et parcours ; leur compatibilité fait partie des preuves.",
+    "Chaque personnage du lot reçoit une règle sourcée, une fenêtre, des cibles légales et des tests discriminants. Les interactions contestées restent exclues avant arbitrage.",
+    "Aucun rôle ou résultat privé envoyé à un non-destinataire par paquet, menu, son, entité ou archive ; pas de second usage par reconnexion ou ancien clic.",
+    "Dans Minecraft, les amis comprennent le verdict et les choix sans succession de nouveaux menus. Contrôles techniques et observation humaine sont rapportés séparément.",
+    "Tests exécutés, échecs, ignorés, version Paper et empreinte du JAR consignés. Recherche et rendu de cette page ne sont jamais des tests V10 réussis."
+  ],
+  "boundaries": [
+    "Classique V9.1, Thiercelieux distinct et Vision utilisateur préservés.",
+    "Les choix enregistrés localement ou exportés ne constituent pas un accord communiqué au mainteneur.",
+    "Après approbation explicite du lot 1 seulement : code de jeu, compilation et preuves. Aucun autre lot sans ses conventions.",
+    "Aucun changement de main, push, achat, service payant, intelligence de bot ou ressource propriétaire redistribuée.",
+    "Aucune carte, piste, cinématique ou GUI V9.1 modifiée pendant cette conception."
+  ],
+  "risks": [
+    "Livret français 25 ans direct éditeur S14 vérifié ; pages Asmodee lues précédemment via Jina après refus direct. Aucun accès externe répété dans cette reprise.",
+    "Les croisements interextensions ne reçoivent pas tous une réponse officielle ; les conventions sont proposées, pas approuvées.",
+    "Textes complets des cartes Spiritisme encore non vérifiés ; module Gitane bloqué à cette dépendance, sans pouvoir inventé.",
+    "Petite Fille : direction d’aperçu risqué à éprouver dans Minecraft avant disponibilité. Équilibre et rythme des compositions non démontrés.",
+    "Aucun test de jeu V10 exécuté. Les vérifications du catalogue sont des contrôles documentaires et navigateur."
+  ],
+  "open_questions": [],
+  "inspirations": [
+    {
+      "title": "Le Pacte — livret FR éditeur",
+      "url": "https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2023/07/WerewolvesThePact_FR_Rules.pdf",
+      "checked": "2026-12-04",
+      "observation": "Le livret distingue personnages secrets, fonctions, bâtiments, événements et variantes et consolide les extensions.",
+      "lesson": "Séparer ces concepts dans le catalogue et le profil de soirée.",
+      "difference": "Nocturne garde son village, son Journal et ses assets originaux ; aucun livret ni dessin officiel n’est redistribué."
+    },
+    {
+      "title": "25 ans — livret français officiel",
+      "url": "https://cdn.svc.asmodee.net/production-zygomatic/uploads/2026/11/LGSE05ENFR_RULES_FR_20260421_compressed.pdf",
+      "checked": "2026-12-04",
+      "observation": "17 identités, quatre nouveautés ; fenêtres et exceptions établies par le livret français téléchargé directement lors de la recherche conservée.",
+      "lesson": "Versionner les règles, distinguer les faits des conventions interextensions et garder des audiences précises.",
+      "difference": "Nocturne conserve ses assets, son village et son Journal ; aucun livret ni dessin officiel redistribué."
+    }
+  ],
+  "development": {
+    "purpose": "proposal",
+    "stage": "idea",
+    "updated": "2026-12-05",
+    "summary": "Conception harmonisée, catalogue interactif et contrats de validation documentaire finalisés. Aucune implémentation de jeu.",
+    "next": "Décider les conventions retenues et autoriser explicitement le lot souhaité ; sinon conception seule.",
+    "change_note": "Révision 3 : relecture indépendante finale, audience Colosse, vérification Chrome et sources inchangées. Révisions 1 et 2 archivées intactes.",
+    "approved_plan": null,
+    "milestones": [
+      {
+        "title": "Catalogue et conception harmonisés",
+        "status": "done",
+        "detail": "36 personnages et 52 obligations, sources S14 et revue indépendante.",
+        "evidence": "docs/v10/catalogue.md, interactions.md, validation-plan.md et reviews/independent-review.md ; contrôles documentaires et navigateur uniquement."
+      },
+      {
+        "title": "Lot 1",
+        "status": "planned",
+        "detail": "Ancien, Idiot et Bouc après accord explicite.",
+        "evidence": null
+      },
+      {
+        "title": "Catalogue jouable",
+        "status": "planned",
+        "detail": "Lots par familles puis vérification jusqu’à 24 clients et essais humains.",
+        "evidence": null
+      }
+    ]
+  }
+}

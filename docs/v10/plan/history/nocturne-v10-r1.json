@@ -1,0 +1,276 @@
+{
+  "schema_version": 3,
+  "review_id": "nocturne-v10",
+  "revision": 1,
+  "example": false,
+  "title": "Nocturne V10 — proposition à valider",
+  "summary": "Conserver la soirée entre amis et la référence V9.1, puis intégrer les personnages officiels par lots vérifiables. Cette livraison est un dossier de recherche et de conception.",
+  "scope": "Valider l’orientation et proposer le lot 1 : compatibilité V9.1, résolution des conséquences, Ancien, Idiot du Village et Bouc Émissaire. Les autres lots restent conditionnels aux accords détaillés sur les adaptations et interactions non tranchées.",
+  "game": {
+    "description": "Nocturne est un jeu de Loup-Garou immersif dans Minecraft, exclusivement conçu pour des groupes d'amis humains.\n\nLa V9.1 est notre référence stable. Son gameplay, son audio, ses cinématiques, sa carte et son ergonomie sont validés.\n\nL'objectif de la V10 est d'intégrer l'ensemble des personnages officiels des Loups-Garous de Thiercelieux et de leurs extensions, tout en conservant l'identité propre de Nocturne.",
+    "recorded_from": "Message utilisateur « NOCTURNE V10 — Extension majeure du gameplay », section Vision : trois paragraphes reproduits mot pour mot."
+  },
+  "decisions": [
+    {
+      "id": "humans",
+      "label": "Amis humains et V9.1 préservée",
+      "value": "Conserver les échanges humains et tous les éléments validés de V9.1.",
+      "source": "user",
+      "editable": false,
+      "rationale": "Contraintes explicites : aucun travail sur les stratégies des bots, aucune dégradation de la référence stable.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:1",
+        "check:4"
+      ],
+      "options": []
+    },
+    {
+      "id": "profiles",
+      "label": "D01 — Profils de règles",
+      "value": "Classique V9.1 conservé et profil Thiercelieux distinct.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Les anciennes compositions, le Bouffon, le Capitaine et les victoires ne doivent pas changer silencieusement.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "check:1",
+        "check:2"
+      ],
+      "options": [
+        {
+          "value": "Classique V9.1 conservé et profil Thiercelieux distinct.",
+          "label": "Deux profils séparés",
+          "impact": "Les conventions officielles sont choisies avant la distribution des rôles."
+        },
+        {
+          "value": "Revoir la séparation avant de développer.",
+          "label": "Demander une autre proposition",
+          "impact": "Le plan est révisé, sans changement de la V9.1."
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "label": "D02 — Référentiel",
+      "value": "Pacte FR comme socle, contradictions explicites, module 25 ans identifié.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Le livret consolide les extensions. Une règle non vérifiée ne devient pas officielle ; chaque conflit reçoit une convention validée.",
+      "affects": [
+        "step:1",
+        "step:2",
+        "step:5",
+        "check:2",
+        "check:3"
+      ],
+      "options": [
+        {
+          "value": "Pacte FR comme socle, contradictions explicites, module 25 ans identifié.",
+          "label": "Socle Pacte avec conventions visibles",
+          "impact": "Les interactions contestées restent bloquées jusqu’à une décision documentée."
+        },
+        {
+          "value": "Choisir les notices d’origine comme socle avant le lot 1.",
+          "label": "Préférer les éditions d’origine",
+          "impact": "Revoir les fiches concernées et le plan avant implémentation."
+        }
+      ]
+    },
+    {
+      "id": "slice",
+      "label": "D03 — Premier morceau jouable",
+      "value": "Ancien, Idiot et Bouc Émissaire dans les interfaces existantes.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Éprouver protections, votes, retrait des pouvoirs et conséquences avant les transformations complexes.",
+      "affects": [
+        "step:2",
+        "step:3",
+        "check:1",
+        "check:2",
+        "check:4"
+      ],
+      "options": [
+        {
+          "value": "Ancien, Idiot et Bouc Émissaire dans les interfaces existantes.",
+          "label": "Premier lot proposé",
+          "impact": "Après accord, produire un JAR et une soirée compréhensible avant d’étendre le catalogue."
+        },
+        {
+          "value": "Redéfinir le premier lot avant de coder.",
+          "label": "Changer le premier lot",
+          "impact": "La proposition sera révisée avant développement."
+        }
+      ]
+    },
+    {
+      "id": "deferred",
+      "label": "D04–D05 — Adaptations reportées",
+      "value": "Attendre un accord détaillé pour les rôles physiques et les modules Village/Spiritisme.",
+      "source": "agent",
+      "editable": false,
+      "rationale": "Petite Fille, geste du Juge, bâtiments et Gitane demandent une traduction fidèle. Les collisions des 25 ans restent à clarifier.",
+      "affects": [
+        "step:4",
+        "step:5",
+        "check:2",
+        "check:3"
+      ],
+      "options": []
+    },
+    {
+      "id": "voice",
+      "label": "D06 — Parole entre amis",
+      "value": "Contrat de confiance pour le vocal externe ; contrôle des canaux du plugin.",
+      "source": "agent",
+      "editable": true,
+      "rationale": "Le serveur ne peut pas faire taire Discord. Cette limite doit être déclarée pour le Marionnettiste et les groupes.",
+      "affects": [
+        "step:3",
+        "step:5",
+        "check:3",
+        "check:4"
+      ],
+      "options": [
+        {
+          "value": "Contrat de confiance pour le vocal externe ; contrôle des canaux du plugin.",
+          "label": "Conserver les outils vocaux des amis",
+          "impact": "Pas de mod ou de service vocal imposé ; restrictions expliquées."
+        },
+        {
+          "value": "Rediscuter le contrôle vocal avant ces rôles.",
+          "label": "Revoir cette contrainte",
+          "impact": "Aucune intégration vocale ne commence sans nouvel accord."
+        }
+      ]
+    },
+    {
+      "id": "assets",
+      "label": "D07 — Identité du jeu",
+      "value": "Assets V9.1 conservés, nouvelles icônes et explications originales seulement si nécessaires.",
+      "source": "agent",
+      "editable": false,
+      "rationale": "Aucune illustration ou prose propriétaire réutilisée ; aucune nouvelle bande-son complète justifiée.",
+      "affects": [
+        "step:3",
+        "step:5",
+        "check:3",
+        "check:4"
+      ],
+      "options": []
+    },
+    {
+      "id": "recovery",
+      "label": "D08 — Interruption",
+      "value": "Restauration des joueurs et retour au lobby après crash, comme en V9.1.",
+      "source": "agent",
+      "editable": false,
+      "rationale": "Pause et reconnexion conservent la mémoire de session. Une reprise durable de nuit après redémarrage demanderait un projet distinct.",
+      "affects": [
+        "step:2",
+        "step:3",
+        "check:1",
+        "check:3"
+      ],
+      "options": []
+    }
+  ],
+  "next_steps": [
+    {
+      "title": "Fixer les conventions du lot 1",
+      "detail": "Confirmer le profil et les interactions Ancien/Idiot/Bouc, préserver les scénarios classiques existants et définir des contre-exemples. Les conventions retenues sont nommées, jamais présentées comme une règle officielle absente."
+    },
+    {
+      "title": "Livrer le lot 1 dans le moteur et le Journal",
+      "detail": "Après validation seulement : trois nouveaux personnages, frontières minimales pour causes, réactions et capacités, JAR compilé et tests déterministes réellement exécutés."
+    },
+    {
+      "title": "Observer une partie et ses informations privées",
+      "detail": "Exercer les vrais menus et interruptions sur Paper ; contrôler les paquets et vues privées, puis la compréhension par des humains. Une partie terminée techniquement ne prouve pas son intérêt."
+    },
+    {
+      "title": "Revoir voisinage, transformations et victoires",
+      "detail": "Lots 2 à 4 selon les preuves et les arbitrages Servante/Comédien/Ange. Le geste du Juge reste à valider avant ce personnage."
+    },
+    {
+      "title": "Clarifier puis intégrer les modules particuliers",
+      "detail": "Compléter les notices 25 ans et les arbitrages manquants ; approuver Petite Fille, bâtiments et Spiritisme avant leur lot. Aucun pouvoir de remplacement inventé."
+    },
+    {
+      "title": "Valider les compositions jusqu’à 24 humains",
+      "detail": "Recettes avec JAR exact sur Paper jusqu’à 24 clients techniques ; distinguer rendu officiel, écoute et soirées humaines. Aucun push ni changement de main sans accord séparé."
+    }
+  ],
+  "acceptance": [
+    "Le profil classique conserve ses règles, compositions, données, ressources et parcours ; leur compatibilité fait partie des preuves.",
+    "Chaque personnage du lot reçoit une règle sourcée, une fenêtre, des cibles légales et des tests discriminants. Les interactions contestées restent exclues avant arbitrage.",
+    "Aucun rôle ou résultat privé envoyé à un non-destinataire par paquet, menu, son, entité ou archive ; pas de second usage par reconnexion ou ancien clic.",
+    "Dans Minecraft, les amis comprennent le verdict et les choix sans succession de nouveaux menus. Contrôles techniques et observation humaine sont rapportés séparément.",
+    "Tests exécutés, échecs, ignorés, version Paper et empreinte du JAR consignés. Recherche et rendu de cette page ne sont jamais des tests V10 réussis."
+  ],
+  "boundaries": [
+    "Le texte utilisateur est conservé mot pour mot ; les recommandations sont étiquetées.",
+    "L’accord proposé concerne l’orientation et le premier lot. Les lots suivants restent conditionnels aux décisions explicitement reportées.",
+    "Aucun code de jeu V10, build de jeu, dépendance ou prototype technique ajouté pendant l’audit ; aucune stratégie de bot.",
+    "Aucun changement de main, publication, achat, service payant, illustration propriétaire ou sauvegarde de carte redistribuée.",
+    "Les décisions détaillées encore ouvertes dans le dossier doivent être réglées avant les lots concernés, même si l’orientation générale est approuvée."
+  ],
+  "risks": [
+    "Accès direct asmodee.fr refusé : pages gamme/25 ans lues indirectement par Jina. Le PDF Pacte provient directement du CDN éditeur.",
+    "Les éditions se contredisent. Un catalogue complet d’identités ne signifie pas que toutes les combinaisons ont une règle officielle univoque.",
+    "Les pouvoirs principaux des 25 ans sont confirmés par l’article officiel ; le livret intégral et les collisions ne sont pas tous vérifiés.",
+    "Les rôles physiques et ceux dépendant de bâtiments ou d’événements exigent un protocole approuvé.",
+    "Équilibre des compositions et rythme de soirée restent des hypothèses à observer entre humains."
+  ],
+  "open_questions": [],
+  "inspirations": [
+    {
+      "title": "Le Pacte — livret FR éditeur",
+      "url": "https://cdn.svc.asmodee.net/production-asmodeeca/uploads/2023/07/WerewolvesThePact_FR_Rules.pdf",
+      "checked": "2026-12-04",
+      "observation": "Le livret distingue personnages secrets, fonctions, bâtiments, événements et variantes et consolide les extensions.",
+      "lesson": "Séparer ces concepts dans le catalogue et le profil de soirée.",
+      "difference": "Nocturne garde son village, son Journal et ses assets originaux ; aucun livret ni dessin officiel n’est redistribué."
+    },
+    {
+      "title": "Asmodee — nouveaux personnages des 25 ans",
+      "url": "https://www.asmodee.fr/tout-savoir-sur-les-nouveaux-personnages-des-loups-garous-de-thiercelieux-a-decouvrir-dans-ledition-collector-25-ans/",
+      "checked": "2026-12-04",
+      "observation": "Article officiel lu par Jina après refus direct : quatre inédits, dont inspection répétée risquée et perte de parole, sont décrits.",
+      "lesson": "Spécifier les choix successifs et les limites vocales sans inventer les interactions manquantes.",
+      "difference": "Client officiel Minecraft, explications originales Nocturne et adaptations explicitement soumises à accord."
+    }
+  ],
+  "development": {
+    "purpose": "proposal",
+    "stage": "idea",
+    "updated": "2026-12-04",
+    "summary": "Recherche, audit et revues spécialisées en consolidation. Aucune implémentation du jeu V10 commencée.",
+    "next": "Lire le dossier, puis confirmer l’orientation et le lot 1 ou demander des changements. Les décisions reportées restent bloquantes pour leurs lots.",
+    "change_note": "Première proposition depuis la V9.1 publiée, les sources vérifiées et les revues spécialisées.",
+    "approved_plan": null,
+    "milestones": [
+      {
+        "title": "Catalogue et conception",
+        "status": "in_progress",
+        "detail": "Vérifier les sources et confronter les personnages au moteur et aux interfaces existants.",
+        "evidence": null
+      },
+      {
+        "title": "Lot 1",
+        "status": "planned",
+        "detail": "Ancien, Idiot et Bouc, compatibles avec le classique.",
+        "evidence": null
+      },
+      {
+        "title": "Catalogue complet jouable",
+        "status": "planned",
+        "detail": "Lots conditionnels par familles, puis recette jusqu’à 24 humains.",
+        "evidence": null
+      }
+    ]
+  }
+}

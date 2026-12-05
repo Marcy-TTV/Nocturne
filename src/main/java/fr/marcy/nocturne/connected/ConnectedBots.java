@@ -14,6 +14,7 @@ import fr.marcy.nocturne.gui.ConnectedBotMenu.MatchView;
 import fr.marcy.nocturne.gui.ConnectedBotMenu.Target;
 import fr.marcy.nocturne.gui.GuiMenu;
 import fr.marcy.nocturne.player.Participant;
+import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.simulation.engine.BotPolicy;
 import fr.marcy.nocturne.simulation.engine.BotPolicy.Candidate;
@@ -98,13 +99,15 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
     }
 
+    private record TestLog(String text, boolean privateDetail) {}
+
     private static final class Match {
         final UUID id = UUID.randomUUID();
         final UUID host;
         final ConnectedPreset preset;
         final long seed;
         final Map<String, Bot> bots;
-        final ArrayDeque<String> events = new ArrayDeque<>();
+        final ArrayDeque<TestLog> events = new ArrayDeque<>();
         final AgentWatchdog agentWatchdog = new AgentWatchdog();
         List<String> waiting = List.of();
         boolean paused;
@@ -119,9 +122,15 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             this.bots = bots;
         }
 
-        void event(String text) {
+        void event(String text) { append(text, false); }
+
+        void detail(String text) {
+            if (preset.humans() == 0) append(text, true);
+        }
+
+        private void append(String text, boolean privateDetail) {
             if (events.size() >= 160) events.removeFirst();
-            events.addLast(text);
+            events.addLast(new TestLog(text, privateDetail));
         }
     }
 
@@ -142,12 +151,27 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         bridge = new BotBridge(plugin.getDataFolder().toPath(), plugin.getLogger(), localOffline, mainOffline,
                 onlineMode, port);
         controller.localBotProfiles(offlineBots());
+        controller.connectedClients(this::ownsClient);
         controller.connectedTestEvents(this::observe);
         controller.connectedTestActions(this::accepted);
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 2L);
     }
 
     public boolean active() { return match != null; }
+
+    private boolean ownsClient(UUID id) {
+        Match current = match;
+        return current != null && current.bots.values().stream().anyMatch(bot -> id.equals(bot.playerId));
+    }
+
+    static boolean canInspectTest(boolean authorized, boolean host, int humans, boolean participating) {
+        return authorized && host && humans == 0 && !participating;
+    }
+
+    private boolean canInspect(Player viewer, Match current, GameSession game) {
+        return viewer != null && canInspectTest(viewer.hasPermission(PERMISSION), current.host.equals(viewer.getUniqueId()),
+                current.preset.humans(), game.participants().containsKey(viewer.getUniqueId()));
+    }
     static boolean allowsLocalOffline(boolean enabled, boolean online, String ip) {
         return enabled && !online && "127.0.0.1".equals(ip);
     }
@@ -293,7 +317,8 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         controller.flush();
         match = new Match(actor.getUniqueId(), preset, seed, bots);
         Match launched = match;
-        launched.event("Préparation des connexions Minecraft · seed " + seed);
+        launched.event("Préparation des connexions Minecraft.");
+        launched.detail("Seed de l’essai : " + seed);
         controller.messages().send(actor, Component.text("Nocturne prépare les connexions. Les joueurs humains se déclarent prêts dans leur Journal.", NamedTextColor.GOLD));
         if (!controller.arena().ready() && !controller.arena().generating()) {
             controller.arena().generate(error -> {
@@ -536,7 +561,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             finish(current.completed ? "Partie de test terminée." : "Partie de test arrêtée.", false);
             return;
         }
-        current.event(event.key() + (event.recipient() == null ? "" : " → " + controller.session().name(event.recipient()))
+        current.detail(event.key() + (event.recipient() == null ? "" : " → " + controller.session().name(event.recipient()))
                 + " " + event.values());
         var participants = controller.session().participants();
         var available = current.bots.values().stream()
@@ -573,16 +598,19 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             boolean manual = matches && bot.intent.manual();
             bot.lastAction = (manual ? "Manuel · " : "") + (action.action() == null ? "Passe" : action.action().name())
                     + (action.targets().isEmpty() ? "" : " → " + action.targets().stream().map(controller.session()::name).toList());
-            current.event(bot.name + " · " + bot.lastAction);
+            current.detail(bot.name + " · " + bot.lastAction);
             if (matches) bot.intent = null;
             return;
         }
     }
 
-    @Override public MatchView view() {
+    @Override public MatchView view() { return view(null); }
+
+    @Override public MatchView view(Player viewer) {
         Match current = match;
         if (current == null) return null;
         GameSession game = controller.session();
+        boolean details = canInspect(viewer, current, game);
         var states = agent();
         List<BotView> bots = new ArrayList<>();
         for (Bot bot : current.bots.values()) {
@@ -590,12 +618,16 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             BotState state = states.get(BotBridge.key(bot.name));
             boolean connected = state != null && state.connected() && Bukkit.getPlayerExact(bot.name) != null;
             bots.add(new BotView(bot.name, connected, participant != null && participant.ready(),
-                    participant != null && participant.alive(), participant == null ? null : participant.role(), bot.automatic,
-                    current.started && !current.completed && connected && participant != null
-                            ? game.availableActions(participant.id()) : Set.of(), bot.lastAction));
+                    details && participant != null && participant.alive(), details && participant != null ? participant.role() : null,
+                    bot.automatic, details && current.started && !current.completed && connected && participant != null
+                            ? game.availableActions(participant.id()) : Set.of(), details ? bot.lastAction : ""));
         }
-        return new MatchView(current.id, current.preset.name(), current.started ? controller.phaseName() : "Préparation",
-                game.remainingSeconds(), game.night(), current.paused, game.token(), bots, List.copyOf(current.events), current.waiting);
+        var phase = PhaseStatus.publicPhase(game.phase());
+        int seconds = details || PhaseStatus.publicCountdown(game.phase())
+                ? game.remainingSeconds() : -1;
+        var events = current.events.stream().filter(entry -> details || !entry.privateDetail()).map(TestLog::text).toList();
+        return new MatchView(current.id, current.preset.name(), current.started ? GameController.phaseName(phase) : "Préparation",
+                seconds, game.night(), current.paused, game.token(), bots, events, current.waiting);
     }
 
     @Override public void pause(Player actor, UUID id, boolean paused) {
@@ -625,20 +657,23 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
     }
 
-    @Override public List<Target> targets(UUID id, String name, ActionType action, ActionToken token) {
+    @Override public List<Target> targets(Player viewer, UUID id, String name, ActionType action, ActionToken token) {
         Match current = match;
-        if (current == null || !current.id.equals(id) || !current.started || current.completed
-                || !controller.session().token().equals(token)) return List.of();
-        Bot bot = find(current, name);
         GameSession game = controller.session();
+        if (current == null || !current.id.equals(id) || !current.started || current.completed
+                || !canInspect(viewer, current, game) || !game.token().equals(token)) return List.of();
+        Bot bot = find(current, name);
         if (bot.playerId == null || !game.availableActions(bot.playerId).contains(action)) return List.of();
         return game.eligibleTargets(bot.playerId, action).stream().map(target -> new Target(target, game.name(target))).toList();
     }
 
     @Override public void force(Player actor, UUID id, String name, ActionType action, List<UUID> targets, ActionToken token) {
         Match current = check(actor, id);
-        Bot bot = find(current, name);
         GameSession game = controller.session();
+        if (!canInspect(actor, current, game)) {
+            throw new IllegalStateException("Les décisions privées sont réservées à l’observateur d’un essai sans joueur humain.");
+        }
+        Bot bot = find(current, name);
         if (!current.started || current.completed || !game.token().equals(token) || !legal(game, bot, action, targets)) {
             throw new IllegalArgumentException("Cette action n’est plus autorisée pour ce bot.");
         }
@@ -646,7 +681,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         bot.intent = new Intent(token, action, List.copyOf(targets), true);
         bot.command = null;
         bot.quietUntil = System.nanoTime() + Duration.ofMillis(300).toNanos();
-        current.event(actor.getName() + " · demande manuelle pour " + bot.name);
+        current.detail(actor.getName() + " · demande manuelle pour " + bot.name);
     }
 
     private Match check(Player actor, UUID id) {

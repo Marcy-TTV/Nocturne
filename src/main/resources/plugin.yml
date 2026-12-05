@@ -8,7 +8,7 @@ website: https://github.com/Marcy-TTV/Loup-Garou-Marcy
 commands:
   nocturne:
     description: Rejoindre ou quitter Nocturne, ou ouvrir l’administration et les tests
-    usage: /nocturne <join|leave|admin|test>
+    usage: /nocturne <join|leave|journal|admin|test>
     aliases: [lg]
 permissions:
   nocturne.admin:

@@ -88,6 +88,7 @@ public final class GameController implements PlayerMenu.Context {
     private GameSession connectedTestSession;
     private boolean debateRoaming;
     private boolean localBotProfiles;
+    private java.util.function.Predicate<UUID> connectedClient = id -> false;
     private Consumer<GameEvent> connectedTestEvents = event -> {};
     private Consumer<ConnectedAction> connectedTestActions = action -> {};
     private BukkitTask ticker;
@@ -144,6 +145,7 @@ public final class GameController implements PlayerMenu.Context {
         return new GameSession(config.rules(), System.nanoTime());
     }
     public JavaPlugin plugin() { return plugin; }
+    @Override public JavaPlugin dialogPlugin() { return plugin; }
     public ConfigService config() { return config; }
     public MessageService messages() { return messages; }
     public ArenaManager arena() { return arena; }
@@ -162,6 +164,8 @@ public final class GameController implements PlayerMenu.Context {
     public boolean connectedTest() { return session == connectedTestSession; }
     public void localBotProfiles(boolean enabled) { localBotProfiles = enabled; }
     @Override public boolean genericHead(UUID id) { return localBotProfiles; }
+    public void connectedClients(java.util.function.Predicate<UUID> lookup) { connectedClient = Objects.requireNonNull(lookup); }
+    @Override public boolean clientBot(Player player) { return connectedClient.test(player.getUniqueId()); }
     @Override public boolean canVisitPanorama(Player player) {
         Participant viewer = session.participants().get(player.getUniqueId());
         return !reducedMotion(player) && player.getGameMode() == GameMode.SPECTATOR && managed(player.getUniqueId())
@@ -319,7 +323,7 @@ public final class GameController implements PlayerMenu.Context {
             if (participant == null && session.phase() != GamePhase.GAME_END) messages.send(player, "lobby.spectator");
             if (rejoining && participant.role() != null) messages.remindRole(player, participant.role());
             if (session.phase() == GamePhase.GAME_END) menu.results(player);
-            else if (!session.availableActions(id).isEmpty()) menu.actions(player);
+            else offerActionAccess(player);
         }
         updatePrivateClock(player);
     }
@@ -335,6 +339,7 @@ public final class GameController implements PlayerMenu.Context {
         return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(journalKey, PersistentDataType.BYTE);
     }
     public void quit(Player player) {
+        menu.closeActionDialog(player);
         roleRevealStage.stop(player.getUniqueId());
         clearLandmark(player);
         panorama.stop(player, false);
@@ -621,6 +626,7 @@ public final class GameController implements PlayerMenu.Context {
             if (event.key().equals("death")) {
                 UUID id = event.values().containsKey("uuid") ? UUID.fromString(event.values().get("uuid")) : findByName(event.values().get("player")); Player dead = id == null ? null : Bukkit.getPlayer(id);
                 if (dead != null && managed(dead.getUniqueId())) {
+                    menu.closeActionDialog(dead);
                     if (!viewingConnectedAdminMenu(dead)) dead.closeInventory();
                     dead.setGameMode(GameMode.SPECTATOR);
                     messages.cinematic(dead,"death.title","death.subtitle",Map.of(),3);
@@ -655,10 +661,9 @@ public final class GameController implements PlayerMenu.Context {
             }
             if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")) {
                 Player actor = Bukkit.getPlayer(event.recipient());
-                if (actor != null && managed(actor.getUniqueId()) && !viewingConnectedAdminMenu(actor)) {
-                    // A death event may have closed the menu already opened by the phase update.
-                    if (!(actor.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view)
-                            || !view.botView().equals("actions")) menu.actions(actor);
+                if (actor != null && managed(actor.getUniqueId())) {
+                    // Restores the connected client's action route after the death transition.
+                    offerActionAccess(actor);
                 }
             }
             Map<String,String> values = new HashMap<>(event.values());
@@ -762,9 +767,13 @@ public final class GameController implements PlayerMenu.Context {
         clearDisplays(); phaseDuration = Math.max(1,session.phaseDuration());
         var viewers = audience();
         for (Player player : viewers) {
-            if (!viewingConnectedAdminMenu(player)
-                    && (!samePrivatePhase || privateClockViewers.contains(player.getUniqueId())
-                        || !session.availableActions(player.getUniqueId()).isEmpty())) player.closeInventory();
+            menu.closeActionDialog(player);
+            if (samePrivatePhase && !privateClockViewers.contains(player.getUniqueId())
+                    && session.availableActions(player.getUniqueId()).isEmpty()) continue;
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view) {
+                if ("journal".equals(view.botView())) menu.open(player);
+                else if (view.isPhaseBound()) player.closeInventory();
+            }
         }
         if (phase == GamePhase.ROLE_REVEAL && announcements.firstAnnouncement(GamePhase.ROLE_REVEAL)) {
             atmosphere.play(Scene.INTRO, session.remainingSeconds());
@@ -839,7 +848,7 @@ public final class GameController implements PlayerMenu.Context {
         for (Player player : viewers) {
             if (!viewingConnectedAdminMenu(player) && !session.availableActions(player.getUniqueId()).isEmpty()) {
                 if (privateWindow) sound(player, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.45f, 1.15f);
-                menu.actions(player);
+                offerActionAccess(player);
             }
             updatePrivateClock(player);
         }
@@ -905,6 +914,19 @@ public final class GameController implements PlayerMenu.Context {
             default -> BossBar.Color.YELLOW;
         });
     }
+    private void offerActionAccess(Player player) {
+        var available = session.availableActions(player.getUniqueId());
+        if (viewingConnectedAdminMenu(player) || available.isEmpty()) return;
+        boolean posthumous = player.getGameMode() == GameMode.SPECTATOR
+                && (available.contains(ActionType.SHOOT) || available.contains(ActionType.SUCCESSOR));
+        if (clientBot(player) || posthumous) {
+            if (!(player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view)
+                    || !"actions".equals(view.botView())) menu.actions(player);
+        } else if (!PhaseStatus.privateWindow(session.phase())) {
+            player.sendActionBar(messages.text("game.journal-action"));
+        }
+    }
+
     private void updatePrivateClocks() {
         if (PhaseStatus.privateWindow(session.phase()) || !privateClockViewers.isEmpty()) {
             for (Player player : audience()) updatePrivateClock(player);
@@ -1016,7 +1038,7 @@ public final class GameController implements PlayerMenu.Context {
         atmosphere.reset();
         panorama.stopAll(false);
         stats.flushVotes();
-        for (Player player : Bukkit.getOnlinePlayers()) { player.closeInventory(); restore(player); }
+        for (Player player : Bukkit.getOnlinePlayers()) { menu.closeActionDialog(player); player.closeInventory(); restore(player); }
         seats.clear(); arena.close();
     }
 }

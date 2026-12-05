@@ -3,6 +3,8 @@ package fr.marcy.nocturne.gui;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.presentation.MessageService;
+import fr.marcy.nocturne.presentation.PhaseStatus;
+import fr.marcy.nocturne.simulation.engine.SimulationRun;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.role.RoleRegistry;
 import fr.marcy.nocturne.simulation.SimulationLab;
@@ -342,26 +344,15 @@ public final class SimulationMenu implements AutoCloseable {
         for (int slot = 0; slot <= 44; slot++) menu.clear(slot);
         var run = lab.run();
         if (run != null) {
-            var game = run.session();
-            var actions = run.pendingActions();
-            int slot = 0;
-            for (var participant : game.participants().values()) {
-                List<String> lore = new ArrayList<>();
-                if (participant.role() != null) lore.add(messages.roleName(participant.role()));
-                lore.add(participant.alive() ? "Vivant" : "Mort");
-                lore.add(run.isBot(participant.id()) ? "Bot" : "Joueur humain");
-                var pending = actions.get(participant.id());
-                if (pending != null && !pending.isEmpty()) lore.add("En attente : " + pending);
-                menu.button(slot++, participant.alive() ? Material.PLAYER_HEAD : Material.SKELETON_SKULL, participant.name(), lore, null);
+            if (run.human() == null) fillAutomatedRun(player, menu, run);
+            else {
+                var game = run.session();
+                var timing = new ArrayList<>(List.of("Nuit " + game.night()));
+                if (PhaseStatus.publicCountdown(game.phase())) timing.add(game.remainingSeconds() + " s simulées");
+                menu.button(27, Material.CLOCK, GameController.phaseName(PhaseStatus.publicPhase(game.phase())), timing, null);
+                if (player.getUniqueId().equals(run.human())) button(menu, 35, Material.COMPASS, "Votre journal de joueur",
+                        List.of(), () -> lab.openJournal(player));
             }
-            menu.button(27, Material.CLOCK, GameController.phaseName(game.phase()), List.of("Nuit " + game.night(),
-                    game.remainingSeconds() + " s simulées", run.aliveBots() + " bots vivants · " + run.deadBots() + " morts"), null);
-            menu.button(29, Material.PAPER, "Actions en attente", List.of(actions.size() + " participants concernés."), null);
-            var log = run.log();
-            button(menu, 31, Material.WRITABLE_BOOK, "Journal de la simulation", tail(log, 4),
-                    () -> lines(player, "Journal de la simulation", log.reversed(), 0, () -> supervise(player)));
-            if (player.getUniqueId().equals(run.human())) button(menu, 35, Material.COMPASS, "Votre journal de joueur",
-                    List.of("Ouvrir le menu des pouvoirs et des votes."), () -> lab.openJournal(player));
         }
         SimulationReport latest = lab.latest();
         List<String> progress = new ArrayList<>();
@@ -390,6 +381,28 @@ public final class SimulationMenu implements AutoCloseable {
                     else notice(player, "Cette simulation est déjà terminée.", NamedTextColor.GOLD);
                     supervise(player);
                 }));
+    }
+
+    private void fillAutomatedRun(Player player, GuiMenu menu, SimulationRun run) {
+        var game = run.session();
+        var actions = run.pendingActions();
+        int slot = 0;
+        for (var participant : game.participants().values()) {
+            List<String> lore = new ArrayList<>();
+            if (participant.role() != null) lore.add(messages.roleName(participant.role()));
+            lore.add(participant.alive() ? "Vivant" : "Mort");
+            var pending = actions.get(participant.id());
+            if (pending != null && !pending.isEmpty()) lore.add("En attente : " + pending);
+            menu.button(slot++, participant.alive() ? Material.PLAYER_HEAD : Material.SKELETON_SKULL, participant.name(), lore, null);
+        }
+        menu.button(27, Material.CLOCK, GameController.phaseName(game.phase()), List.of("Nuit " + game.night(),
+                game.remainingSeconds() + " s simulées", run.aliveBots() + " bots vivants · " + run.deadBots() + " morts"), null);
+        menu.button(29, Material.PAPER, "Actions en attente", List.of(actions.size() + " participants concernés."), null);
+        var log = run.log();
+        button(menu, 31, Material.WRITABLE_BOOK, "Journal de la simulation", tail(log, 4), () -> {
+            if (lab.run() == run) lines(player, "Journal de la simulation", log.reversed(), 0, () -> supervise(player));
+            else supervise(player);
+        });
     }
 
     private void refreshSupervisors() {

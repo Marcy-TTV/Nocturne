@@ -28,13 +28,7 @@ try {
             (Hash-Sha256 $V9Artifact) -ne $referenceSha) {
             throw 'Le JAR de reference de la V9 (063c813) est introuvable ou different.'
         }
-        $lib = New-Item -ItemType Directory -Force (Join-Path $repo 'build/libs')
-        $stagedV9 = Join-Path $lib.FullName 'Nocturne-1.0.0-dev.jar'
-        if (!(Test-Path -LiteralPath $stagedV9)) { Copy-Item -LiteralPath $V9Artifact -Destination $stagedV9 }
-        if ((Hash-Sha256 $stagedV9) -ne $referenceSha) {
-            throw 'build/libs contient un autre JAR. La copie de reference V9 est necessaire pour le laboratoire.'
-        }
-        & (Join-Path $repo 'tools/v9-arena/start-local.ps1') -Runtime $runtimePath -Port $port -TestWithBots -PrepareOnly
+        & (Join-Path $repo 'tools/v9-arena/start-local.ps1') -Runtime $runtimePath -Port $port -TestWithBots -PrepareOnly -PluginArtifact $V9Artifact
         if ($LASTEXITCODE) { throw "Preparation Paper en echec ($LASTEXITCODE)." }
     }
     if ((Hash-Sha256 $runtimeJar) -ne $referenceSha) { throw 'JAR de reference V9 different.' }

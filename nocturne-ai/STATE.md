@@ -1,3 +1,11 @@
+## V9.1 — intégration validée par le propriétaire
+
+- Livraison sur `codex/nocturne-v9.1-ux` depuis `b06218a`. Le diff de reprise et les bancs existants ont été conservés. La branche V9 pointe toujours sur `063c813`.
+- JBR 25.0.4.1 et Gradle 9.8.2, recompilation hors ligne. 240 tests Gradle, 157 exécutions du sous-ensemble moteur et 10 tests Node, zéro échec ou ignoré. JAR `build/distributions/Nocturne-V9.1.jar`, SHA-256 `432262a665207f52b51abf326f810c4cb3feaec2d6a127d1d1b055814235a420`.
+- Les journaux Paper 26.3 build 242 du même JAR attestent deux parties à 24 clients dont une avec Tribunal, une partie à six, les fenêtres urgentes, les bilans et le retour au lobby. La reconnexion retrouve le siège après un refus de téléportation injecté. Pack embarqué identique à la V9.
+- Nouvelle recette Paper sur le lanceur d’essai, port 25604. Majuscule gauche et droit, curseurs, retrait de permission, supervision des parties mixtes et du laboratoire interactif, boussole, spectateur et confirmation privée de la Voyante vérifiés. Arrêt propre de cette copie. L’instance authentifiée a démarré sur `127.0.0.1:25598`. L’instance de test préexistante est sur `127.0.0.1:25599`.
+- [Rapport V9.1](../docs/v9.1/validation.md). Prochain essai : rendu de tous les écrans de production et gestes humains pendant les fenêtres urgentes dans Minecraft Java 26.3.
+
 ## V9.1 — audit UX et prévisualisation
 
 - Base et branche : `063c813`, `codex/nocturne-v9.1-ux`. V9 conservée dans son worktree à ce commit.

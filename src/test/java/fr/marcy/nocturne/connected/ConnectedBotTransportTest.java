@@ -29,6 +29,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConnectedBotTransportTest {
     @TempDir Path temporary;
 
+    @Test void onlyTheNonPlayingHostOfAnAllBotTestCanInspectPrivateBotDecisions() {
+        assertTrue(ConnectedBots.canInspectTest(true, true, 0, false));
+        assertFalse(ConnectedBots.canInspectTest(false, true, 0, false));
+        assertFalse(ConnectedBots.canInspectTest(true, false, 0, false));
+        assertFalse(ConnectedBots.canInspectTest(true, true, 0, true));
+        assertFalse(ConnectedBots.canInspectTest(true, true, 1, false));
+        assertFalse(ConnectedBots.canInspectTest(true, true, 1, true));
+    }
+
     @Test void mainOfflineRequiresOptInOfflinePaperAndPort25565() throws Exception {
         assertTrue(ConnectedBots.allowsMainOffline(true, false, 25565));
         assertFalse(ConnectedBots.allowsMainOffline(false, false, 25565));

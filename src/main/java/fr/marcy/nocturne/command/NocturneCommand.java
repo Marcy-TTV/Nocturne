@@ -27,6 +27,8 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
     private final Consumer<Player> simulationOpener;
     private final Consumer<Player> joinHandler;
     private final Consumer<Player> leaveHandler;
+    private final Consumer<Player> journalHandler;
+    private final Consumer<Player> closeActionDialog;
 
     public NocturneCommand(MessageService messages, Consumer<Player> adminOpener, Supplier<ConnectedBotMenu> connectedMenuSupplier) {
         this(messages, adminOpener, connectedMenuSupplier, null, null, null);
@@ -53,12 +55,26 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
             Consumer<Player> simulationOpener,
             Consumer<Player> joinHandler,
             Consumer<Player> leaveHandler) {
+        this(messages, adminOpener, connectedMenuSupplier, simulationOpener, joinHandler, leaveHandler, null, player -> {});
+    }
+
+    public NocturneCommand(
+            MessageService messages,
+            Consumer<Player> adminOpener,
+            Supplier<ConnectedBotMenu> connectedMenuSupplier,
+            Consumer<Player> simulationOpener,
+            Consumer<Player> joinHandler,
+            Consumer<Player> leaveHandler,
+            Consumer<Player> journalHandler,
+            Consumer<Player> closeActionDialog) {
         this.messages = Objects.requireNonNull(messages);
         this.adminOpener = Objects.requireNonNull(adminOpener);
         this.connectedMenuSupplier = Objects.requireNonNull(connectedMenuSupplier);
         this.simulationOpener = simulationOpener;
         this.joinHandler = joinHandler;
         this.leaveHandler = leaveHandler;
+        this.journalHandler = journalHandler;
+        this.closeActionDialog = Objects.requireNonNull(closeActionDialog);
     }
 
     @Override
@@ -86,11 +102,17 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
                     }
                     return true;
                 }
+                case "journal" -> {
+                    if (journalHandler != null) journalHandler.accept(player);
+                    else messages.send(player, "lobby.not-in-game");
+                    return true;
+                }
                 case "admin" -> {
                     if (!player.hasPermission(SimulationLab.PERMISSION)) {
                         messages.send(player, "admin.denied");
                         return true;
                     }
+                    closeActionDialog.accept(player);
                     adminOpener.accept(player);
                     return true;
                 }
@@ -99,6 +121,7 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
                         messages.send(player, "admin.denied");
                         return true;
                     }
+                    closeActionDialog.accept(player);
                     ConnectedBotMenu menu = connectedMenuSupplier.get();
                     if (menu != null) {
                         menu.open(player);
@@ -116,9 +139,9 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (player.hasPermission(SimulationLab.PERMISSION)) {
-            messages.send(player, Component.text("Utilisation : /nocturne <join|leave|admin|test>"));
+            messages.send(player, Component.text("Utilisation : /nocturne <join|leave|journal|admin|test>"));
         } else {
-            messages.send(player, Component.text("Utilisation : /nocturne <join|leave>"));
+            messages.send(player, Component.text("Utilisation : /nocturne <join|leave|journal>"));
         }
         return true;
     }
@@ -130,8 +153,8 @@ public final class NocturneCommand implements CommandExecutor, TabCompleter {
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
         List<String> subcommands = sender.hasPermission(SimulationLab.PERMISSION)
-                ? List.of("join", "leave", "admin", "test")
-                : List.of("join", "leave");
+                ? List.of("join", "leave", "journal", "admin", "test")
+                : List.of("join", "leave", "journal");
         return subcommands.stream()
                 .filter(name -> name.startsWith(prefix))
                 .toList();

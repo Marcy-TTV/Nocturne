@@ -23,6 +23,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -58,7 +59,9 @@ public final class GameListener implements Listener {
             // Inventory replacement is forbidden inside InventoryClickEvent by Bukkit.
             // Check that the same owned view is still open before invoking its callback.
             if (event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
-            if (!event.isLeftClick() && !event.isRightClick()) return;
+            boolean adminShortcut = menu.independent() && player.hasPermission("nocturne.admin")
+                    && (event.getClick() == ClickType.SHIFT_LEFT || event.getClick() == ClickType.SHIFT_RIGHT);
+            if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT && !adminShortcut) return;
             Runnable action = menu.deferredClick(event);
             if (action == null) return;
             var game = controller.session(); var token = game.token();

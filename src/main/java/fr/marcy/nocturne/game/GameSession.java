@@ -144,6 +144,8 @@ public final class GameSession {
     public Map<UUID,Integer> voteCounts(){return votes==null?Map.of():votes.totals();}
     public Map<UUID,UUID> voteBallots(){return votes==null?Map.of():votes.ballots();}
     public UUID selectedVote(UUID actor){return votes==null?null:votes.choice(actor);}
+    public boolean abstained(UUID actor) { return votes != null && votes.abstained(actor); }
+    public boolean captainElectionRunoff() { return phase() == GamePhase.TIE_BREAK && electionRunoff; }
     public Set<UUID> individualWinners(){return Collections.unmodifiableSet(individualWinners);}
     public boolean active(){return phase()!=GamePhase.IDLE&&phase()!=GamePhase.LOBBY&&phase()!=GamePhase.GAME_END;}
     public boolean nightHidden(){

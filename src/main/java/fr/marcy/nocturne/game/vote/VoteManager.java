@@ -22,6 +22,7 @@ public final class VoteManager {
         ballots.values().forEach(id->result.merge(id,1,Integer::sum));return Collections.unmodifiableMap(result);
     }
     public List<UUID> leaders(){var counts=totals();int max=counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);return max==0?List.of():counts.entrySet().stream().filter(e->e.getValue()==max).map(Map.Entry::getKey).toList();}
+    public boolean abstained(UUID voter) { return abstained.contains(voter); }
     public boolean complete(){return !voters.isEmpty()&&ballots.size()+abstained.size()==voters.size();}
     public UUID choice(UUID voter){return ballots.get(voter);}
     public Set<UUID> candidates(){return Collections.unmodifiableSet(candidates);}

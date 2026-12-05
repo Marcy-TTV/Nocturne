@@ -3,13 +3,15 @@ param(
     [string]$ArenaSave = (Join-Path $env:APPDATA '.minecraft/saves/Nocturne-V9-Epic-Village-Arene'),
     [string]$PaperSource = (Join-Path $env:USERPROFILE 'OneDrive/Bureau/Nocturne-main/serveur-nocturne-local'),
     [ValidateRange(1024, 65535)][int]$Port = 25592,
+    [string]$PluginArtifact,
+    [string]$ServerMotd = 'Nocturne V9 - Epic Medieval Village',
     [switch]$TestWithBots,
     [switch]$PrepareOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$artifact = Join-Path $repoRoot 'build/libs/Nocturne-1.0.0-dev.jar'
+$artifact = if ($PluginArtifact) { $PluginArtifact } else { Join-Path $repoRoot 'build/libs/Nocturne-1.0.0-dev.jar' }
 if ($TestWithBots) {
     if (!$PSBoundParameters.ContainsKey('Runtime')) { $Runtime = Join-Path $env:LOCALAPPDATA 'Nocturne-V9-Test' }
     if (!$PSBoundParameters.ContainsKey('Port')) { $Port = 25596 }
@@ -51,7 +53,7 @@ try {
     Write-NewFile $properties @('server-ip=127.0.0.1', "server-port=$Port", "online-mode=$onlineMode",
         "enforce-secure-profile=$onlineMode",
         'max-players=30', 'white-list=false', 'enable-rcon=false', 'enable-query=false', 'spawn-protection=0',
-        'difficulty=peaceful', 'motd=Nocturne V9 - Epic Medieval Village', "level-name=$levelName",
+        'difficulty=peaceful', "motd=$ServerMotd", "level-name=$levelName",
         'level-type=minecraft:flat', 'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:grass_block","height":1}]}',
         'view-distance=8', 'simulation-distance=5')
     $serverSettings = Get-Content -LiteralPath $properties -Raw | ConvertFrom-StringData
@@ -89,7 +91,7 @@ try {
         $defaults = Get-Content -LiteralPath (Join-Path $repoRoot 'src/main/resources/config.yml') -Encoding UTF8
         Write-NewFile (Join-Path $pluginDirectory 'config.yml') ($defaults -replace '^debate-roaming: false$', 'debate-roaming: true')
     }
-    Copy-Item -LiteralPath $artifact -Destination (Join-Path $runtimePath 'plugins') -Force
+    Copy-Item -LiteralPath $artifact -Destination (Join-Path $runtimePath 'plugins/Nocturne-1.0.0-dev.jar') -Force
 
     $eula = Join-Path $runtimePath 'eula.txt'
     if (!(Test-Path -LiteralPath $eula)) {

@@ -92,11 +92,16 @@ public final class NocturnePlugin extends JavaPlugin {
             if (command == null) throw new IllegalStateException("La commande nocturne est absente de plugin.yml");
             var nocturneCmd = new NocturneCommand(
                     messages,
-                    admin,
+                    admin::open,
                     () -> connectedMenu,
                     simulation::open,
                     controller::commandJoin,
-                    controller::commandLeave);
+                    controller::commandLeave,
+                    player -> {
+                        if (!controller.managed(player.getUniqueId())) messages.send(player, "lobby.not-in-game");
+                        else if (!laboratory.openJournal(player)) controller.menu().open(player);
+                    },
+                    controller.menu()::closeActionDialog);
             command.setExecutor(nocturneCmd);
             command.setTabCompleter(nocturneCmd);
             boolean interrupted = configuration.config().getBoolean("runtime-session-active",false);

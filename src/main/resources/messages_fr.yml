@@ -37,7 +37,7 @@ panorama:
     subtitle: '<gray>Le conseil se tient au pied du chemin sud.</gray>'
 lobby:
   welcome: '<color:#E5B95B>Bienvenue à Nocturne.</color> <gray>Prenez la boussole et faites un clic droit pour ouvrir le Journal. Consultez les règles puis indiquez que vous êtes prêt.</gray>'
-  spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Le Journal présente les règles et la chronique en fin de partie.</gray>'
+  spectator: '<color:#A6BAE8>La partie a déjà commencé.</color> <gray>Suivez le village en spectateur. Ouvrez /nocturne journal pour consulter la chronique.</gray>'
   joined: '<gray><player> rejoint le village.</gray>'
   left: '<gray>Vous avez quitté le village de Nocturne.</gray>'
   already-joined: '<color:#E5B95B>Vous êtes déjà dans le village de Nocturne.</color>'
@@ -111,6 +111,7 @@ game:
   action-rejected: '<color:#C43B3B>Cette action n’est plus disponible.</color>'
   pass: '<gray>Vous laissez passer votre tour.</gray>'
   turn-status: '<color:#B78BE6>À vous de jouer</color> <gray>·</gray> <color:#E5B95B><seconds> s</color> <gray>· Journal</gray>'
+  journal-action: '<color:#E5B95B>À vous de jouer</color> <gray>· Ouvrez le Journal</gray>'
   invalid: '<color:#C43B3B>Impossible de démarrer : <reason></color>'
   recovery: '<color:#E5B95B>Une précédente partie a été interrompue. Un lobby propre a été restauré.</color>'
 end:

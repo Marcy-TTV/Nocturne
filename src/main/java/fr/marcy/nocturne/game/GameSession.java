@@ -802,7 +802,7 @@ public final class GameSession {
         return true;
     }
     private static boolean lethalAction(ActionType action) {
-        return action==ActionType.PACK_VOTE||action==ActionType.WHITE_KILL||action==ActionType.POISON||action==ActionType.SHOOT||action==ActionType.BIG_BAD_WOLF||action==ActionType.COLOSSUS_REVENGE;
+        return action==ActionType.PACK_VOTE||action==ActionType.WHITE_KILL||action==ActionType.POISON||action==ActionType.SHOOT||action==ActionType.BIG_BAD_WOLF||action==ActionType.COLOSSUS_REVENGE||action==ActionType.SHAVE;
     }
     private boolean grantReprieve(UUID captain, List<UUID> targets) {
         UUID target = targets.getFirst();

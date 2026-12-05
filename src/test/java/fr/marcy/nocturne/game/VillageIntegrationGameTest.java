@@ -340,6 +340,26 @@ class VillageIntegrationGameTest {
     }
 
     @Test
+    void aBarberCannotShaveTheirLoverAndKeepsTheChargeForALegalTarget() {
+        GameSession game = game(Map.of(1, RoleId.CUPID, 2, RoleId.WEREWOLF,
+                8, RoleId.WEREWOLF), Map.of(3, BARBER, 4, FARM_1, 2, FARM_2));
+        turn(game, NightTurn.CUPID);
+        assertTrue(act(game, 1, ActionType.CUPID, id(3), id(4)));
+        phase(game, GamePhase.DAY_DISCUSSION);
+        assertFalse(game.eligibleTargets(id(3), ActionType.SHAVE).contains(id(4)));
+        assertFalse(act(game, 3, ActionType.SHAVE, id(4)));
+        assertTrue(player(game, 3).alive());
+        assertTrue(player(game, 4).alive());
+        assertTrue(snapshot(game, BARBER).singleUsePowerAvailable());
+        assertTrue(game.eligibleTargets(id(3), ActionType.SHAVE).contains(id(2)));
+        assertTrue(act(game, 3, ActionType.SHAVE, id(2)));
+        assertFalse(player(game, 2).alive());
+        assertTrue(player(game, 3).alive());
+        assertTrue(player(game, 4).alive());
+        assertFalse(snapshot(game, BARBER).singleUsePowerAvailable());
+    }
+
+    @Test
     void shavingTheElderKillsTheBarberAndRemovesSecretVillagePowers() {
         GameSession game = game(Map.of(1, RoleId.ELDER, 2, RoleId.WEREWOLF,
                 4, RoleId.SEER, 8, RoleId.WEREWOLF), Map.of(1, CONFESSOR, 3, BARBER));

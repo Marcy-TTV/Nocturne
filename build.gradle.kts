@@ -3,7 +3,7 @@ import java.security.MessageDigest
 plugins { java }
 
 group = "fr.marcy"
-version = "10.0.0-preview.1"
+version = "1.0.0-rc.1"
 
 repositories {
     mavenCentral()
@@ -47,6 +47,7 @@ val resourcePackZip by tasks.registering(Zip::class) {
     }
 }
 tasks.processResources {
+    inputs.property("version", project.version)
     filesMatching("plugin.yml") { expand("version" to project.version) }
     from(resourcePackZip.flatMap { it.archiveFile }) { into("pack") }
 }

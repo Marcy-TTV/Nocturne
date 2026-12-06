@@ -589,7 +589,7 @@ public final class GameController implements PlayerMenu.Context {
         cancelFinaleResults();
         roleRevealStage.clear();
         clearVillageWaypoints();
-        panorama.stopAll(true);
+        panorama.stopAll(false);
         atmosphere.reset();
         if (arena.controlsTime()) setArenaTime(6000);
         announcements = new PhaseAnnouncements(); tieAnnounced = false;
@@ -609,8 +609,24 @@ public final class GameController implements PlayerMenu.Context {
             if (!player.isOnline() || !snapshots.containsKey(player.getUniqueId())) continue;
             player.closeInventory();
             messages.finishTitles(player);
-            if (restore(player)) {
-                join(player);
+            UUID id = player.getUniqueId();
+            try {
+                // No leave/rejoin: the capture committed before entering Nocturne
+                // remains the recovery authority across successive games.
+                snapshots.get(id).restoreForLobby(player, arena.lobbySpawn());
+                failedRestores.remove(id);
+                soundtrack.stop(player);
+                clearLandmark(player);
+                clearPrivateClock(player);
+                player.resetPlayerTime();
+                if (!session.join(id, player.getName())) messages.send(player, "lobby.full");
+                giveJournal(player);
+                player.showBossBar(clock);
+                messages.send(player, "lobby.welcome");
+            } catch (RuntimeException error) {
+                failedRestores.add(id);
+                plugin.getLogger().log(Level.WARNING, "Retour au lobby incomplet pour " + id + "; capture conservée.", error);
+                messages.send(player, Component.text("Votre état d’origine est conservé. Réessayez /nocturne leave lorsque la restauration est possible.", NamedTextColor.RED));
             }
         }
         updateVisibility(); flush();

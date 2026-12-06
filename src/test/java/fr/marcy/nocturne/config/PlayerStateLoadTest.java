@@ -12,6 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlayerStateLoadTest {
     @TempDir Path directory;
 
+    @Test void atomicRecoveryWriteReplacesTheWholeUtf8FileAndLeavesNoTemporary() throws Exception {
+        Path path = directory.resolve("nested/player_state.yml");
+        String original = "players: {}\n# état d’origine\n";
+        ConfigService.atomicWrite(path, "ancienne capture".repeat(1000));
+        ConfigService.atomicWrite(path, original);
+        assertEquals(original, Files.readString(path));
+        try (var entries = Files.list(path.getParent())) {
+            assertEquals(java.util.List.of(path), entries.toList());
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "players:\n  first: [unterminated", "players: []", "players:\n  first: corrupt"})
     void invalidRecoveryFileRemainsUntouched(String content) throws Exception {

@@ -145,6 +145,24 @@ public final class PlayerSnapshot {
         player.getInventory().setArmorContents(cloneItems(armor));
         player.getInventory().setExtraContents(cloneItems(extra));
         player.getInventory().setHeldItemSlot(heldSlot);
+        restoreAttributes(player);
+    }
+
+    /**
+     * A lobby reset is still inside the same managed visit. Keep the original
+     * inventory exclusively in the durable snapshot until the player leaves.
+     * In particular, never expose it briefly before giving another journal.
+     */
+    public void restoreForLobby(Player player, Location destination) {
+        requireReturn(destination != null && destination.getWorld() != null,
+                () -> player.teleport(destination), "lobby");
+        player.closeInventory();
+        player.getInventory().clear();
+        player.getInventory().setHeldItemSlot(heldSlot);
+        restoreAttributes(player);
+    }
+
+    private void restoreAttributes(Player player) {
         player.setGameMode(gameMode);
         player.setWalkSpeed(walkSpeed); player.setFlySpeed(flySpeed);
         player.setAllowFlight(allowFlight);

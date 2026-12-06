@@ -6,7 +6,12 @@ $statePath = Join-Path $control 'serveur.json'
 $utf8 = New-Object Text.UTF8Encoding($false)
 
 function Read-ServerProperties([string]$path) {
-    $bytes = [IO.File]::ReadAllBytes($path)
+    # Paper keeps a write handle on this file while running. Read only, while
+    # allowing that existing handle; all property validation below still applies.
+    $stream = [IO.File]::Open($path,'Open','Read','ReadWrite')
+    $buffer = New-Object IO.MemoryStream
+    try { $stream.CopyTo($buffer); $bytes = $buffer.ToArray() }
+    finally { $buffer.Dispose(); $stream.Dispose() }
     if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
         throw 'server.properties doit etre UTF-8 sans BOM.'
     }

@@ -312,7 +312,7 @@ public final class GameSession {
                 ? roleService.validateDev(counts, participants.size())
                 : roleService.validate(counts, participants.size(), rules.minimumPlayers()));
         if (rules.devMode() && participants.size() < rules.minimumPlayers()) {
-            errors.add("Impossible de démarrer : il faut entre " + rules.minimumPlayers() + " et 24 participants, " + participants.size() + " sont présents.");
+            errors.add("Impossible de démarrer : il faut entre " + rules.minimumPlayers() + " et 24 participants, " + (participants.size() == 1 ? "1 seul est présent." : participants.size() + " sont présents."));
         }
         if (participants.values().stream().anyMatch(p -> !p.ready() || !p.connected())) {
             errors.add("Tous les participants doivent être connectés et prêts.");

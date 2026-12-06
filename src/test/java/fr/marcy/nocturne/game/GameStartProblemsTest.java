@@ -43,6 +43,16 @@ class GameStartProblemsTest {
         assertTrue(session.participants().isEmpty());
     }
 
+    @Test void singularRosterAndCompositionWarningsAgreeInFrench() {
+        var counts = new RoleAssignmentService().preset(6);
+        var normal = lobby(1, GameRules.defaults()).startProblems(counts);
+        assertTrue(normal.stream().anyMatch(reason -> reason.contains("1 seul est présent.")));
+        assertTrue(normal.stream().anyMatch(reason -> reason.contains("1 participant est présent, mais 6 rôles")));
+        var development = lobby(1, new GameRules(Map.of(), 6, 60, false, true)).startProblems(counts);
+        assertTrue(development.stream().noneMatch(reason -> reason.contains("1 sont présents")));
+        assertTrue(development.stream().anyMatch(reason -> reason.contains("entre 6 et 24 participants, 1 seul est présent.")));
+    }
+
     @Test void previewAndLaunchRejectTheSameNotReadyOrDisconnectedRoster() {
         var counts = new RoleAssignmentService().preset(6);
         for (boolean connected : List.of(false, true)) {

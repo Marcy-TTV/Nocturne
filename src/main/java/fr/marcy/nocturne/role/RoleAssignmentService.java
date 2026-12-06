@@ -24,7 +24,7 @@ public final class RoleAssignmentService {
         List<String> errors = new ArrayList<>();
         if (minimum < 6 || minimum > 24) errors.add("Le minimum doit être compris entre 6 et 24 participants.");
         if (count < minimum || count > 24) {
-            errors.add("Impossible de démarrer : il faut entre " + minimum + " et 24 participants, " + count + " sont présents.");
+            errors.add("Impossible de démarrer : il faut entre " + minimum + " et 24 participants, " + (count == 1 ? "1 seul est présent." : count + " sont présents."));
         }
         if (counts == null) return List.of("Aucune distribution des rôles n'est configurée.");
         validateCommonCounts(counts, count, 1, errors);
@@ -34,7 +34,7 @@ public final class RoleAssignmentService {
     public List<String> validateDev(Map<RoleId, Integer> counts, int count) {
         List<String> errors = new ArrayList<>();
         if (count < 3 || count > 24) {
-            errors.add("Impossible de démarrer en mode développement : il faut entre 3 et 24 participants, " + count + " sont présents.");
+            errors.add("Impossible de démarrer en mode développement : il faut entre 3 et 24 participants, " + (count == 1 ? "1 seul est présent." : count + " sont présents."));
         }
         if (counts == null) return List.of("Aucune distribution des rôles n'est configurée.");
         validateCommonCounts(counts, count, 2, errors);
@@ -68,8 +68,10 @@ public final class RoleAssignmentService {
         int reserveCards = reserveCardCount(counts);
         if (total != (long) count + reserveCards) {
             errors.add(reserveCards == 0
-                    ? "Impossible de démarrer : " + count + " participants sont présents, mais " + total + " rôles sont configurés."
-                    : "Impossible de démarrer : " + count + " participants nécessitent " + (count + reserveCards)
+                    ? "Impossible de démarrer : " + (count == 1 ? "1 participant est présent" : count + " participants sont présents")
+                            + ", mais " + total + " rôles sont configurés."
+                    : "Impossible de démarrer : " + (count == 1 ? "1 participant nécessite " : count + " participants nécessitent ")
+                    + (count + reserveCards)
                     + " cartes, dont " + reserveCards + " en réserve, mais " + total + " rôles sont configurés.");
         }
         if (actorReserveSize(counts) > 0 && actorCardCount(counts) < 3) {

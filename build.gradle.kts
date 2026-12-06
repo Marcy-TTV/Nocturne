@@ -3,7 +3,7 @@ import java.security.MessageDigest
 plugins { java }
 
 group = "fr.marcy"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 
 repositories {
     mavenCentral()

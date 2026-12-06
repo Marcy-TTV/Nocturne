@@ -12,6 +12,7 @@ import fr.marcy.nocturne.gui.PlayerMenu;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
+import fr.marcy.nocturne.presentation.PracticeHud;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.simulation.engine.BotPolicy.Version;
 import fr.marcy.nocturne.simulation.engine.SimulationRun;
@@ -397,6 +398,20 @@ public final class SimulationLab implements AutoCloseable {
         skipReason = null;
     }
 
+    static String practicePhaseLabel(GamePhase phase) {
+        return "Simulation · " + switch (phase) {
+            case MAYOR_ELECTION -> "Capitaine";
+            case DAY_DISCUSSION -> "Débat";
+            case DAY_NOMINATION -> "Tribunal";
+            case DAY_VOTE -> "Vote";
+            case NIGHT_ACTIONS -> "La nuit tombe";
+            case VILLAGE_VERDICT -> "Grâce";
+            case SERVANT_CHOICE, DEATH_RESOLUTION -> "Réactions";
+            case PAUSED -> "En pause";
+            default -> GameController.phaseName(phase);
+        };
+    }
+
     private void publish() {
         if (run == null) return;
         List<GameEvent> events = run.drainEvents();
@@ -404,10 +419,10 @@ public final class SimulationLab implements AutoCloseable {
         Player player = practice.player;
         GameSession game = run.session();
         GamePhase publicPhase = PhaseStatus.publicPhase(game.phase());
-        String phaseLabel = "Simulation · " + GameController.phaseName(publicPhase);
+        String phaseLabel = practicePhaseLabel(publicPhase);
         Component status = PhaseStatus.playerCountdown(game, owner)
                 ? messages.status(phaseLabel, game.remainingSeconds()) : Component.text(phaseLabel);
-        player.sendActionBar(status.color(NamedTextColor.GOLD));
+        practice.hud.status(status.color(NamedTextColor.GOLD));
         practice.announcements.observe(game.night(), events);
         for (GameEvent event : events) {
             if (event.recipient() != null && !event.recipient().equals(owner)) continue;
@@ -489,11 +504,16 @@ public final class SimulationLab implements AutoCloseable {
         private final Player player;
         private final PlayerMenu menu = new PlayerMenu(this);
         private final PhaseAnnouncements announcements = new PhaseAnnouncements();
+        private final PracticeHud hud;
         private GuiMenu view;
         private GamePhase presentedPhase;
         private boolean wasActing;
 
-        private Practice(SimulationRun game, Player player) { this.game = game; this.player = player; }
+        private Practice(SimulationRun game, Player player) {
+            this.game = game;
+            this.player = player;
+            this.hud = real.practiceHud(player);
+        }
         private boolean valid(Player viewer) {
             return practice == this && run == game && viewer.isOnline() && viewer.getUniqueId().equals(owner)
                     && viewer.hasPermission(PERMISSION);
@@ -501,6 +521,7 @@ public final class SimulationLab implements AutoCloseable {
         private boolean isViewing() { return view != null && player.getOpenInventory().getTopInventory() == view.getInventory(); }
         private void closeView() {
             if (isViewing()) player.closeInventory();
+            hud.close();
             if (player.isOnline()) {
                 player.sendActionBar(Component.empty());
                 messages.finishTitles(player);

@@ -105,19 +105,42 @@ public final class AdminMenu {
         }
     }
 
+    record SessionControl(Material icon, String label, List<String> lore, boolean enabled) {}
+
+    static SessionControl sessionControl(GamePhase phase, List<String> startProblems, long ready, int participants) {
+        SessionAction action = SessionAction.forPhase(phase);
+        List<String> lore = new ArrayList<>();
+        if (action == SessionAction.START) {
+            lore.add(ready + " / " + participants + " prêts");
+            if (!startProblems.isEmpty()) {
+                for (String problem : startProblems) {
+                    lore.add(problem.replaceFirst("^Impossible de démarrer : ", ""));
+                }
+                return new SessionControl(Material.GRAY_DYE, "Départ indisponible", List.copyOf(lore), false);
+            }
+            lore.add("Cliquez pour lancer la partie.");
+        }
+        return new SessionControl(action.icon, action.label, List.copyOf(lore), action != SessionAction.RESULTS);
+    }
+
     private void sessionAction(GuiMenu menu, Player player, long ready, int participants) {
         var session = game.session();
         SessionAction displayed = SessionAction.forPhase(session.phase());
-        var item = GuiMenu.item(displayed.icon, displayed.label, displayed == SessionAction.START
-                ? List.of(ready + " / " + participants + " prêts") : List.of());
-        if (displayed != SessionAction.RESULTS) item.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-        menu.button(13, item, displayed == SessionAction.RESULTS ? null : admin(player, () -> {
+        List<String> problems = displayed == SessionAction.START ? game.startProblems() : List.of();
+        SessionControl control = sessionControl(session.phase(), problems, ready, participants);
+        var item = GuiMenu.item(control.icon(), control.label(), control.lore());
+        if (control.enabled()) item.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+        menu.button(13, item, !control.enabled() ? null : admin(player, () -> {
             if (game.session() == session && displayed == SessionAction.forPhase(session.phase())) {
                 if (displayed == SessionAction.START) game.start(player);
                 else game.pauseResume(player);
             }
             open(player);
         }));
+        if (displayed == SessionAction.START && !control.enabled()) {
+            menu.button(22, Material.SUNFLOWER, "Actualiser les conditions", List.of("Après les changements du lobby."),
+                    admin(player, () -> open(player)));
+        }
         if (displayed != SessionAction.START) {
             menu.button(22, Material.BARRIER, "Arrêter la partie", List.of(), admin(player, () ->
                     confirm(player, "Arrêter la partie ?", "Retour des joueurs à l’accueil.",

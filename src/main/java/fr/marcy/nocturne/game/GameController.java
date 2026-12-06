@@ -17,6 +17,7 @@ import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PaperLittleGirlScene;
 import fr.marcy.nocturne.presentation.PhaseAnnouncements;
 import fr.marcy.nocturne.presentation.PhaseStatus;
+import fr.marcy.nocturne.presentation.PracticeHud;
 import fr.marcy.nocturne.presentation.RoleRevealStage;
 import fr.marcy.nocturne.presentation.VillagePanorama;
 import fr.marcy.nocturne.presentation.VillageWaypoint;
@@ -190,6 +191,15 @@ public final class GameController implements PlayerMenu.Context {
     public PlayerMenu menu() { return menu; }
     public void admin(Consumer<Player> opener) { admin = opener; }
     public void practicing(java.util.function.BooleanSupplier active) { practicing = active; }
+    public PracticeHud practiceHud(Player player) {
+        if (!lobby() || !managed(player.getUniqueId())) {
+            throw new IllegalStateException("Le HUD de simulation nécessite un joueur du lobby.");
+        }
+        clearLandmark(player);
+        clearPrivateClock(player);
+        return new PracticeHud(player, clock,
+                () -> !closed && player.isOnline() && managed(player.getUniqueId()));
+    }
     public void beforeReset(Runnable hook) { beforeReset = Objects.requireNonNull(hook); }
     public void leaveListener(Consumer<Player> hook) { leaveListener = Objects.requireNonNull(hook); }
     public boolean connectedTest() { return session == connectedTestSession; }
@@ -393,9 +403,7 @@ public final class GameController implements PlayerMenu.Context {
         try {
             requireArena(session.participants().size());
             replacement = copyLobby(createSession(), session.participants().values());
-            Map<RoleId,Integer> counts = new LinkedHashMap<>();
-            for (var entry : config.roleCounts().entrySet()) counts.put(RoleId.valueOf(entry.getKey().toUpperCase(java.util.Locale.ROOT).replace('-','_')),entry.getValue());
-            replacement.start(counts);
+            replacement.start(configuredRoleCounts());
         } catch (IllegalArgumentException | IllegalStateException invalid) { messages.send(actor, Component.text("Impossible de démarrer : " + invalid.getMessage(), NamedTextColor.RED)); return; }
         try {
             activate(replacement, false, null);
@@ -404,6 +412,33 @@ public final class GameController implements PlayerMenu.Context {
             plugin.getLogger().log(Level.WARNING, "Impossible d'installer les joueurs dans l'arène.", error);
             messages.send(actor, "game.invalid", Map.of("reason", Objects.toString(error.getMessage(), "erreur d’arène")));
         }
+    }
+
+    /** Read-only launch requirements; the actual launch repeats them before assigning any roles. */
+    public List<String> startProblems() {
+        if (!lobby()) return List.of("Une partie est déjà en cours.");
+        List<String> problems = new ArrayList<>();
+        if (practicing.getAsBoolean()) problems.add("Terminez la préparation ou le test en cours.");
+        try {
+            requireArena(session.participants().size());
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            problems.add(invalid.getMessage());
+        }
+        try {
+            GameSession next = copyLobby(createSession(), session.participants().values());
+            problems.addAll(next.startProblems(configuredRoleCounts()));
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            problems.add("Configuration invalide : " + invalid.getMessage());
+        }
+        return List.copyOf(problems);
+    }
+
+    private Map<RoleId, Integer> configuredRoleCounts() {
+        Map<RoleId, Integer> counts = new LinkedHashMap<>();
+        for (var entry : config.roleCounts().entrySet()) {
+            counts.put(RoleId.valueOf(entry.getKey().toUpperCase(java.util.Locale.ROOT).replace('-', '_')), entry.getValue());
+        }
+        return counts;
     }
 
     /** Launches the same arena game with a validated test roster and leaves the real statistics untouched. */

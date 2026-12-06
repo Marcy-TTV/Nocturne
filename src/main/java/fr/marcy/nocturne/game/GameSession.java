@@ -279,15 +279,9 @@ public final class GameSession {
         if(phase()!=GamePhase.LOBBY)throw new IllegalArgumentException("La partie doit être dans le lobby.");
         if(homes!=null&&(homes.values().stream().anyMatch(Objects::isNull)||!participants.keySet().containsAll(homes.keySet())
                 ||new HashSet<>(homes.values()).size()!=homes.size()))throw new IllegalArgumentException("Logements initiaux invalides.");
-        RoleAssignmentService roleService = new RoleAssignmentService(new RoleRegistry(rules.ruleProfile(),rules.villageModule()));
-        List<String> errors = new ArrayList<>(rules.devMode()
-                ? roleService.validateDev(counts, participants.size())
-                : roleService.validate(counts, participants.size(), rules.minimumPlayers()));
-        if (rules.devMode() && participants.size() < rules.minimumPlayers()) {
-            errors.add("Impossible de démarrer : il faut entre " + rules.minimumPlayers() + " et 24 participants, " + participants.size() + " sont présents.");
-        }
+        List<String> errors = startProblems(counts);
         if(!errors.isEmpty())throw new IllegalArgumentException(String.join("\n",errors));
-        if(participants.values().stream().anyMatch(p->!p.ready()||!p.connected()))throw new IllegalArgumentException("Tous les participants doivent être connectés et prêts.");
+        RoleAssignmentService roleService = new RoleAssignmentService(new RoleRegistry(rules.ruleProfile(),rules.villageModule()));
         RoleDeal deal=roleService.deal(new ArrayList<>(participants.keySet()),counts,seed,fixedRoles,rules.devMode());
         deal.assignment().forEach((id,role)->{participants.get(id).assign(role);initialChoicePending.add(id);});
         thiefReserve.addAll(deal.thiefReserve());actorReserve.addAll(deal.actorReserve());
@@ -310,6 +304,22 @@ public final class GameSession {
         announcePack();
         enter(GamePhase.ROLE_REVEAL,rules.duration("role-reveal"));
     }
+    /** Uses the launch rules without assigning roles, emitting events or changing the phase. */
+    public List<String> startProblems(Map<RoleId, Integer> counts) {
+        if (phase() != GamePhase.IDLE && phase() != GamePhase.LOBBY) return List.of("La partie doit être dans le lobby.");
+        RoleAssignmentService roleService = new RoleAssignmentService(new RoleRegistry(rules.ruleProfile(), rules.villageModule()));
+        List<String> errors = new ArrayList<>(rules.devMode()
+                ? roleService.validateDev(counts, participants.size())
+                : roleService.validate(counts, participants.size(), rules.minimumPlayers()));
+        if (rules.devMode() && participants.size() < rules.minimumPlayers()) {
+            errors.add("Impossible de démarrer : il faut entre " + rules.minimumPlayers() + " et 24 participants, " + participants.size() + " sont présents.");
+        }
+        if (participants.values().stream().anyMatch(p -> !p.ready() || !p.connected())) {
+            errors.add("Tous les participants doivent être connectés et prêts.");
+        }
+        return List.copyOf(errors);
+    }
+
     private void initializeVillage(Map<UUID,VillageBuilding> requested){
         Map<UUID,VillageBuilding> homes=new LinkedHashMap<>();
         if(requested!=null)homes.putAll(requested);

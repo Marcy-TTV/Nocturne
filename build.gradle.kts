@@ -3,7 +3,7 @@ import java.security.MessageDigest
 plugins { java }
 
 group = "fr.marcy"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 
 repositories {
     mavenCentral()
@@ -69,6 +69,7 @@ val engineTest = sourceSets.create("engineTest") {
         "fr/marcy/nocturne/game/ArenaSeatingTest.java",
         "fr/marcy/nocturne/game/GameController*Test.java",
         "fr/marcy/nocturne/simulation/persistence/**",
+        "fr/marcy/nocturne/simulation/PracticePhaseLabelTest.java",
         "fr/marcy/nocturne/simulation/preset/VillagePresetYamlTest.java",
         "fr/marcy/nocturne/connected/**",
         "fr/marcy/nocturne/gui/**",

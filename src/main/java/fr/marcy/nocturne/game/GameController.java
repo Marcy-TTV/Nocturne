@@ -357,7 +357,12 @@ public final class GameController implements PlayerMenu.Context {
             if (arena.world() != null && !arena.controlsTime()
                     && player.getWorld() == arena.world()) player.setPlayerTime(nightHidden() ? 18000 : 1000, false);
         }
-        if (arena.lobbySpawn() != null && lobby()) player.teleport(arena.lobbySpawn());
+        if (lobby()) {
+            var occupied = audience().stream().filter(other -> !other.getUniqueId().equals(id))
+                    .map(Player::getLocation).toList();
+            Location arrival = arena.lobbySpawnAwayFrom(occupied);
+            if (arrival != null) player.teleport(arrival);
+        }
         player.showBossBar(clock); updateVisibility(); flush();
         offerPack(player);
         if (lobby()) messages.send(player,"lobby.welcome");
@@ -605,6 +610,7 @@ public final class GameController implements PlayerMenu.Context {
             return p == null || !p.isOnline();
         });
         failedRestores.retainAll(snapshots.keySet());
+        var arrivals = arena.lobbySpawns(snapshots.size()).iterator();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.isOnline() || !snapshots.containsKey(player.getUniqueId())) continue;
             player.closeInventory();
@@ -613,7 +619,7 @@ public final class GameController implements PlayerMenu.Context {
             try {
                 // No leave/rejoin: the capture committed before entering Nocturne
                 // remains the recovery authority across successive games.
-                snapshots.get(id).restoreForLobby(player, arena.lobbySpawn());
+                snapshots.get(id).restoreForLobby(player, arrivals.hasNext() ? arrivals.next() : null);
                 failedRestores.remove(id);
                 soundtrack.stop(player);
                 clearLandmark(player);

@@ -48,7 +48,9 @@ public final class MessageService implements AutoCloseable {
         var resource = plugin.getResource("messages_fr.yml");
         if (resource != null) {
             try (var reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
-                messages.setDefaults(YamlConfiguration.loadConfiguration(reader));
+                var defaults = YamlConfiguration.loadConfiguration(reader);
+                messages.setDefaults(defaults);
+                PanoramaMessages.upgrade(messages, defaults);
             } catch (java.io.IOException error) {
                 plugin.getLogger().warning("Lecture des messages intégrés impossible : " + error.getMessage());
             }

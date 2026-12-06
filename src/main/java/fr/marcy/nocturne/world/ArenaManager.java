@@ -311,6 +311,21 @@ public final class ArenaManager implements AutoCloseable {
         return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst().getSpawnLocation();
     }
 
+    /** Spread the imported village's arrivals without moving administrator-defined lobbies. */
+    public List<Location> lobbySpawns(int count) {
+        Location origin = lobbySpawn();
+        if (origin == null) return List.of();
+        if (!importedVillage()) return java.util.stream.IntStream.range(0, count).mapToObj(i -> origin.clone()).toList();
+        return LobbyPlacement.find(origin, count, EpicVillageLayout::safeFeet);
+    }
+
+    public Location lobbySpawnAwayFrom(List<Location> occupied) {
+        if (!importedVillage()) return lobbySpawn();
+        return lobbySpawns(occupied.size() + 1).stream().filter(candidate -> occupied.stream().noneMatch(p ->
+                p.getWorld() == candidate.getWorld() && LobbyPlacement.horizontalDistanceSquared(p, candidate) < 4))
+                .findFirst().orElse(null);
+    }
+
     public Location spectatorSpawn() {
         if (importedVillage() && ready()) return EpicVillageLayout.stands(selectedWorld);
         var center = center();

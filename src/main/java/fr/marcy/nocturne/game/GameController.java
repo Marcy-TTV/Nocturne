@@ -364,6 +364,7 @@ public final class GameController implements PlayerMenu.Context {
             if (arrival != null) player.teleport(arrival);
         }
         player.showBossBar(clock); updateVisibility(); flush();
+        openLittleGirlWindow();
         offerPack(player);
         if (lobby()) messages.send(player,"lobby.welcome");
         else {
@@ -983,16 +984,19 @@ public final class GameController implements PlayerMenu.Context {
         if (girls.size() != 1) return;
         UUID girl = girls.getFirst();
         Set<UUID> wolves = game.participants().keySet().stream()
-                .filter(id -> littleGirlPackMember(game, id)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+                .filter(id -> littleGirlWolfAligned(game, id)).collect(java.util.stream.Collectors.toUnmodifiableSet());
         if (wolves.isEmpty()) return;
         var window = new LittleGirlPeek.Window(token.revision(), girl, wolves);
+        LittleGirlWindow existing = littleGirlWindow;
+        if (existing != null && existing.game() == game && existing.token().equals(token)
+                && existing.peek().equals(window) && littleGirlScene.hasPackWindow(existing.peek())) return;
         littleGirlWindow = new LittleGirlWindow(game, token, window);
         // No automatic approval: the optical prototype stays unavailable before its human recipe passes.
-        if (!littleGirlScene.openPackWindow(window)) littleGirlWindow = null;
+        if (!littleGirlScene.ensurePackWindow(window)) littleGirlWindow = null;
         else {
             Player player = Bukkit.getPlayer(girl);
             if (player != null) messages.send(player, Component.text(
-                    "Pendant ce réveil collectif, appuyez sur F pour entrouvrir les yeux. Les Loups peuvent vous repérer.",
+                    "Pendant ce réveil collectif, utilisez la touche de main secondaire pour entrouvrir les yeux. Les Loups peuvent vous repérer.",
                     NamedTextColor.GRAY));
         }
     }
@@ -1019,9 +1023,13 @@ public final class GameController implements PlayerMenu.Context {
         Participant participant = game.participants().get(wolf);
         return participant != null && participant.alive() && participant.connected() && participant.wolfAligned();
     }
+    static boolean littleGirlWolfAligned(GameSession game, UUID wolf) {
+        Participant participant = game.participants().get(wolf);
+        return participant != null && participant.alive() && participant.wolfAligned();
+    }
     private void littleGirlFeedback(Player player, PaperLittleGirlScene.Signal signal) {
         String text = switch (signal) {
-            case PEEK_OPENED -> "Vous entrouvrez les yeux pour un bref aperçu. F pour les refermer.";
+            case PEEK_OPENED -> "Vous entrouvrez les yeux pour un bref aperçu. Utilisez la touche de main secondaire pour les refermer.";
             case PEEK_CLOSED -> "Vous refermez les yeux.";
             case GIRL_FOUND -> "Un Loup vous a repérée. Vos yeux se referment.";
             case WOLF_FOUND -> "Vous avez repéré la Petite Fille.";

@@ -132,6 +132,35 @@ class LittleGirlPeekTest {
         assertTrue(peek.window().isEmpty());
     }
 
+    @Test void reconnectingTheGirlReopensTheSamePackTurnWithoutResettingAnActiveWindow() {
+        open();
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        int shown = scene.shown;
+        int cleared = scene.cleared;
+
+        assertTrue(peek.ensurePackWindow(window));
+        assertEquals(window, peek.window().orElseThrow());
+        assertEquals(shown, scene.shown);
+        assertEquals(cleared, scene.cleared);
+
+        peek.closeWindow(); // Paper closes its scene when the Little Girl disconnects.
+        assertTrue(peek.ensurePackWindow(window));
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        assertEquals(shown + 1, scene.shown);
+    }
+
+    @Test void aChangedPackSnapshotStartsAFreshWindowAndRevalidatesEligibility() {
+        open();
+        var next = new LittleGirlPeek.Window(42, girl, Set.of(wolf, outsider));
+
+        assertTrue(peek.ensurePackWindow(next));
+        assertEquals(next, peek.window().orElseThrow());
+        assertEquals(0, access.requests);
+        access.eligible = false;
+        assertFalse(peek.ensurePackWindow(next));
+        assertTrue(peek.window().isEmpty());
+    }
+
     @Test void packMembershipIsAnImmutableServerSnapshot() {
         var wolves = new HashSet<>(Set.of(wolf));
         var captured = new LittleGirlPeek.Window(9, girl, wolves);

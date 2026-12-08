@@ -112,6 +112,19 @@ class GameControllerLittleGirlTest {
         assertTrue(GameController.littleGirlPackMember(game, VILLAGER));
     }
 
+    @Test
+    void thePackWindowSnapshotKeepsLivingDisconnectedWolvesEligibleForReconnect() {
+        GameSession game = readyPack();
+        var wolf = game.participants().get(WOLF);
+        wolf.connected(false);
+
+        assertFalse(GameController.littleGirlPackMember(game, WOLF));
+        assertTrue(GameController.littleGirlWolfAligned(game, WOLF));
+
+        wolf.connected(true);
+        assertTrue(GameController.littleGirlPackMember(game, WOLF));
+    }
+
     private static GameSession readyPack() {
         GameSession game = game(RuleProfile.THIERCELIEUX, false);
         until(game, GameControllerLittleGirlTest::pack);

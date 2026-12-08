@@ -60,6 +60,14 @@ public final class LittleGirlPeek {
         return true;
     }
 
+    /** Reuses the same live turn across a reconnect without extending or resetting an active glimpse. */
+    public boolean ensurePackWindow(Window next) {
+        Objects.requireNonNull(next, "next");
+        if (window != null && window.token() == next.token() && window.girl().equals(next.girl())
+                && window.wolves().equals(next.wolves()) && access.eligible(window)) return true;
+        return openPackWindow(next);
+    }
+
     public Optional<Window> window() { return Optional.ofNullable(window); }
 
     public PeekResult toggle(UUID actor, long token) {

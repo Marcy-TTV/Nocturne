@@ -70,11 +70,30 @@ public final class PaperLittleGirlScene implements LittleGirlPeek.Scene, Listene
     public boolean openPackWindow(LittleGirlPeek.Window window) {
         close();
         if (!peek.openPackWindow(window)) return false;
+        scheduleTicks();
+        return true;
+    }
+
+    /** Reopens after the observer reconnects, preserving a still-active window for other reconnecting players. */
+    public boolean ensurePackWindow(LittleGirlPeek.Window window) {
+        if (!peek.ensurePackWindow(window)) {
+            close();
+            return false;
+        }
+        scheduleTicks();
+        return true;
+    }
+
+    public boolean hasPackWindow(LittleGirlPeek.Window window) {
+        return peek.window().filter(window::equals).isPresent();
+    }
+
+    private void scheduleTicks() {
+        if (task != null) return;
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             peek.tick();
             if (peek.window().isEmpty()) close();
         }, 1, 1);
-        return true;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

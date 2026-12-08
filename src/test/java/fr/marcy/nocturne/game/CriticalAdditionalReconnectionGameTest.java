@@ -250,4 +250,30 @@ class CriticalAdditionalReconnectionGameTest {
         assertEquals(2, game.nightClues(id(1)).stream()
                 .filter(clue -> clue.event().key().equals("mother-choice")).count());
     }
+
+    @Test void reconnectingSeerBeforeAndAfterInspectionKeepsOnePrivateResult() {
+        GameSession game = game(Map.of(1, RoleId.SEER, 2, RoleId.WEREWOLF, 8, RoleId.WEREWOLF));
+        turn(game, 1, NightTurn.SEER);
+
+        reconnect(game, 1);
+        assertTrue(act(game, 1, ActionType.INSPECT, 2));
+        var result = game.nightClues(id(1)).stream()
+                .filter(clue -> clue.event().key().equals("inspect")).toList();
+        assertEquals(1, result.size());
+        assertEquals(id(1), result.getFirst().event().recipient());
+        assertEquals("WEREWOLF", result.getFirst().event().values().get("role"));
+
+        reconnect(game, 1);
+        reconnect(game, 1);
+        assertFalse(act(game, 1, ActionType.INSPECT, 8));
+        assertEquals(1, game.nightClues(id(1)).stream()
+                .filter(clue -> clue.event().key().equals("inspect")).count());
+        for (int observer : List.of(2, 3, 8, 12)) {
+            assertTrue(game.nightClues(id(observer)).stream()
+                    .noneMatch(clue -> clue.event().key().equals("inspect")));
+        }
+        assertTrue(game.drainEvents().stream()
+                .filter(event -> event.key().equals("inspect"))
+                .allMatch(event -> id(1).equals(event.recipient())));
+    }
 }

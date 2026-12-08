@@ -5,8 +5,20 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+trap {
+    Write-Host "Nocturne : $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}
 $rootPath = [IO.Path]::GetFullPath($Root)
 if (-not [IO.Directory]::Exists($rootPath)) { throw "Installation introuvable : $rootPath" }
+$lockPath = Join-Path $rootPath '.nocturne-console.lock'
+$lockProbe = $null
+try {
+    try { $lockProbe = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch [IO.IOException] { throw 'Nocturne est deja lance dans cette installation.' }
+} finally {
+    if ($lockProbe) { $lockProbe.Dispose() }
+}
 
 function Read-Properties([string]$path) {
     $values = @{}
@@ -53,7 +65,6 @@ if ($javaProcess.ExitCode -ne 0 -or $javaVersion -notmatch '(?im)(?:version\s+"?
 $paper = Join-Path $rootPath 'paper.jar'
 if (-not [IO.File]::Exists($paper)) { throw 'paper.jar est absent.' }
 
-$lockPath = Join-Path $rootPath '.nocturne-console.lock'
 $lock = $null
 try {
     try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }

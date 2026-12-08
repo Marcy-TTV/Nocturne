@@ -71,7 +71,7 @@ public final class GameController implements PlayerMenu.Context {
     private final RoleRevealStage roleRevealStage;
     private final PaperLittleGirlScene littleGirlScene;
     private LittleGirlWindow littleGirlWindow;
-    private record LittleGirlWindow(GameSession game, ActionToken token, LittleGirlPeek.Window peek) {}
+    private record LittleGirlWindow(GameSession game, ActionToken actionToken, LittleGirlPeek.Window peek) {}
     private LocalResourcePack localPack;
     private final StatsService stats;
     private final SnapshotStore snapshotStore;
@@ -142,7 +142,7 @@ public final class GameController implements PlayerMenu.Context {
             @Override public boolean requestVictimReplacement(LittleGirlPeek.Window window, UUID wolf) {
                 if (!wolfPresent(window, wolf)) return false;
                 LittleGirlWindow captured = littleGirlWindow;
-                boolean accepted = captured.game().discoverLittleGirl(wolf, window.girl(), captured.token());
+                boolean accepted = captured.game().discoverLittleGirl(wolf, window.girl(), captured.actionToken());
                 flush();
                 return accepted;
             }
@@ -450,6 +450,25 @@ public final class GameController implements PlayerMenu.Context {
     /** Launches the same arena game with a validated test roster and leaves the real statistics untouched. */
     public void startConnectedTest(Player actor, Set<UUID> roster, GameRules rules, Map<RoleId,Integer> counts,
                                    Map<UUID,RoleId> fixedRoles, long seed) {
+        startConnectedTestInternal(actor, roster, rules, counts, fixedRoles, seed, false);
+    }
+
+    /** Six-human admin recipe. Its temporary role allowance is scoped to this connected test session. */
+    public void startConnectedLittleGirlRecipe(Player actor, Set<UUID> roster, GameRules rules,
+                                               Map<RoleId, Integer> counts, Map<UUID, RoleId> fixedRoles, long seed) {
+        if (actor == null || roster == null || roster.size() != 6 || fixedRoles == null
+                || fixedRoles.get(actor.getUniqueId()) != RoleId.LITTLE_GIRL
+                || counts == null || counts.getOrDefault(RoleId.LITTLE_GIRL, 0) != 1
+                || fixedRoles.values().stream().filter(RoleId.LITTLE_GIRL::equals).count() != 1) {
+            throw new IllegalArgumentException("La recette D06 exige six humains, dont l’administrateur assigné à l’unique Petite Fille.");
+        }
+        GameRules recipeRules = rules.withRuleProfile(RuleProfile.THIERCELIEUX).withVillageModule(false);
+        startConnectedTestInternal(actor, roster, recipeRules, counts, fixedRoles, seed, true);
+    }
+
+    private void startConnectedTestInternal(Player actor, Set<UUID> roster, GameRules rules,
+                                            Map<RoleId,Integer> counts, Map<UUID,RoleId> fixedRoles,
+                                            long seed, boolean littleGirlHumanRecipe) {
         if (closed || !actor.isOnline() || !actor.hasPermission("nocturne.admin") || !lobby()) {
             throw new IllegalStateException("Le lancement d’une partie de test nécessite un administrateur connecté et un lobby disponible.");
         }
@@ -471,12 +490,17 @@ public final class GameController implements PlayerMenu.Context {
                         .thenComparing(Participant::id))
                 .toList();
         GameSession replacement = copyLobby(new GameSession(rules, seed), players);
-        replacement.start(counts, fixedRoles);
+        if (littleGirlHumanRecipe) {
+            replacement.startLittleGirlHumanRecipe(counts, fixedRoles);
+        } else {
+            replacement.start(counts, fixedRoles);
+        }
         try { activate(replacement, true, spectator == null ? null : actor); }
         catch (RuntimeException error) {
             rollbackActivation(replacement, error);
             throw error;
         }
+        if (littleGirlHumanRecipe) littleGirlScene.approveHumanRecipe();
     }
 
     private void rollbackActivation(GameSession replacement, RuntimeException error) {
@@ -591,6 +615,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void resetLobby() {
         if (closed) return;
+        littleGirlScene.endHumanRecipe();
         closeLittleGirlWindow();
         cancelFinaleResults();
         roleRevealStage.clear();
@@ -871,7 +896,8 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void phaseChanged() {
         if (session.token().equals(presentedToken)) return;
-        closeLittleGirlWindow();
+        if (session.phase() == GamePhase.PAUSED) suspendLittleGirlWindow();
+        else if (session.phase() != GamePhase.NIGHT_ACTIONS || session.turn() != NightTurn.PACK) closeLittleGirlWindow();
         panorama.stopAll(true);
         presentedToken = session.token();
         GamePhase phase = session.phase();
@@ -978,32 +1004,44 @@ public final class GameController implements PlayerMenu.Context {
     }
     private void openLittleGirlWindow() {
         GameSession game = session;
+        if (game.phase() == GamePhase.PAUSED) return;
         ActionToken token = game.token();
         List<UUID> girls = game.participants().keySet().stream()
                 .filter(id -> littleGirlEligible(game, token, id)).toList();
-        if (girls.size() != 1) return;
+        if (girls.size() != 1) {
+            closeLittleGirlWindow();
+            return;
+        }
         UUID girl = girls.getFirst();
         Set<UUID> wolves = game.participants().keySet().stream()
                 .filter(id -> littleGirlWolfAligned(game, id)).collect(java.util.stream.Collectors.toUnmodifiableSet());
-        if (wolves.isEmpty()) return;
-        var window = new LittleGirlPeek.Window(token.revision(), girl, wolves);
+        if (wolves.isEmpty()) {
+            closeLittleGirlWindow();
+            return;
+        }
+        var window = new LittleGirlPeek.Window(littleGirlWakeToken(game), girl, wolves);
         LittleGirlWindow existing = littleGirlWindow;
-        if (existing != null && existing.game() == game && existing.token().equals(token)
-                && existing.peek().equals(window) && littleGirlScene.hasPackWindow(existing.peek())) return;
-        littleGirlWindow = new LittleGirlWindow(game, token, window);
+        boolean sameWake = existing != null && existing.game() == game && existing.peek().equals(window);
+        LittleGirlPeek.Window activeWindow = sameWake ? existing.peek() : window;
+        littleGirlWindow = new LittleGirlWindow(game, token, activeWindow);
         // No automatic approval: the optical prototype stays unavailable before its human recipe passes.
-        if (!littleGirlScene.ensurePackWindow(window)) littleGirlWindow = null;
+        if (!littleGirlScene.ensurePackWindow(activeWindow)) littleGirlWindow = null;
         else {
             Player player = Bukkit.getPlayer(girl);
-            if (player != null) messages.send(player, Component.text(
+            if (player != null && !sameWake) messages.send(player, Component.text(
                     "Pendant ce réveil collectif, utilisez la touche de main secondaire pour entrouvrir les yeux. Les Loups peuvent vous repérer.",
                     NamedTextColor.GRAY));
         }
     }
+    static long littleGirlWakeToken(GameSession game) {
+        UUID sessionId = game.sessionId();
+        return sessionId.getMostSignificantBits() ^ Long.rotateLeft(sessionId.getLeastSignificantBits(), 17)
+                ^ (game.night() * 0x9e3779b97f4a7c15L);
+    }
     private boolean currentLittleGirlWindow(LittleGirlPeek.Window window) {
         LittleGirlWindow captured = littleGirlWindow;
-        return captured != null && captured.peek() == window && current(captured.game(), captured.token())
-                && littleGirlEligible(captured.game(), captured.token(), window.girl())
+        return captured != null && captured.peek() == window && current(captured.game(), captured.actionToken())
+                && littleGirlEligible(captured.game(), captured.actionToken(), window.girl())
                 && littleGirlPlayerPresent(window.girl());
     }
     private boolean littleGirlPlayerPresent(UUID id) {
@@ -1040,6 +1078,12 @@ public final class GameController implements PlayerMenu.Context {
     private void closeLittleGirlWindow() {
         littleGirlWindow = null;
         littleGirlScene.close();
+    }
+    private void suspendLittleGirlWindow() {
+        LittleGirlWindow current = littleGirlWindow;
+        if (current == null || current.game() != session) return;
+        littleGirlWindow = new LittleGirlWindow(current.game(), session.token(), current.peek());
+        littleGirlScene.suspendPackWindow();
     }
     private void returnDebatersToSeats() {
         for (var entry : seats.entrySet()) {
@@ -1225,6 +1269,7 @@ public final class GameController implements PlayerMenu.Context {
     }
     public void shutdown() {
         closed = true; if (ticker != null) ticker.cancel(); session.stop(); clearDisplays(); clearBadge();
+        littleGirlScene.endHumanRecipe();
         closeLittleGirlWindow();
         cancelFinaleResults();
         roleRevealStage.clear();

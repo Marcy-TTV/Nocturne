@@ -276,12 +276,27 @@ public final class GameSession {
         start(counts,fixedRoles,null);
     }
     public void start(Map<RoleId,Integer> counts, Map<UUID,RoleId> fixedRoles, Map<UUID,VillageBuilding> homes){
+        start(counts, fixedRoles, homes, false);
+    }
+    /** Starts the tightly-scoped six-human D06 recipe while keeping ordinary role validation locked. */
+    public void startLittleGirlHumanRecipe(Map<RoleId, Integer> counts, Map<UUID, RoleId> fixedRoles) {
+        if (rules.ruleProfile() != RuleProfile.THIERCELIEUX || participants.size() != 6
+                || counts == null || counts.getOrDefault(RoleId.LITTLE_GIRL, 0) != 1
+                || fixedRoles == null || fixedRoles.values().stream().filter(RoleId.LITTLE_GIRL::equals).count() != 1) {
+            throw new IllegalArgumentException("La recette Petite Fille exige six joueurs Thiercelieux et une attribution humaine fixe.");
+        }
+        start(counts, fixedRoles, null, true);
+    }
+    private void start(Map<RoleId,Integer> counts, Map<UUID,RoleId> fixedRoles,
+                       Map<UUID,VillageBuilding> homes, boolean littleGirlHumanRecipe) {
         if(phase()!=GamePhase.LOBBY)throw new IllegalArgumentException("La partie doit être dans le lobby.");
         if(homes!=null&&(homes.values().stream().anyMatch(Objects::isNull)||!participants.keySet().containsAll(homes.keySet())
                 ||new HashSet<>(homes.values()).size()!=homes.size()))throw new IllegalArgumentException("Logements initiaux invalides.");
-        List<String> errors = startProblems(counts);
+        RoleRegistry registry = littleGirlHumanRecipe ? RoleRegistry.forLittleGirlHumanRecipe()
+                : new RoleRegistry(rules.ruleProfile(), rules.villageModule());
+        List<String> errors = startProblems(counts, registry);
         if(!errors.isEmpty())throw new IllegalArgumentException(String.join("\n",errors));
-        RoleAssignmentService roleService = new RoleAssignmentService(new RoleRegistry(rules.ruleProfile(),rules.villageModule()));
+        RoleAssignmentService roleService = new RoleAssignmentService(registry);
         RoleDeal deal=roleService.deal(new ArrayList<>(participants.keySet()),counts,seed,fixedRoles,rules.devMode());
         deal.assignment().forEach((id,role)->{participants.get(id).assign(role);initialChoicePending.add(id);});
         thiefReserve.addAll(deal.thiefReserve());actorReserve.addAll(deal.actorReserve());
@@ -306,8 +321,11 @@ public final class GameSession {
     }
     /** Uses the launch rules without assigning roles, emitting events or changing the phase. */
     public List<String> startProblems(Map<RoleId, Integer> counts) {
+        return startProblems(counts, new RoleRegistry(rules.ruleProfile(), rules.villageModule()));
+    }
+    private List<String> startProblems(Map<RoleId, Integer> counts, RoleRegistry registry) {
         if (phase() != GamePhase.IDLE && phase() != GamePhase.LOBBY) return List.of("La partie doit être dans le lobby.");
-        RoleAssignmentService roleService = new RoleAssignmentService(new RoleRegistry(rules.ruleProfile(), rules.villageModule()));
+        RoleAssignmentService roleService = new RoleAssignmentService(registry);
         List<String> errors = new ArrayList<>(rules.devMode()
                 ? roleService.validateDev(counts, participants.size())
                 : roleService.validate(counts, participants.size(), rules.minimumPlayers()));

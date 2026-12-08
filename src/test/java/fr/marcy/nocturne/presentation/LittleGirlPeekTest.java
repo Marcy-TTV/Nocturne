@@ -10,11 +10,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class LittleGirlPeekTest {
     private final UUID girl = UUID.randomUUID();
     private final UUID wolf = UUID.randomUUID();
+    private final UUID reconnectingWolf = UUID.randomUUID();
     private final UUID outsider = UUID.randomUUID();
     private final FakeAccess access = new FakeAccess();
     private final FakeScene scene = new FakeScene();
     private final LittleGirlPeek peek = new LittleGirlPeek(access, scene);
-    private final LittleGirlPeek.Window window = new LittleGirlPeek.Window(42, girl, Set.of(wolf));
+    private final LittleGirlPeek.Window window = new LittleGirlPeek.Window(42, girl, Set.of(wolf, reconnectingWolf));
 
     @Test void prototypeIsDisabledUntilTheHumanRecipeIsExplicitlyApproved() {
         assertFalse(peek.openPackWindow(window));
@@ -48,8 +49,83 @@ class LittleGirlPeekTest {
         peek.tick();
         assertEquals(before + 1, scene.cleared);
         assertEquals(LittleGirlPeek.Discovery.NONE, peek.discover(wolf, 42));
+        assertEquals(LittleGirlPeek.PeekResult.REFUSED, peek.toggle(girl, 42));
+
+        var nextWake = new LittleGirlPeek.Window(43, girl, Set.of(wolf));
+        assertTrue(peek.ensurePackWindow(nextWake));
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 43));
+        assertEquals(LittleGirlPeek.PeekResult.CLOSED, peek.toggle(girl, 43));
+    }
+
+    @Test void aClosedOrExpiredGlimpseCannotBeOpenedAgainDuringTheSameWake() {
+        open();
         assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
         assertEquals(LittleGirlPeek.PeekResult.CLOSED, peek.toggle(girl, 42));
+        assertEquals(LittleGirlPeek.PeekResult.REFUSED, peek.toggle(girl, 42));
+
+        var nextWake = new LittleGirlPeek.Window(43, girl, Set.of(wolf));
+        assertTrue(peek.ensurePackWindow(nextWake));
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 43));
+        for (int i = 0; i < LittleGirlPeek.GLIMPSE_TICKS; i++) peek.tick();
+        assertEquals(LittleGirlPeek.PeekResult.REFUSED, peek.toggle(girl, 43));
+    }
+
+    @Test void pauseAndReconnectKeepTheUsedStateAndRemainingExposure() {
+        open();
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        for (int i = 0; i < 12; i++) peek.tick();
+        int shown = scene.shown;
+        int cleared = scene.cleared;
+
+        peek.suspendWindow(); // A pause hides the scene and freezes its remaining ticks.
+        assertEquals(cleared + 1, scene.cleared);
+        for (int i = 0; i < LittleGirlPeek.GLIMPSE_TICKS * 2; i++) peek.tick();
+        assertEquals(shown, scene.shown);
+        assertTrue(peek.ensurePackWindow(window));
+        assertEquals(shown + 1, scene.shown);
+
+        for (int i = 0; i < LittleGirlPeek.GLIMPSE_TICKS - 13; i++) peek.tick();
+        assertEquals(cleared + 1, scene.cleared);
+        assertEquals(shown + 1, scene.shown);
+        peek.tick();
+        assertEquals(cleared + 2, scene.cleared);
+        assertEquals(LittleGirlPeek.PeekResult.REFUSED, peek.toggle(girl, 42));
+    }
+
+    @Test void aWolfRejoiningDuringAnActiveGlimpseReceivesTheExistingClueWithoutResettingIt() {
+        open();
+        scene.onlineWolves.add(wolf);
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        for (int i = 0; i < 7; i++) peek.tick();
+
+        scene.onlineWolves.add(reconnectingWolf);
+        assertTrue(peek.ensurePackWindow(window));
+        assertTrue(scene.clueViewers.contains(reconnectingWolf));
+        assertEquals(1, scene.shown, "reconnection must not recreate or extend the glimpse");
+
+        int cleared = scene.cleared;
+        for (int i = 0; i < LittleGirlPeek.GLIMPSE_TICKS - 8; i++) peek.tick();
+        assertEquals(cleared, scene.cleared);
+        peek.tick();
+        assertEquals(cleared + 1, scene.cleared);
+    }
+
+    @Test void disconnectEndsAnActiveGlimpseWithoutRestoringItsUseOrExtendingIt() {
+        open();
+        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        for (int i = 0; i < 12; i++) peek.tick();
+        int shown = scene.shown;
+        int cleared = scene.cleared;
+
+        access.eligible = false;
+        peek.participantDisconnected();
+        assertEquals(cleared + 1, scene.cleared);
+        for (int i = 0; i < LittleGirlPeek.GLIMPSE_TICKS * 2; i++) peek.tick();
+        access.eligible = true;
+
+        assertTrue(peek.ensurePackWindow(window));
+        assertEquals(shown, scene.shown);
+        assertEquals(LittleGirlPeek.PeekResult.REFUSED, peek.toggle(girl, 42));
     }
 
     @Test void endingPackOrEnteringMotherImmediatelyRevokesTheWholeWindow() {
@@ -143,9 +219,9 @@ class LittleGirlPeekTest {
         assertEquals(shown, scene.shown);
         assertEquals(cleared, scene.cleared);
 
-        peek.closeWindow(); // Paper closes its scene when the Little Girl disconnects.
+        peek.suspendWindow(); // Paper hides the scene when a participant disconnects.
         assertTrue(peek.ensurePackWindow(window));
-        assertEquals(LittleGirlPeek.PeekResult.OPENED, peek.toggle(girl, 42));
+        assertEquals(LittleGirlPeek.PeekResult.CLOSED, peek.toggle(girl, 42));
         assertEquals(shown + 1, scene.shown);
     }
 
@@ -194,15 +270,24 @@ class LittleGirlPeekTest {
     }
 
     private static final class FakeScene implements LittleGirlPeek.Scene {
+        final Set<UUID> onlineWolves = new HashSet<>();
+        final Set<UUID> clueViewers = new HashSet<>();
         boolean showSucceeds = true;
         boolean valid = true;
         boolean looking = true;
         int shown;
         int cleared;
 
-        @Override public boolean show(LittleGirlPeek.Window window) { shown++; return showSucceeds; }
+        @Override public boolean show(LittleGirlPeek.Window window) {
+            shown++;
+            if (showSucceeds) clueViewers.addAll(onlineWolves);
+            return showSucceeds;
+        }
         @Override public boolean valid(LittleGirlPeek.Window window) { return valid; }
         @Override public boolean lookingAtClue(UUID wolf) { return looking; }
-        @Override public void clear() { cleared++; }
+        @Override public void refreshConnectedWolves(LittleGirlPeek.Window window) {
+            clueViewers.addAll(onlineWolves);
+        }
+        @Override public void clear() { cleared++; clueViewers.clear(); }
     }
 }

@@ -12,7 +12,7 @@ public final class RoleRegistry {
     private static final EnumSet<RoleId> IMPLEMENTED = EnumSet.of(
             RoleId.VILLAGER, RoleId.WEREWOLF, RoleId.SEER, RoleId.WITCH, RoleId.GUARD,
             RoleId.HUNTER, RoleId.CUPID, RoleId.RAVEN, RoleId.WHITE_WOLF, RoleId.JESTER,
-            RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.REVEALED_VILLAGER,
+            RoleId.ELDER, RoleId.IDIOT, RoleId.SCAPEGOAT, RoleId.LITTLE_GIRL, RoleId.REVEALED_VILLAGER,
             RoleId.TWO_SISTERS, RoleId.THREE_BROTHERS, RoleId.FOX, RoleId.BEAR_TAMER,
             RoleId.RUSTY_SWORD_KNIGHT, RoleId.THIEF, RoleId.COMEDIAN, RoleId.WOLF_DOG,
             RoleId.WILD_CHILD, RoleId.INFECTED_WOLF, RoleId.DEVOTED_SERVANT,
@@ -23,16 +23,22 @@ public final class RoleRegistry {
     private final Map<RoleId, Role> roles = new EnumMap<>(RoleId.class);
     private final RuleProfile profile;
     private final boolean villageModule;
+    private final boolean littleGirlHumanRecipe;
 
     public RoleRegistry() { this(RuleProfile.CLASSIC); }
 
     public RoleRegistry(RuleProfile profile) {
-        this(profile, false);
+        this(profile, false, false);
     }
 
     public RoleRegistry(RuleProfile profile, boolean villageModule) {
+        this(profile, villageModule, false);
+    }
+
+    private RoleRegistry(RuleProfile profile, boolean villageModule, boolean littleGirlHumanRecipe) {
         this.profile = Objects.requireNonNull(profile, "profile");
         this.villageModule = villageModule && profile == RuleProfile.THIERCELIEUX;
+        this.littleGirlHumanRecipe = littleGirlHumanRecipe;
         register(new Role(RoleId.VILLAGER, "Villageois", Camp.VILLAGE, "WHEAT",
                 "Observez, débattez et votez. Vous gagnez lorsque la dernière menace de la meute disparaît.", false));
         register(new Role(RoleId.WEREWOLF, "Loup-Garou", Camp.WOLVES, "RED_DYE",
@@ -132,8 +138,14 @@ public final class RoleRegistry {
     /** True only when the gameplay behavior and composition contract are implemented. */
     public boolean playable(RoleId id) {
         return supports(id) && IMPLEMENTED.contains(id)
+                && (id != RoleId.LITTLE_GIRL || littleGirlHumanRecipe)
                 && (profile != RuleProfile.THIERCELIEUX
                 || (id != RoleId.RAVEN && id != RoleId.PYROMANIAC) || villageModule);
+    }
+
+    /** A scoped registry for the six-human D06 recipe; ordinary registries remain locked. */
+    public static RoleRegistry forLittleGirlHumanRecipe() {
+        return new RoleRegistry(RuleProfile.THIERCELIEUX, false, true);
     }
 
     /** Roles that can safely be selected in a live composition for this profile. */

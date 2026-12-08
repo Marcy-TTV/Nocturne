@@ -2,6 +2,7 @@ package fr.marcy.nocturne.connected.preset;
 
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset;
 import fr.marcy.nocturne.simulation.preset.SimulationPreset.BotBehavior;
 import java.util.ArrayList;
@@ -81,6 +82,40 @@ public record ConnectedPreset(String name, int humans, List<BotSlot> bots, Map<R
             }
         }
         return List.copyOf(errors);
+    }
+
+    /** Validation for the temporary six-human D06 recipe; this composition cannot be saved as a preset. */
+    public List<String> littleGirlHumanRecipeErrors(int minimum) {
+        List<String> errors = new ArrayList<>();
+        if (humans != 6 || !bots.isEmpty()) errors.add("La recette D06 exige six joueurs humains connectés et aucun client automatisé.");
+        if (hostRole != RoleId.LITTLE_GIRL) errors.add("L’administrateur doit jouer la Petite Fille pendant la recette.");
+        if (humanRoles.values().stream().anyMatch(role -> role == RoleId.LITTLE_GIRL)) {
+            errors.add("La Petite Fille est réservée au compte administrateur pour cette recette.");
+        }
+        var registry = RoleRegistry.forLittleGirlHumanRecipe();
+        errors.addAll(new RoleAssignmentService(registry).validate(roleCounts(), participants(), minimum));
+        if (roleCounts().getOrDefault(RoleId.LITTLE_GIRL, 0) != 1) {
+            errors.add("La recette exige exactement une carte Petite Fille.");
+        }
+        Map<RoleId, Integer> pinned = new EnumMap<>(RoleId.class);
+        if (hostRole != null) pinned.merge(hostRole, 1, Integer::sum);
+        humanRoles.values().forEach(role -> pinned.merge(role, 1, Integer::sum));
+        for (var role : pinned.entrySet()) {
+            if (role.getValue() > roleCounts().getOrDefault(role.getKey(), 0)) {
+                errors.add("Attributions manuelles au-delà de la composition : " + registry.get(role.getKey()).frenchName() + ".");
+            }
+        }
+        if (humanRoles.size() + 1 > humans) errors.add("Les attributions humaines dépassent les six places de la recette.");
+        return List.copyOf(errors);
+    }
+
+    public static ConnectedPreset littleGirlHumanRecipe() {
+        var roles = new EnumMap<RoleId, Integer>(RoleId.class);
+        roles.put(RoleId.LITTLE_GIRL, 1);
+        roles.put(RoleId.WEREWOLF, 1);
+        roles.put(RoleId.VILLAGER, 4);
+        return ConnectedPreset.balanced("Recette D06 - Petite Fille", 6, 0)
+                .withRoles(roles).withHostRole(RoleId.LITTLE_GIRL);
     }
 
     public static String accountName(String value) {

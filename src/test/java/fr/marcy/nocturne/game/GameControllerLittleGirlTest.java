@@ -31,10 +31,12 @@ class GameControllerLittleGirlTest {
         assertFalse(GameController.littleGirlEligible(game, token, UUID.randomUUID()));
 
         assertTrue(game.pause());
+        long wake = GameController.littleGirlWakeToken(game);
         assertFalse(GameController.littleGirlEligible(game, game.token(), GIRL));
         assertTrue(game.resume());
         assertFalse(GameController.littleGirlEligible(game, token, GIRL));
         assertTrue(GameController.littleGirlEligible(game, game.token(), GIRL));
+        assertEquals(wake, GameController.littleGirlWakeToken(game), "Une pause ne doit pas créer un nouveau réveil.");
         until(game, current -> !pack(current));
         assertFalse(GameController.littleGirlEligible(game, game.token(), GIRL));
     }

@@ -37,9 +37,13 @@ public final class ConnectedBotMenu implements AutoCloseable {
     /** All operations are called on the Paper thread. The runtime validates permission and match identity again. */
     public interface Runtime {
         void launch(Player actor, ConnectedPreset preset);
+        default void launchLittleGirlRecipe(Player actor, ConnectedPreset preset) {
+            throw new IllegalStateException("La recette D06 n’est pas disponible dans ce runtime.");
+        }
         MatchView view();
         default MatchView view(Player viewer) { return view(); }
         List<String> accounts();
+        default List<String> connectedHumans() { return List.of(); }
         default int minimumPlayers() { return 6; }
         void pause(Player actor, UUID match, boolean paused);
         void stop(Player actor, UUID match);
@@ -54,7 +58,8 @@ public final class ConnectedBotMenu implements AutoCloseable {
         public BotView { actions = Set.copyOf(actions); }
     }
     public record MatchView(UUID id, String preset, String phase, int seconds, int night, boolean automationPaused,
-                            ActionToken token, List<BotView> bots, List<String> events, List<String> waiting) {
+                            boolean gamePaused, boolean littleGirlHumanRecipe, ActionToken token,
+                            List<BotView> bots, List<String> events, List<String> waiting) {
         public MatchView {
             bots = List.copyOf(bots);
             events = List.copyOf(events);
@@ -76,7 +81,13 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private static final class Editor {
         private ConnectedPreset draft;
         private String storedName;
-        private Editor(ConnectedPreset draft, String storedName) { this.draft = draft; this.storedName = storedName; }
+        private final boolean littleGirlHumanRecipe;
+        private Editor(ConnectedPreset draft, String storedName) { this(draft, storedName, false); }
+        private Editor(ConnectedPreset draft, String storedName, boolean littleGirlHumanRecipe) {
+            this.draft = draft;
+            this.storedName = storedName;
+            this.littleGirlHumanRecipe = littleGirlHumanRecipe;
+        }
     }
 
     public ConnectedBotMenu(JavaPlugin plugin, MessageService messages, ConnectedPresetStore presets,
@@ -98,6 +109,11 @@ public final class ConnectedBotMenu implements AutoCloseable {
                 () -> catalogue(player, 0));
         button(menu, 14, Material.WRITABLE_BOOK, "Créer un preset", List.of("Préparer votre propre partie avec bots."),
                 () -> edit(player, new Editor(ConnectedPreset.balanced("Mon preset", 1, 11), null)));
+        button(menu, 16, Material.SPYGLASS, "Recette humaine · Petite Fille", List.of(
+                "Essai temporaire réservé à six personnes connectées.",
+                "Vous jouez la Petite Fille ; l’administrateur attribue les cinq autres rôles.",
+                "Cette recette ne peut pas être enregistrée comme preset."),
+                () -> edit(player, new Editor(ConnectedPreset.littleGirlHumanRecipe(), null, true)));
         button(menu, 28, Material.PLAYER_HEAD, "Comptes de bots", List.of(runtime.accounts().size() + " comptes annoncés par le lanceur."),
                 () -> accounts(player, 0));
         button(menu, 30, Material.RECOVERY_COMPASS, "Supervision", List.of(runtime.view(player) == null ? "Aucune partie de test en cours." : "Consulter la partie et contrôler les bots."),
@@ -134,7 +150,19 @@ public final class ConnectedBotMenu implements AutoCloseable {
 
     private void edit(Player player, Editor editor) {
         ConnectedPreset preset = editor.draft;
-        GuiMenu menu = view(player, "Preset · " + preset.name(), () -> catalogue(player, 0));
+        boolean recipe = editor.littleGirlHumanRecipe;
+        GuiMenu menu = view(player, (recipe ? "Recette D06 · " : "Preset · ") + preset.name(),
+                () -> {
+                    if (recipe) open(player);
+                    else catalogue(player, 0);
+                });
+        if (recipe) {
+            button(menu, 10, Material.COMPASS, "Joueurs humains · 6", List.of(
+                    "Connectés dans le lobby : " + runtime.connectedHumans().size() + "/6",
+                    "Vous devez tous rejoindre le lobby et vous déclarer prêts."), null);
+            button(menu, 12, Material.ENDER_EYE, "Votre rôle · Petite Fille", List.of(
+                    "Fixé pour l’administrateur pendant cet essai."), null);
+        } else {
         int maximumHumans = Math.min(23, 24 - preset.bots().size());
         if (maximumHumans == 0) menu.button(10, Material.COMPASS, "Joueurs humains · 0",
                 List.of("Retirez d’abord un bot pour libérer une place humaine."), null);
@@ -150,8 +178,10 @@ public final class ConnectedBotMenu implements AutoCloseable {
         button(menu, 16, Material.ENDER_EYE, "Votre rôle · " + roleName(preset.hostRole()),
                 List.of("Imposer un rôle ou participer au tirage."), () -> selectRole(player, editor, "Votre rôle",
                         () -> edit(player, editor), role -> { editor.draft = preset.withHostRole(role); edit(player, editor); }));
+        }
         button(menu, 19, Material.NAME_TAG, "Rôles des autres joueurs",
                 List.of(preset.humanRoles().size() + " attributions explicites."), () -> humanRoles(player, editor));
+        if (!recipe) {
         button(menu, 21, Material.COMPARATOR, "Comportement · " + behaviorName(preset.behavior()),
                 List.of("Choisir comment les bots automatiques prennent leurs décisions."), () -> behaviors(player, editor));
         button(menu, 23, Material.AMETHYST_SHARD, preset.seed() == null ? "Seed aléatoire" : "Seed · " + preset.seed(),
@@ -163,24 +193,32 @@ public final class ConnectedBotMenu implements AutoCloseable {
                                     catch (NumberFormatException error) { throw new IllegalArgumentException("Saisissez un entier signé sur 64 bits ou laissez le champ vide."); }
                                     edit(player, editor);
                                 }, () -> edit(player, editor)), () -> edit(player, editor)));
-        List<String> errors = preset.validationErrors(runtime.minimumPlayers());
+        }
+        List<String> errors = validationErrors(editor);
         menu.button(25, errors.isEmpty() ? Material.LIME_DYE : Material.RED_DYE,
                 errors.isEmpty() ? "Configuration valide" : "Configuration à corriger",
                 errors.isEmpty() ? List.of(summary(preset), "Les phases utilisent les durées du serveur.") : errors, null);
-        if (editor.storedName != null) {
+        if (!recipe && editor.storedName != null) {
             button(menu, 37, Material.NAME_TAG, "Renommer", List.of(), () -> saveAs(player, editor, false));
             button(menu, 43, Material.LAVA_BUCKET, "Supprimer", List.of(), () ->
                     confirm(player, "Supprimer " + preset.name() + " ?", () -> edit(player, editor), () ->
                             attempt(player, () -> { presets.delete(editor.storedName); catalogue(player, 0); }, () -> edit(player, editor))));
         }
-        button(menu, 39, Material.BOOKSHELF, "Dupliquer", List.of("Enregistrer une autre copie."), () -> saveAs(player, editor, true));
-        button(menu, 47, Material.EMERALD, "Enregistrer", List.of(), () -> {
-            if (editor.storedName == null) saveAs(player, editor, false);
-            else save(player, editor, preset, editor.storedName);
-        });
-        button(menu, 51, Material.EMERALD_BLOCK, "Lancer", List.of("Connecter les clients et attendre les joueurs prêts."), () ->
+        if (!recipe) {
+            button(menu, 39, Material.BOOKSHELF, "Dupliquer", List.of("Enregistrer une autre copie."), () -> saveAs(player, editor, true));
+            button(menu, 47, Material.EMERALD, "Enregistrer", List.of(), () -> {
+                if (editor.storedName == null) saveAs(player, editor, false);
+                else save(player, editor, preset, editor.storedName);
+            });
+        }
+        button(menu, 51, Material.EMERALD_BLOCK, recipe ? "Démarrer l’essai humain" : "Lancer",
+                List.of(recipe ? "Attendre six humains prêts dans le lobby." : "Connecter les clients et attendre les joueurs prêts."), () ->
                 confirm(player, "Lancer " + preset.name() + " ?", () -> edit(player, editor), () ->
-                        attempt(player, () -> { runtime.launch(player, preset); supervise(player); }, () -> edit(player, editor))));
+                        attempt(player, () -> {
+                            if (recipe) runtime.launchLittleGirlRecipe(player, preset);
+                            else runtime.launch(player, preset);
+                            supervise(player);
+                        }, () -> edit(player, editor))));
         menu.open(player);
     }
 
@@ -287,9 +325,10 @@ public final class ConnectedBotMenu implements AutoCloseable {
         var preset = editor.draft;
         GuiMenu menu = view(player, "Composition des rôles", () -> edit(player, editor));
         var counts = preset.roleCounts();
-        for (RoleId role : roleRegistry.all().stream().map(definition -> definition.id()).toList()) {
+        RoleRegistry roles = registry(editor);
+        for (RoleId role : roles.all().stream().map(definition -> definition.id()).toList()) {
             int count = counts.getOrDefault(role, 0);
-            int max = roleRegistry.get(role).unique() ? 1 : preset.participants();
+            int max = roles.get(role).unique() ? 1 : preset.participants();
             menu.button(role.ordinal(), RolePresentation.icon(role), roleName(role) + " · " + count,
                     List.of("Gauche +1, droite −1", "Majuscule : activer ou désactiver"), event -> {
                         var changed = new EnumMap<RoleId, Integer>(RoleId.class);
@@ -302,7 +341,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
                     });
         }
         menu.button(22, Material.PAPER, counts.values().stream().mapToInt(Integer::intValue).sum() + " rôles pour " + preset.participants() + " places",
-                preset.validationErrors(runtime.minimumPlayers()), null);
+                validationErrors(editor), null);
         button(menu, 31, Material.CHEST, "Composition équilibrée", List.of("Utiliser les présélections de Nocturne."), () -> {
             editor.draft = preset.withRoles(Map.of());
             roles(player, editor);
@@ -313,7 +352,8 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private void selectRole(Player player, Editor editor, String title, Runnable back, Consumer<RoleId> set) {
         GuiMenu menu = view(player, title, back);
         var counts = editor.draft.roleCounts();
-        for (RoleId role : roleRegistry.all().stream().map(definition -> definition.id()).toList()) {
+        RoleRegistry roles = registry(editor);
+        for (RoleId role : roles.all().stream().map(definition -> definition.id()).toList()) {
             int count = counts.getOrDefault(role, 0);
             button(menu, role.ordinal(), RolePresentation.icon(role), roleName(role),
                     List.of(count + " place(s) dans la composition."), () -> set.accept(role));
@@ -324,9 +364,23 @@ public final class ConnectedBotMenu implements AutoCloseable {
 
     private void humanRoles(Player player, Editor editor) {
         var preset = editor.draft;
-        GuiMenu menu = view(player, "Rôles des joueurs humains", () -> edit(player, editor));
+        GuiMenu menu = view(player, editor.littleGirlHumanRecipe ? "Rôles des cinq autres joueurs" : "Rôles des joueurs humains",
+                () -> edit(player, editor));
         int slot = 0;
-        for (var pinned : preset.humanRoles().entrySet()) {
+        if (editor.littleGirlHumanRecipe) {
+            var accounts = new LinkedHashMap<String, String>();
+            runtime.connectedHumans().stream().filter(name -> !name.equalsIgnoreCase(player.getName()))
+                    .sorted(String.CASE_INSENSITIVE_ORDER).forEach(name -> accounts.put(name.toLowerCase(Locale.ROOT), name));
+            preset.humanRoles().keySet().forEach(name -> accounts.putIfAbsent(name, name));
+            for (var account : accounts.entrySet()) {
+                RoleId assigned = preset.humanRoles().get(account.getKey());
+                button(menu, slot++, assigned == null ? Material.PLAYER_HEAD : RolePresentation.icon(assigned), account.getValue(),
+                        List.of(assigned == null ? "Choisir un rôle pour cet humain." : roleName(assigned),
+                                "Cliquez pour attribuer ou retirer un rôle."), () -> humanRole(player, editor, account.getValue()));
+            }
+            if (accounts.isEmpty()) menu.button(22, Material.PAPER, "Aucun autre joueur connecté",
+                    List.of("Les cinq participants doivent rejoindre le lobby avant le lancement."), null);
+        } else for (var pinned : preset.humanRoles().entrySet()) {
             button(menu, slot++, RolePresentation.icon(pinned.getValue()), pinned.getKey(),
                     List.of(roleName(pinned.getValue())), () -> humanRole(player, editor, pinned.getKey()));
         }
@@ -348,6 +402,16 @@ public final class ConnectedBotMenu implements AutoCloseable {
             editor.draft = editor.draft.withHumanRoles(roles);
             humanRoles(player, editor);
         });
+    }
+
+    private RoleRegistry registry(Editor editor) {
+        return editor.littleGirlHumanRecipe ? RoleRegistry.forLittleGirlHumanRecipe() : roleRegistry;
+    }
+
+    private List<String> validationErrors(Editor editor) {
+        return editor.littleGirlHumanRecipe
+                ? editor.draft.littleGirlHumanRecipeErrors(runtime.minimumPlayers())
+                : editor.draft.validationErrors(runtime.minimumPlayers());
     }
 
     private void behaviors(Player player, Editor editor) {
@@ -405,10 +469,16 @@ public final class ConnectedBotMenu implements AutoCloseable {
         }
         button(menu, 31, Material.WRITABLE_BOOK, "Événements", match.events().reversed().stream().limit(3).toList(),
                 () -> events(player, match.id(), 0));
-        button(menu, 47, match.automationPaused() ? Material.LIME_DYE : Material.CLOCK,
-                match.automationPaused() ? "Reprendre l’automatisation" : "Suspendre l’automatisation",
-                List.of("Les délais de la partie continuent."), () ->
-                        attempt(player, () -> { runtime.pause(player, match.id(), !match.automationPaused()); fillSupervisor(player, menu); }, () -> supervise(player)));
+        boolean paused = match.littleGirlHumanRecipe() ? match.gamePaused() : match.automationPaused();
+        String pauseAction = match.littleGirlHumanRecipe()
+                ? paused ? "Reprendre la partie" : "Mettre la partie en pause"
+                : paused ? "Reprendre l’automatisation" : "Suspendre l’automatisation";
+        String pauseHint = match.littleGirlHumanRecipe()
+                ? "Le temps et les actions de la partie sont suspendus."
+                : "Les délais de la partie continuent.";
+        button(menu, 47, paused ? Material.LIME_DYE : Material.CLOCK, pauseAction,
+                List.of(pauseHint), () ->
+                        attempt(player, () -> { runtime.pause(player, match.id(), !paused); fillSupervisor(player, menu); }, () -> supervise(player)));
         button(menu, 51, Material.REDSTONE_BLOCK, "Arrêter la partie de test", List.of(), () ->
                 confirm(player, "Arrêter cette partie de test ?", () -> supervise(player), () ->
                         attempt(player, () -> { runtime.stop(player, match.id()); supervise(player); }, () -> supervise(player))));

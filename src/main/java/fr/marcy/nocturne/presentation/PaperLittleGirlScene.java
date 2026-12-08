@@ -67,6 +67,14 @@ public final class PaperLittleGirlScene implements LittleGirlPeek.Scene, Listene
 
     public void approveHumanRecipe() { peek.approveHumanRecipe(); }
 
+    /** Revokes the temporary D06 allowance and removes every client-side scene entity. */
+    public void endHumanRecipe() {
+        peek.revokeHumanRecipe();
+        if (task != null) task.cancel();
+        task = null;
+        clear();
+    }
+
     public boolean openPackWindow(LittleGirlPeek.Window window) {
         close();
         if (!peek.openPackWindow(window)) return false;
@@ -82,6 +90,11 @@ public final class PaperLittleGirlScene implements LittleGirlPeek.Scene, Listene
         }
         scheduleTicks();
         return true;
+    }
+
+    /** Hides temporary displays on pause or disconnect without discarding the current wake. */
+    public void suspendPackWindow() {
+        peek.suspendWindow();
     }
 
     public boolean hasPackWindow(LittleGirlPeek.Window window) {
@@ -126,8 +139,7 @@ public final class PaperLittleGirlScene implements LittleGirlPeek.Scene, Listene
     private void participantLeft(UUID actor) {
         var window = peek.window().orElse(null);
         if (window == null) return;
-        if (window.girl().equals(actor)) close();
-        else if (window.wolves().contains(actor)) peek.endPeek();
+        if (window.girl().equals(actor) || window.wolves().contains(actor)) peek.participantDisconnected();
     }
 
     @EventHandler public void entitiesUnload(EntitiesUnloadEvent event) {
@@ -235,6 +247,20 @@ public final class PaperLittleGirlScene implements LittleGirlPeek.Scene, Listene
         Player wolf = Bukkit.getPlayer(id);
         return wolf != null && wolf.isOnline() && clue != null && clueViewers.contains(id)
                 && aimsAt(wolf.getEyeLocation(), clue) && unobstructed(wolf.getEyeLocation(), clue);
+    }
+
+    @Override public void refreshConnectedWolves(LittleGirlPeek.Window window) {
+        if (clueDisplay == null || !clueDisplay.isValid()) return;
+        Player girl = Bukkit.getPlayer(window.girl());
+        if (girl == null || !girl.isOnline()) return;
+        for (UUID id : window.wolves()) {
+            if (clueViewers.contains(id)) continue;
+            Player wolf = Bukkit.getPlayer(id);
+            if (wolf == null || !wolf.isOnline() || wolf.getWorld() != girl.getWorld()
+                    || !access.wolfPresent(window, id)) continue;
+            wolf.showEntity(plugin, clueDisplay);
+            clueViewers.add(id);
+        }
     }
 
     static boolean inFrame(Location eye, Location target) {

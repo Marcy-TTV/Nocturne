@@ -73,6 +73,20 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
     }
 
+    static final class ReconnectGrace {
+        private Long disconnectedAt;
+
+        int remainingSeconds(long now, int graceSeconds) {
+            if (disconnectedAt == null) disconnectedAt = now;
+            long graceNanos = Duration.ofSeconds(graceSeconds).toNanos();
+            long elapsedNanos = Math.max(0, now - disconnectedAt);
+            long remainingNanos = graceNanos - elapsedNanos;
+            return remainingNanos <= 0 ? 0 : Math.toIntExact(Math.ceilDiv(remainingNanos, Duration.ofSeconds(1).toNanos()));
+        }
+
+        void reconnected() { disconnectedAt = null; }
+    }
+
     private static final class Bot {
         final String name;
         final RoleId fixedRole;
@@ -107,8 +121,10 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         final ConnectedPreset preset;
         final long seed;
         final Map<String, Bot> bots;
+        final boolean littleGirlHumanRecipe;
         final ArrayDeque<TestLog> events = new ArrayDeque<>();
         final AgentWatchdog agentWatchdog = new AgentWatchdog();
+        final ReconnectGrace hostReconnect = new ReconnectGrace();
         List<String> waiting = List.of();
         boolean paused;
         boolean started;
@@ -116,10 +132,15 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         String arenaFailure;
 
         Match(UUID host, ConnectedPreset preset, long seed, Map<String, Bot> bots) {
+            this(host, preset, seed, bots, false);
+        }
+
+        Match(UUID host, ConnectedPreset preset, long seed, Map<String, Bot> bots, boolean littleGirlHumanRecipe) {
             this.host = host;
             this.preset = preset;
             this.seed = seed;
             this.bots = bots;
+            this.littleGirlHumanRecipe = littleGirlHumanRecipe;
         }
 
         void event(String text) { append(text, false); }
@@ -253,6 +274,14 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         return agent().values().stream().map(BotState::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
+    @Override public List<String> connectedHumans() {
+        Set<String> automated = agent().keySet();
+        return controller.session().participants().values().stream()
+                .filter(participant -> controller.managed(participant.id()))
+                .filter(participant -> !automated.contains(BotBridge.key(participant.name())))
+                .map(Participant::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
     @Override public void launch(Player actor, ConnectedPreset preset) {
         authorize(actor);
         if (!Bukkit.getOnlineMode() && !offlineBots()) throw new IllegalStateException(
@@ -327,6 +356,35 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
     }
 
+    @Override public void launchLittleGirlRecipe(Player actor, ConnectedPreset preset) {
+        authorize(actor);
+        if (active() || !leaving.isEmpty() || !controller.lobby() || practicing.getAsBoolean()) {
+            throw new IllegalStateException("Terminez la partie ou le test en cours avant de lancer la recette D06.");
+        }
+        if (!controller.managed(actor.getUniqueId())) {
+            throw new IllegalStateException("Rejoignez d’abord le lobby Nocturne.");
+        }
+        var errors = preset.littleGirlHumanRecipeErrors(controller.config().rules().minimumPlayers());
+        if (!errors.isEmpty()) throw new IllegalArgumentException(String.join(" ", errors));
+        if (preset.humans() != 6 || !preset.bots().isEmpty() || preset.hostRole() != RoleId.LITTLE_GIRL) {
+            throw new IllegalArgumentException("La recette D06 est réservée à six humains, dont l’administrateur assigné à la Petite Fille.");
+        }
+        long seed = preset.seed() == null ? ThreadLocalRandom.current().nextLong() : preset.seed();
+        syncHostLobbySeat(controller.session(), actor.getUniqueId(), actor.getName(), 6);
+        controller.flush();
+        Match launched = new Match(actor.getUniqueId(), preset, seed, Map.of(), true);
+        match = launched;
+        launched.event("Préparation de la recette humaine D06. Six joueurs doivent rejoindre le lobby et se déclarer prêts.");
+        controller.messages().send(actor, Component.text(
+                "Recette D06 préparée. Réunissez six joueurs humains dans le lobby et demandez-leur de se déclarer prêts dans le Journal.",
+                NamedTextColor.GOLD));
+        if (!controller.arena().ready() && !controller.arena().generating()) {
+            controller.arena().generate(error -> {
+                if (match == launched && error != null) launched.arenaFailure = error;
+            });
+        }
+    }
+
     private void tick() {
         try {
             Map<String, BotState> states = agent();
@@ -347,7 +405,20 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
 
     private void drive(Match current, Map<String, BotState> states) {
         Player host = Bukkit.getPlayer(current.host);
-        if (host == null || !host.hasPermission(PERMISSION) || !controller.managed(current.host)) {
+        if (host == null) {
+            if (current.littleGirlHumanRecipe && current.started && controller.connectedTest()) {
+                int remaining = current.hostReconnect.remainingSeconds(System.nanoTime(),
+                        controller.config().rules().reconnectGraceSeconds());
+                if (remaining > 0) {
+                    current.waiting = List.of("Administrateur déconnecté : délai de reconnexion de " + remaining + " s.");
+                    return;
+                }
+            }
+            finish("L’administrateur a quitté le test.", true);
+            return;
+        }
+        current.hostReconnect.reconnected();
+        if (!host.hasPermission(PERMISSION) || !controller.managed(current.host)) {
             finish("L’administrateur a quitté le test.", true);
             return;
         }
@@ -355,11 +426,11 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
             finish(current.completed ? "Partie de test terminée." : "Partie de test arrêtée.", false);
             return;
         }
-        if (current.agentWatchdog.expired(!states.isEmpty(), System.nanoTime())) {
+        if (!current.bots.isEmpty() && current.agentWatchdog.expired(!states.isEmpty(), System.nanoTime())) {
             finish("Les clients automatisés ne répondent plus.", true);
             return;
         }
-        if (states.isEmpty()) {
+        if (!current.bots.isEmpty() && states.isEmpty()) {
             current.waiting = List.of("Le processus local des clients ne répond plus.");
             return;
         }
@@ -416,8 +487,10 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         var waiting = new ArrayList<>(current.waiting);
         Set<UUID> botIds = current.bots.values().stream().filter(bot -> bot.playerId != null)
                 .map(bot -> bot.playerId).collect(java.util.stream.Collectors.toSet());
+        Set<String> automatedAccounts = current.littleGirlHumanRecipe ? agent().keySet() : Set.of();
         List<Participant> humans = game.participants().values().stream()
                 .filter(participant -> !botIds.contains(participant.id()))
+                .filter(participant -> !automatedAccounts.contains(BotBridge.key(participant.name())))
                 .filter(participant -> current.preset.humans() != 0 || !participant.id().equals(current.host)).toList();
         if (humans.size() != current.preset.humans()) {
             waiting.add("Joueurs humains : " + humans.size() + "/" + current.preset.humans() + ".");
@@ -451,7 +524,13 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         // Role events are emitted synchronously during the real controller's startup.
         current.started = true;
         try {
-            controller.startConnectedTest(host, roster, controller.config().connectedTestRules(), current.preset.roleCounts(), pinned, current.seed);
+            if (current.littleGirlHumanRecipe) {
+                controller.startConnectedLittleGirlRecipe(host, roster, controller.config().connectedTestRules(),
+                        current.preset.roleCounts(), pinned, current.seed);
+            } else {
+                controller.startConnectedTest(host, roster, controller.config().connectedTestRules(),
+                        current.preset.roleCounts(), pinned, current.seed);
+            }
             current.event("Partie Nocturne lancée avec " + roster.size() + " joueurs connectés.");
         } catch (IllegalStateException | IllegalArgumentException error) {
             current.started = false;
@@ -625,16 +704,25 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         var phase = PhaseStatus.publicPhase(game.phase());
         int seconds = details || PhaseStatus.publicCountdown(game.phase())
                 ? game.remainingSeconds() : -1;
+        boolean gamePaused = game.phase() == fr.marcy.nocturne.game.GamePhase.PAUSED;
+        boolean automationPaused = current.littleGirlHumanRecipe ? gamePaused : current.paused;
         var events = current.events.stream().filter(entry -> details || !entry.privateDetail()).map(TestLog::text).toList();
         return new MatchView(current.id, current.preset.name(), current.started ? GameController.phaseName(phase) : "Préparation",
-                seconds, game.night(), current.paused, game.token(), bots, events, current.waiting);
+                seconds, game.night(), automationPaused, gamePaused, current.littleGirlHumanRecipe,
+                game.token(), bots, events, current.waiting);
     }
 
     @Override public void pause(Player actor, UUID id, boolean paused) {
         Match current = check(actor, id);
+        if (current.littleGirlHumanRecipe && controller.connectedTest()
+                && (controller.session().phase() == fr.marcy.nocturne.game.GamePhase.PAUSED) != paused) {
+            controller.pauseResume(actor);
+        }
         current.paused = paused;
         if (paused) for (Bot bot : current.bots.values()) cancelAutomatic(bot);
-        current.event(paused ? "Automatisation suspendue." : "Automatisation reprise.");
+        current.event(current.littleGirlHumanRecipe
+                ? paused ? "Partie suspendue pour la recette D06." : "Partie reprise pour la recette D06."
+                : paused ? "Automatisation suspendue." : "Automatisation reprise.");
     }
 
     @Override public void stop(Player actor, UUID id) {

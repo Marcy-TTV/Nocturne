@@ -21,7 +21,7 @@ java -version
 
 Sous Windows, utiliser `gradlew.bat clean build` dans un terminal dont `JAVA_HOME` désigne le JDK 25. La sortie attendue se trouve dans `build/libs/`. Les résultats JUnit sont générés dans `build/test-results/test/` et le rapport HTML dans `build/reports/tests/test/`.
 
-Le JAR est `build/libs/Nocturne-1.0.0-dev.jar`. Ce nom historique est conservé pour la compatibilité des outils ; son descripteur annonce la version 9.1.0.
+Le JAR est `build/libs/Nocturne-1.0.0-dev.jar`. Ce nom historique est conservé pour la compatibilité des outils ; son descripteur annonce la version **1.0.0**. La [Release stable](https://github.com/Marcy-TTV/Nocturne/releases/tag/v1.0.0) fournit le même plugin sous le nom `Nocturne-1.0.0.jar`, le pack, les sommes SHA-256 et un lot redistribuable. Les [notes de version](../releases/1.0.0.md) précisent les validations et limites.
 
 ## Installer sur Paper
 

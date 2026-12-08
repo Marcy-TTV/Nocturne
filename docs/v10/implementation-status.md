@@ -1,4 +1,12 @@
-# Nocturne 1.0.0-rc.1 — état de livraison
+# Nocturne 1.0.0 — périmètre stable
+
+La première version stable clôt le développement initial sur le périmètre activé de RC3, validé indépendamment au commit `a961899`. Publication et intégration dans main autorisées par le propriétaire le 7 décembre 2026. Les [notes de version](../releases/1.0.0.md) décrivent la livraison actuelle, les contrôles de publication et les limites. Le [rapport RC3](rc3-targeted-validation.md) complète les preuves historiques ci-dessous.
+
+Les verrous Petite Fille, Gitane/Spiritisme et Garde/Événements restent en place. Expérience collective humaine et audit de sécurité non entièrement validés ; Cloudflare reporté.
+
+---
+
+## Archive — état de livraison 1.0.0-rc.1
 
 Le développement V10 autorisé le 5 décembre 2026 porte désormais le numéro **1.0.0-rc.1**. Le candidat est compilé et jouable sur son périmètre activé ; les verrous et preuves manquantes ci-dessous restent explicites. La [Pre-release GitHub](https://github.com/Marcy-TTV/Nocturne/releases/tag/v1.0.0-rc.1) est autorisée ; **1.0.0** et la fusion dans `main` attendent la validation personnelle du propriétaire. La branche reste `codex/nocturne-v10` et les worktrees et l’historique sont conservés.
 

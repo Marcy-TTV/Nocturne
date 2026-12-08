@@ -2,10 +2,11 @@
 
 ## Jouer et héberger
 
+- [Nocturne 1.0.0 — notes de version stable, fichiers et limites](releases/1.0.0.md)
 - [Installation et mise à jour](guides/installation.md)
 - [Règles et rôles](guides/gameplay.md)
 - [Administration](guides/administration.md)
-- [Candidat V10 et disponibilités](v10/implementation-status.md)
+- [Périmètre livré et disponibilités](v10/implementation-status.md)
 - [Pack de ressources](../resource-pack/README.md)
 - [Epic Medieval Village : carte, crédits et coordonnées](v9/epic-medieval-village.md)
 

@@ -4,7 +4,7 @@
 
 **Le village s’endort. Les soupçons restent éveillés.**
 
-Loup-Garou autonome pour Minecraft Java · V10 en validation · 6 à 24 joueurs
+Loup-Garou autonome pour Minecraft Java · Version stable 1.0.0 · 6 à 24 joueurs
 
 [Installer](docs/guides/installation.md) · [Règles et rôles](docs/guides/gameplay.md) · [Documentation](docs/README.md)
 
@@ -16,7 +16,7 @@ Dans un village médiéval, chaque visage cache une allégeance. Le jour, les ha
 
 Tout se joue dans le **client officiel Minecraft Java**, sans mod obligatoire. Le serveur applique les règles ; aucun meneur extérieur, aucune IA générative, aucune API ni aucun service payant supplémentaire n’est nécessaire au jeu.
 
-Cette branche prépare **Nocturne `1.0.0-rc.1`**, première version publique issue du développement V10. Le mode **Classique V9.1** reste disponible ; le profil **Thiercelieux** ajoute les personnages et le module Village. Consultez le [suivi V10](docs/v10/implementation-status.md) pour les disponibilités et les validations restantes. Ce candidat attend l’essai personnel du propriétaire avant toute fusion dans `main`.
+**Nocturne `1.0.0`** est la première version stable issue du développement V10, sur le périmètre validé de RC3. Le mode **Classique V9.1** reste disponible ; le profil **Thiercelieux** ajoute les personnages et le module Village. Consultez le [suivi V10](docs/v10/implementation-status.md) pour les disponibilités et les validations restantes, et les [notes de version](docs/releases/1.0.0.md) pour les fichiers, les preuves et les limites.
 
 ## Une soirée au village
 
@@ -59,7 +59,7 @@ Capture d’une partie de démonstration : le rôle affiché appartient uniqueme
 
 **Minecraft Java 26.3 · Paper 26.3 build 242 · Java 25.** Aucun autre plugin requis.
 
-1. [Compilez Nocturne](#compiler), puis copiez `build/libs/Nocturne-1.0.0-dev.jar` dans `plugins/` de votre serveur Paper arrêté. Le nom historique reste stable ; le descripteur du plugin porte la version **1.0.0-rc.1**.
+1. Téléchargez le [JAR stable 1.0.0](https://github.com/Marcy-TTV/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0.jar), puis copiez-le dans `plugins/` de votre serveur Paper arrêté. Une compilation locale produit `build/libs/Nocturne-1.0.0-dev.jar` ; son descripteur porte également la version **1.0.0**.
 2. Démarrez Paper, puis ouvrez `/nocturne admin` avec la permission `nocturne.admin` (opérateur par défaut).
 3. Préparez une arène et choisissez une composition adaptée à votre groupe. Rejoignez le lobby avec `/nocturne join`.
 

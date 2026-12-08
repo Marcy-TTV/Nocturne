@@ -1,5 +1,9 @@
 # Journal des changements
 
+## 1.0.0 — 7 décembre 2026
+
+Première version stable sur le périmètre activé de RC3 (`a961899`), après GO de la validation indépendante. Aucun changement de gameplay lors de la promotion. JAR, pack et distribution redistribuable : [notes complètes en français](docs/releases/1.0.0.md). Verrous et limites conservés ; expérience collective humaine et audit de sécurité non entièrement validés, Cloudflare reporté.
+
 ## 1.0.0-dev — Nocturne V8
 
 - Le Val fortifié et l’Observatoire disposent de 24 places, d’une ambiance de phase et de pistes originales. Le Val propose un plan de visite. Les arènes intégrées conservent les anciennes cartes.

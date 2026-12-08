@@ -1,5 +1,7 @@
 # Nocturne 1.0.0 — périmètre stable
 
+Le suivi ultérieur de la branche de finalisation 1.0.1 est consigné dans l’[addendum de finalisation](finalization-1.0.1.md). Cet addendum distingue les preuves ciblées acquises des obligations encore ouvertes et ne modifie pas l’historique de la version stable.
+
 La première version stable clôt le développement initial sur le périmètre activé de RC3, validé indépendamment au commit `a961899`. Publication et intégration dans main autorisées par le propriétaire le 7 décembre 2026. Les [notes de version](../releases/1.0.0.md) décrivent la livraison actuelle, les contrôles de publication et les limites. Le [rapport RC3](rc3-targeted-validation.md) complète les preuves historiques ci-dessous.
 
 Les verrous Petite Fille, Gitane/Spiritisme et Garde/Événements restent en place. Expérience collective humaine et audit de sécurité non entièrement validés ; Cloudflare reporté.

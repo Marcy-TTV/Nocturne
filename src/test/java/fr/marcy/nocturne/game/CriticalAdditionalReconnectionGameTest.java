@@ -209,4 +209,45 @@ class CriticalAdditionalReconnectionGameTest {
         assertTrue(player(game, 5).charmed());
         assertNull(game.result());
     }
+
+    @Test void reconnectingPowerfulMotherKeepsBothCalendarWindowsWithoutReplayingEitherChoice() {
+        GameSession game = game(Map.of(1, RoleId.POWERFUL_WOLF_MOTHER, 2, RoleId.WEREWOLF,
+                3, RoleId.SEER, 4, RoleId.GUARD, 8, RoleId.WEREWOLF));
+
+        turn(game, 1, NightTurn.POWERFUL_WOLF_MOTHER);
+        reconnect(game, 1);
+        assertTrue(game.availableActions(id(1)).contains(ActionType.MOTHER_SUPPRESS));
+        assertTrue(act(game, 1, ActionType.MOTHER_SUPPRESS, 3));
+        assertEquals(RoleId.VILLAGER, player(game, 3).role());
+        assertEquals(RoleId.SEER, player(game, 3).initialRole());
+
+        reconnect(game, 1);
+        reconnect(game, 3);
+        assertFalse(game.availableActions(id(1)).contains(ActionType.MOTHER_SUPPRESS));
+        assertFalse(act(game, 1, ActionType.MOTHER_SUPPRESS, 4));
+        assertTrue(game.nightClues(id(1)).stream().anyMatch(clue ->
+                clue.event().key().equals("mother-choice")
+                        && clue.event().values().get("player").equals("Joueur3")));
+        assertTrue(game.nightClues(id(3)).stream().anyMatch(clue ->
+                clue.event().key().equals("mother-targeted")));
+        assertTrue(game.nightClues(id(5)).stream().noneMatch(clue ->
+                Set.of("mother-choice", "mother-targeted").contains(clue.event().key())));
+
+        turn(game, 2, NightTurn.POWERFUL_WOLF_MOTHER);
+        reconnect(game, 1);
+        assertTrue(game.availableActions(id(1)).contains(ActionType.MOTHER_SUPPRESS));
+        assertTrue(act(game, 1, ActionType.MOTHER_SUPPRESS, 4));
+        assertEquals(RoleId.VILLAGER, player(game, 4).role());
+        reconnect(game, 1);
+        assertFalse(game.availableActions(id(1)).contains(ActionType.MOTHER_SUPPRESS));
+        assertFalse(act(game, 1, ActionType.MOTHER_SUPPRESS, 5));
+        assertTrue(game.nightClues(id(4)).stream().anyMatch(clue ->
+                clue.event().key().equals("mother-targeted")));
+
+        until(game, current -> current.night() == 3 && current.phase() == GamePhase.DAWN);
+        reconnect(game, 1);
+        assertFalse(game.availableActions(id(1)).contains(ActionType.MOTHER_SUPPRESS));
+        assertEquals(2, game.nightClues(id(1)).stream()
+                .filter(clue -> clue.event().key().equals("mother-choice")).count());
+    }
 }

@@ -210,6 +210,42 @@ class CriticalAdditionalReconnectionGameTest {
         assertNull(game.result());
     }
 
+    @Test void reconnectingSeerPreservesPrivateInspectionsWithoutRearmingTheSameNight() {
+        GameSession game = game(Map.of(1, RoleId.SEER, 2, RoleId.WEREWOLF, 8, RoleId.WEREWOLF));
+
+        turn(game, 1, NightTurn.SEER);
+        reconnect(game, 1);
+        assertTrue(game.availableActions(id(1)).contains(ActionType.INSPECT));
+        assertTrue(act(game, 1, ActionType.INSPECT, 2));
+        reconnect(game, 1);
+        assertEquals(RoleId.SEER, player(game, 1).role());
+        assertFalse(game.availableActions(id(1)).contains(ActionType.INSPECT));
+        assertFalse(act(game, 1, ActionType.INSPECT, 8));
+
+        var firstInspection = game.nightClues(id(1)).stream()
+                .filter(clue -> clue.event().key().equals("inspect")).toList();
+        assertEquals(1, firstInspection.size());
+        assertEquals("Joueur2", firstInspection.getFirst().event().values().get("target"));
+        assertEquals(RoleId.WEREWOLF.name(), firstInspection.getFirst().event().values().get("role"));
+        assertTrue(game.nightClues(id(3)).stream()
+                .noneMatch(clue -> clue.event().key().equals("inspect")));
+
+        turn(game, 2, NightTurn.SEER);
+        reconnect(game, 1);
+        assertTrue(game.availableActions(id(1)).contains(ActionType.INSPECT));
+        assertTrue(act(game, 1, ActionType.INSPECT, 8));
+        reconnect(game, 1);
+        assertFalse(game.availableActions(id(1)).contains(ActionType.INSPECT));
+        assertFalse(act(game, 1, ActionType.INSPECT, 2));
+
+        var inspections = game.nightClues(id(1)).stream()
+                .filter(clue -> clue.event().key().equals("inspect")).toList();
+        assertEquals(2, inspections.size());
+        assertEquals("Joueur8", inspections.getFirst().event().values().get("target"));
+        assertTrue(game.nightClues(id(3)).stream()
+                .noneMatch(clue -> clue.event().key().equals("inspect")));
+    }
+
     @Test void reconnectingPowerfulMotherKeepsBothCalendarWindowsWithoutReplayingEitherChoice() {
         GameSession game = game(Map.of(1, RoleId.POWERFUL_WOLF_MOTHER, 2, RoleId.WEREWOLF,
                 3, RoleId.SEER, 4, RoleId.GUARD, 8, RoleId.WEREWOLF));

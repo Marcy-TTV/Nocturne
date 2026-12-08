@@ -21,7 +21,15 @@ java -version
 
 Sous Windows, utiliser `gradlew.bat clean build` dans un terminal dont `JAVA_HOME` désigne le JDK 25. La sortie attendue se trouve dans `build/libs/`. Les résultats JUnit sont générés dans `build/test-results/test/` et le rapport HTML dans `build/reports/tests/test/`.
 
-Le JAR est `build/libs/Nocturne-1.0.0-dev.jar`. Ce nom historique est conservé pour la compatibilité des outils ; son descripteur annonce la version **1.0.0**. La [Release stable](https://github.com/Marcy-TTV/Nocturne/releases/tag/v1.0.0) fournit le même plugin sous le nom `Nocturne-1.0.0.jar`, le pack, les sommes SHA-256 et un lot redistribuable. Les [notes de version](../releases/1.0.0.md) précisent les validations et limites.
+Le JAR candidat est `build/libs/Nocturne-1.0.1-dev.jar` et son descripteur annonce **1.0.1**. Il n’est pas encore publié comme release stable. Le script `tools/prepare-nocturne-1.0.1.ps1` prépare une copie autonome distincte d’une installation arrêtée ; `tools/windows/Nocturne.bat` fournit la console Paper interactive. Les [notes du candidat](../releases/1.0.1.md) précisent les validations et limites.
+
+Pour préparer une copie privée, utilisez Windows PowerShell depuis la racine du dépôt :
+
+```powershell
+.\tools\prepare-nocturne-1.0.1.ps1 -Source 'C:\chemin\serveur-arrete' -Destination 'C:\chemin\Nocturne-1.0.1' -Jar '.\build\libs\Nocturne-1.0.1-dev.jar'
+```
+
+Le script refuse une destination existante, exige une source arrêtée sur `127.0.0.1`, l’authentification officielle, la whitelist, au plus 24 places, Paper et un runtime Java 25 embarqué. Il conserve les mondes et la baseline privée de la source, installe un seul JAR Nocturne dans la copie, et exclut les logs et sauvegardes anciennes. La copie contient `Nocturne.bat` pour la console Paper, plus `Arreter-Nocturne.bat`, `Sauvegarder-Nocturne.bat` et `Restaurer-Nocturne.bat`. La sauvegarde produit une archive complète avec empreinte SHA-256; la restauration crée d’abord une sauvegarde et conserve les anciennes données déplacées. Le tunnel Playit doit viser le port local indiqué par `server.properties` sur `127.0.0.1`.
 
 ## Installer sur Paper
 

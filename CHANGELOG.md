@@ -59,3 +59,10 @@ Le détail des vérifications exécutées (suites `engineTest` et `test`, campag
 Création originale de Nocturne dans un dépôt initialement vide : moteur de partie séparé de Paper, dix rôles, intentions nocturnes, votes, résolution des décès, victoires et interfaces Minecraft. Ajout de la génération d’arène dédiée, des réglages YAML, des messages français, de Dialogs d’administration natifs et d’un pack optionnel de douze icônes originales avec son générateur reproductible.
 
 Les inspirations de gameplay de Léo Melki et Shytoos sont créditées. Aucun code Java ni asset de leur projet n'est réutilisé.
+## 1.0.1 — candidat de correction
+
+- Version du plugin portée à 1.0.1 sur la branche de finalisation.
+- Administration : les bloqueurs réels de composition et l’état du pack sont visibles dans le GUI.
+- Pack : distribution HTTPS publique facultative et empreinte SHA-1 vérifiée.
+- Windows : lanceur `Nocturne.bat` avec console Paper interactive, contrôle du port local et verrou anti-double démarrage.
+- Les verrous Petite Fille, Gitane/Spiritisme et Garde Champêtre/Événements restent explicitement documentés ; aucune fonctionnalité incomplète n’est présentée comme jouable.

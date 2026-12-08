@@ -1,12 +1,51 @@
 package fr.marcy.nocturne.gui;
 
 import fr.marcy.nocturne.game.GamePhase;
+import fr.marcy.nocturne.game.RuleProfile;
+import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.RoleRegistry;
 import java.util.List;
 import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AdminSessionControlTest {
+    @Test void compositionCardsExplainRoleCampPowerAndQuantityControlsInPlace() {
+        var registry = new RoleRegistry(RuleProfile.THIERCELIEUX);
+
+        var villager = AdminMenu.compositionRoleLore(registry.get(RoleId.LITTLE_GIRL), "Espionnez la meute.");
+        assertEquals("Camp : Village", villager.get(0));
+        assertEquals("Pouvoir : Espionnez la meute.", villager.get(1));
+        assertTrue(villager.contains("Gauche +1 ; droite −1"));
+        assertTrue(villager.contains("Majuscule : pas de 5"));
+
+        var wolf = AdminMenu.compositionRoleLore(registry.get(RoleId.WEREWOLF), "Votez avec la meute.");
+        assertEquals("Camp : Loups", wolf.get(0));
+        assertTrue(AdminMenu.compositionRoleLore(registry.get(RoleId.ANGEL), "Objectif indépendant.")
+                .contains("Camp : Neutre"));
+    }
+
+    @Test void compositionStatusShowsEveryCurrentLaunchBlocker() {
+        var problems = List.of("Il faut 6 participants.",
+                "Petite Fille n’est pas encore disponible pour une partie.",
+                "Générez une arène ou configurez ses emplacements.");
+
+        assertEquals(List.of("À corriger avant le départ :", problems.get(0), problems.get(1), problems.get(2)),
+                AdminMenu.compositionStatusLore(problems));
+        assertEquals(List.of("Prêt à démarrer."), AdminMenu.compositionStatusLore(List.of()));
+    }
+
+    @Test void resourcePackStatusReflectsAConfiguredRemotePackAndItsRefusalRule() {
+        String url = "https://example.org/nocturne-pack.zip";
+        String sha1 = "a".repeat(40);
+        assertEquals(List.of("Pack distant prêt et proposé aux joueurs.", "Le refus n’empêche pas de jouer."),
+                AdminMenu.resourcePackStatusLore(true, false, url, sha1));
+        assertEquals(List.of("URL HTTPS et SHA-1 valides manquantes.", "Le jeu fonctionne sans pack."),
+                AdminMenu.resourcePackStatusLore(true, false, "http://example.org/pack.zip", sha1));
+        assertEquals("Le refus bloque la connexion.",
+                AdminMenu.resourcePackStatusLore(true, true, url, sha1).get(1));
+    }
+
     @Test void unavailableLaunchExplainsEveryRequirementAndHasADisabledAppearance() {
         var problems = List.of("Impossible de démarrer : il faut entre 6 et 24 participants, 1 sont présents.",
                 "Tous les participants doivent être connectés et prêts.",

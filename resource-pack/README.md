@@ -28,6 +28,8 @@ visuel en jeu figurent dans la [recette client](../docs/testing/validation-histo
 
 Sur l’instance isolée de `Lancer-serveur-test.bat`, le plugin propose le pack intégré au JAR sur `127.0.0.1`. Le réglage `resource-pack.local-test: false` désactive cette offre locale.
 
+La configuration par défaut demande automatiquement le ZIP hébergé sur GitHub Releases. L’URL est un téléchargement HTTPS direct sans authentification ni page intermédiaire ; le SHA-1 correspond au ZIP de 1 039 346 octets vérifié depuis un client HTTP public. Le pack reste facultatif (`required: false`) : les joueurs peuvent le refuser et conserver l’interface vanilla. Après publication d’une version corrective, mettez à jour l’URL de version si le pack change et recalculez son SHA-1.
+
 Hébergez le **ZIP** sur une URL HTTPS publique qui retourne directement le fichier,
 sans page de connexion, mot de passe, page HTML ou lien temporaire. Un chemin local
 dans `plugins/Nocturne/` n’est pas une URL utilisable par les clients.

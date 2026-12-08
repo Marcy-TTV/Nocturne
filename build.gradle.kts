@@ -3,7 +3,7 @@ import java.security.MessageDigest
 plugins { java }
 
 group = "fr.marcy"
-version = "1.0.0"
+version = "1.0.1"
 
 repositories {
     mavenCentral()
@@ -51,8 +51,8 @@ tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
     from(resourcePackZip.flatMap { it.archiveFile }) { into("pack") }
 }
-// The local launchers use this stable build filename; plugin.yml carries the release version.
-tasks.jar { archiveFileName.set("Nocturne-1.0.0-dev.jar") }
+// Keep the development suffix for local launchers while the plugin descriptor carries 1.0.1.
+tasks.jar { archiveFileName.set("Nocturne-1.0.1-dev.jar") }
 dependencyLocking { lockAllConfigurations() }
 
 // Runs the real rules tests without resolving Paper: useful when its repository is unavailable.

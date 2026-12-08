@@ -4,7 +4,7 @@
 
 **Le village s’endort. Les soupçons restent éveillés.**
 
-Loup-Garou autonome pour Minecraft Java · Version stable 1.0.0 · 6 à 24 joueurs
+Loup-Garou autonome pour Minecraft Java · Candidat correctif 1.0.1 · 6 à 24 joueurs
 
 [Installer](docs/guides/installation.md) · [Règles et rôles](docs/guides/gameplay.md) · [Documentation](docs/README.md)
 
@@ -16,7 +16,7 @@ Dans un village médiéval, chaque visage cache une allégeance. Le jour, les ha
 
 Tout se joue dans le **client officiel Minecraft Java**, sans mod obligatoire. Le serveur applique les règles ; aucun meneur extérieur, aucune IA générative, aucune API ni aucun service payant supplémentaire n’est nécessaire au jeu.
 
-**Nocturne `1.0.0`** est la première version stable issue du développement V10, sur le périmètre validé de RC3. Le mode **Classique V9.1** reste disponible ; le profil **Thiercelieux** ajoute les personnages et le module Village. Consultez le [suivi V10](docs/v10/implementation-status.md) pour les disponibilités et les validations restantes, et les [notes de version](docs/releases/1.0.0.md) pour les fichiers, les preuves et les limites.
+**Nocturne `1.0.1`** est le candidat correctif en cours de validation, sur la branche `codex/nocturne-finalisation`. Le mode **Classique V9.1** reste disponible ; le profil **Thiercelieux** ajoute les personnages et le module Village. Consultez le [suivi V10](docs/v10/implementation-status.md) pour les disponibilités et les validations restantes, et les [notes du candidat](docs/releases/1.0.1.md) pour les preuves et limites. Le statut public de la release v1.0.0 n’a pas encore été modifié ; cette branche ne change ni son tag ni ses assets.
 
 ## Une soirée au village
 

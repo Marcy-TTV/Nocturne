@@ -11,12 +11,14 @@ import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.presentation.PhaseStatus;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
+import fr.marcy.nocturne.role.Role;
 import fr.marcy.nocturne.role.RoleRegistry;
 import fr.marcy.nocturne.world.ArenaManager;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -235,8 +237,9 @@ public final class AdminMenu {
         int currentPage = Math.clamp(page, 0, pages.size() - 1);
         for (RoleId role : pages.get(currentPage)) {
             int value = config.roleCounts().getOrDefault(role.name(), 0);
+            var definition = activeRegistry.get(role);
             menu.button(slot++, RolePresentation.icon(role), messages.roleName(role) + " : " + value,
-                    List.of("Gauche +1 ; droite −1", "Majuscule : pas de 5", activeRegistry.get(role).unique() ? "Rôle unique" : "Plusieurs exemplaires possibles"), event -> {
+                    compositionRoleLore(definition, messages.roleDescription(role)), event -> {
                         if (!editable(player)) return;
                         RoleRegistry currentRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
                         if (currentRegistry.profile() != activeRegistry.profile()
@@ -256,7 +259,8 @@ public final class AdminMenu {
         }
         int count = game.session().participants().size();
         int total = config.roleCounts().values().stream().mapToInt(Integer::intValue).sum();
-        menu.button(22, Material.COMPARATOR, total + " rôles / " + count + " participants", List.of("Les effectifs doivent correspondre exactement."), null);
+        menu.button(22, Material.COMPARATOR, total + " rôles / " + count + " participants",
+                compositionStatusLore(game.startProblems()), null);
         int presetSlot = 27;
         for (int size : new int[]{6, 8, 12, 16, 20, 24}) {
             menu.button(presetSlot++, Material.CHEST, "Présélection " + size, List.of("Remplace la distribution configurée."), edit(player, () -> {
@@ -274,6 +278,29 @@ public final class AdminMenu {
         if (currentPage + 1 < pages.size()) menu.button(51, Material.ARROW, "Page suivante", List.of(),
                 admin(player, () -> roles(player, currentPage + 1)));
         menu.open(player);
+    }
+
+    static List<String> compositionRoleLore(Role definition, String description) {
+        Objects.requireNonNull(definition, "definition");
+        Objects.requireNonNull(description, "description");
+        String camp = switch (definition.camp()) {
+            case VILLAGE -> "Village";
+            case WOLVES -> "Loups";
+            case NEUTRAL -> "Neutre";
+        };
+        return List.of("Camp : " + camp,
+                "Pouvoir : " + description,
+                "Gauche +1 ; droite −1",
+                "Majuscule : pas de 5",
+                definition.unique() ? "Rôle unique" : "Plusieurs exemplaires possibles");
+    }
+
+    static List<String> compositionStatusLore(List<String> startProblems) {
+        if (startProblems.isEmpty()) return List.of("Prêt à démarrer.");
+        var lore = new ArrayList<String>(startProblems.size() + 1);
+        lore.add("À corriger avant le départ :");
+        lore.addAll(startProblems);
+        return List.copyOf(lore);
     }
 
     private void compositions(Player player, int page) {
@@ -535,7 +562,12 @@ public final class AdminMenu {
         GuiMenu menu = back(player, "Présentation", () -> preparation(player));
         toggle(menu, player, 10, "sounds", "Sons", true, () -> presentation(player));
         number(menu, player, 12, "effects-intensity", "Intensité des effets", 1, 0, 3, () -> presentation(player));
-        menu.button(14, Material.PAINTING, "Pack facultatif : " + config.bool("resource-pack.enabled", false), List.of("URL HTTPS et SHA-1 à renseigner dans config.yml.", "Le jeu fonctionne sans pack."), edit(player, () -> {
+        boolean packEnabled = config.bool("resource-pack.enabled", false);
+        boolean packRequired = config.bool("resource-pack.required", false);
+        menu.button(14, Material.PAINTING, "Pack de ressources : " + (packEnabled ? "activé" : "désactivé"),
+                resourcePackStatusLore(packEnabled, packRequired,
+                        config.config().getString("resource-pack.url", ""),
+                        config.config().getString("resource-pack.sha1", "")), edit(player, () -> {
             if (!config.bool("resource-pack.enabled", false)) {
                 String url = config.config().getString("resource-pack.url", "");
                 String sha1 = config.config().getString("resource-pack.sha1", "");
@@ -548,6 +580,14 @@ public final class AdminMenu {
         toggle(menu, player, 16, "resource-pack.required", "Exclure en cas de refus du pack", false, () -> presentation(player));
         number(menu, player, 22, "soundtrack-volume", "Volume de la bande-son", 75, 0, 100, () -> presentation(player));
         menu.open(player);
+    }
+
+    static List<String> resourcePackStatusLore(boolean enabled, boolean required, String url, String sha1) {
+        boolean configured = url != null && url.startsWith("https://")
+                && sha1 != null && sha1.matches("[a-fA-F0-9]{40}");
+        if (!configured) return List.of("URL HTTPS et SHA-1 valides manquantes.", "Le jeu fonctionne sans pack.");
+        return List.of(enabled ? "Pack distant prêt et proposé aux joueurs." : "Pack distant configuré, mais désactivé.",
+                enabled && required ? "Le refus bloque la connexion." : "Le refus n’empêche pas de jouer.");
     }
 
     private void arenas(Player player) {

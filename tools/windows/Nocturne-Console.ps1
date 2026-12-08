@@ -36,8 +36,18 @@ if (-not [int]::TryParse($properties['server-port'], [Globalization.NumberStyles
 $java = Join-Path $rootPath 'runtime/java/bin/java.exe'
 if (-not [IO.File]::Exists($java)) { $java = (Get-Command java.exe -ErrorAction SilentlyContinue).Source }
 if ([string]::IsNullOrWhiteSpace($java) -or -not [IO.File]::Exists($java)) { throw 'Java 25 est introuvable (runtime/java/bin/java.exe ou PATH).' }
-$javaVersion = @(& $java -version 2>&1) -join [Environment]::NewLine
-if ($LASTEXITCODE -ne 0 -or $javaVersion -notmatch '(?im)(?:version\s+"?25(?:[.+\-\s]|$)|openjdk\s+25(?:[.+\-\s]|$))') {
+$javaProbe = [Diagnostics.ProcessStartInfo]::new()
+$javaProbe.FileName = $java
+$javaProbe.Arguments = '-version'
+$javaProbe.UseShellExecute = $false
+$javaProbe.RedirectStandardOutput = $true
+$javaProbe.RedirectStandardError = $true
+$javaProcess = [Diagnostics.Process]::Start($javaProbe)
+$javaStdout = $javaProcess.StandardOutput.ReadToEnd()
+$javaStderr = $javaProcess.StandardError.ReadToEnd()
+$javaProcess.WaitForExit()
+$javaVersion = [string]::Join([Environment]::NewLine, @($javaStdout, $javaStderr)).Trim()
+if ($javaProcess.ExitCode -ne 0 -or $javaVersion -notmatch '(?im)(?:version\s+"?25(?:[.+\-\s]|$)|openjdk\s+25(?:[.+\-\s]|$))') {
     throw "Le serveur exige Java 25. Version detectee : $javaVersion"
 }
 $paper = Join-Path $rootPath 'paper.jar'

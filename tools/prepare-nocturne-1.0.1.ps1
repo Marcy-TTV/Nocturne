@@ -61,9 +61,18 @@ function Assert-PortAvailable([int]$Port) {
 
 function Assert-Java25([string]$Java, [string]$Label) {
     Require-File $Java $Label
-    $versionLines = @(& $Java -version 2>&1)
-    $versionText = $versionLines -join [Environment]::NewLine
-    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '(?im)(?:version\s+"?25(?:[.+\-\s]|$)|openjdk\s+25(?:[.+\-\s]|$))') {
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $Java
+    $psi.Arguments = '-version'
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($psi)
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    $versionText = [string]::Join([Environment]::NewLine, @($stdout, $stderr)).Trim()
+    if ($process.ExitCode -ne 0 -or $versionText -notmatch '(?im)(?:version\s+"?25(?:[.+\-\s]|$)|openjdk\s+25(?:[.+\-\s]|$))') {
         throw "$Label doit etre Java 25. Version detectee : $versionText"
     }
     return $versionText

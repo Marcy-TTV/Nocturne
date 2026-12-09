@@ -65,7 +65,7 @@ public final class SimulationRun {
         this.human = human;
         session = new GameSession(rules, seed);
         int participants = counts.values().stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
-        var errors = new RoleAssignmentService().validate(counts, participants, rules.minimumPlayers());
+        var errors = new RoleAssignmentService(new fr.marcy.nocturne.role.RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants())).validate(counts, participants, rules.minimumPlayers());
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join(" ", errors));
 
         int botCount = participants - (human == null ? 0 : 1);
@@ -178,18 +178,19 @@ public final class SimulationRun {
     }
 
     private boolean humanMayAct() {
-        return human != null && !session.availableActions(human).isEmpty();
+        return human != null && (!session.availableActions(human).isEmpty() || !session.variantChoices(human).isEmpty());
     }
 
     private void playBots() {
         collectEvents();
         long revision = session.revision();
+        playVariantChoices(revision);
         if (respondedRevision == revision || !session.active()) return;
         respondedRevision = revision;
         for (var entry : bots.entrySet()) {
             UUID actor = entry.getKey();
             // Two different witch potions may be used during the same window.
-            for (int move = 0; move < 2 && session.revision() == revision; move++) {
+            for (int move = 0; move < 3 && session.revision() == revision; move++) {
                 Set<ActionType> available = session.availableActions(actor);
                 if (available.isEmpty()) break;
                 Map<ActionType, List<BotPolicy.Candidate>> options = new EnumMap<>(ActionType.class);
@@ -207,6 +208,26 @@ public final class SimulationRun {
                 }
                 if (decision.action() != ActionType.HEAL && decision.action() != ActionType.POISON) break;
             }
+        }
+        playVariantChoices(revision);
+    }
+
+    /** Consent can open a relay for an earlier bot without changing the phase revision. */
+    private void playVariantChoices(long revision) {
+        for (int pass = 0; pass < 3 && session.revision() == revision && session.active(); pass++) {
+            boolean changed = false;
+            for (UUID actor : bots.keySet()) {
+                if (session.revision() != revision) return;
+                var choices = session.variantChoices(actor);
+                if (choices.isEmpty()) continue;
+                var choice = choices.getFirst();
+                if (!session.chooseVariant(actor, choice.id(), session.token()))
+                    throw new IllegalStateException("Variant choice refused");
+                if (withTrace) recordAction(actor, choice.title(), true);
+                collectEvents();
+                changed = true;
+            }
+            if (!changed) return;
         }
     }
 

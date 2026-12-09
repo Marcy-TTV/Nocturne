@@ -5,6 +5,8 @@ import fr.marcy.nocturne.game.seating.LogicalSeating;
 import fr.marcy.nocturne.game.vote.VoteManager;
 import fr.marcy.nocturne.game.village.*;
 import fr.marcy.nocturne.game.win.*;
+import fr.marcy.nocturne.game.office.*;
+import fr.marcy.nocturne.game.spiritism.*;
 import fr.marcy.nocturne.player.Participant;
 import fr.marcy.nocturne.role.*;
 import java.util.*;
@@ -117,6 +119,160 @@ public final class GameSession {
     private enum Continuation { RESUME, DAWN, NEXT_NIGHT }
     private record Snapshot(GamePhase phase,NightTurn turn,int remaining,int duration,int review) {}
 
+    private SpiritismDeck spiritism;
+    private PublicOffices offices;
+    private final List<NocturneEvent> eventDeck = new ArrayList<>();
+    private List<NocturneEvent> eventOffer = List.of();
+    private NocturneEvent activeEvent;
+    private int variantDay = -1, selectedQuestion = -1;
+    private UUID firstEliminated, talisman;
+    private SpiritismDeck.Question consultation;
+    private String spiritAnswer;
+    private boolean spiritApproved, spiritPublished;
+
+    public Optional<NocturneEvent> activeNocturneEvent() { return Optional.ofNullable(activeEvent); }
+    public Optional<UUID> townCrier() { return offices == null ? Optional.empty() : offices.townCrier(); }
+    public int spiritismCardsRemaining() { return spiritism == null ? 0 : spiritism.remainingCards(); }
+    private boolean event(NocturneEvent value) { return activeEvent == value; }
+
+    /** These offers are private to the authenticated recipient; no secret identities are encoded in them. */
+    public List<VariantChoice> variantChoices(UUID actor) {
+        Participant p = participants.get(actor);
+        if (!rules.nocturneVariants() || p == null || !p.connected() || phase() == GamePhase.PAUSED
+                || remainingSeconds() <= 0) return List.of();
+        if (phase() == GamePhase.DAWN && consultation != null && !spiritPublished) {
+            if (!spiritApproved && actor.equals(consultation.firstEliminated()))
+                return List.of(new VariantChoice("spirit:answer", "Transmettre : " + spiritAnswer,
+                        List.of(consultation.text(), "Réponse exacte figée à l’aube.", "Destinataire : " + name(consultation.spiritMedium()),
+                                "Vous pouvez garder le silence.")));
+            if (spiritApproved && p.alive() && actor.equals(consultation.spiritMedium()))
+                return List.of(new VariantChoice("spirit:relay", "Publier : " + spiritAnswer,
+                        List.of(consultation.text(), "Cette réponse sera annoncée au Village.")));
+        }
+        if (!p.alive()) return List.of();
+        if (phase() == GamePhase.NIGHT_ACTIONS && turn == NightTurn.GYPSY && p.powerRole() == RoleId.GYPSY
+                && !acted.contains(actor) && spiritism != null) {
+            var offer = spiritism.offerFor(actor);
+            if (offer.isEmpty() || spiritism.hasPendingQuestion()) return List.of();
+            if (selectedQuestion < 0) {
+                List<VariantChoice> choices = new ArrayList<>();
+                for (int i = 0; i < offer.get().questions().size(); i++)
+                    choices.add(new VariantChoice("question:" + i, offer.get().questions().get(i),
+                            "Spiritisme · variante Nocturne · " + spiritism.remainingCards() + " groupes restants"));
+                return List.copyOf(choices);
+            }
+            return alive().stream().map(person -> new VariantChoice("medium:" + person.id(), person.name(),
+                    List.of("Désigner comme Spirite à l’aube.", offer.get().questions().get(selectedQuestion)))).toList();
+        }
+        if (phase() != GamePhase.DAY_DISCUSSION || offices == null) return List.of();
+        syncVariantCaptain();
+        List<VariantChoice> choices = new ArrayList<>();
+        for (UUID target : offices.eligibleTownCriers(actor))
+            choices.add(new VariantChoice("appoint:" + target, "Nommer " + name(target),
+                    "Garde Champêtre · pourra annoncer un événement dès demain."));
+        if (offices.mayAnnounceEvent(actor)) for (NocturneEvent value : eventOffer)
+            choices.add(new VariantChoice("event:" + value.name(), value.title(),
+                    List.of(value.description(), "Variante Nocturne · jusqu’à la prochaine aube.", "Un seul événement par jour.")));
+        return List.copyOf(choices);
+    }
+
+    /** Atomic validation of phase, recipient, choice and session revision. */
+    public boolean chooseVariant(UUID actor, String choice, ActionToken token) {
+        if (!valid(token) || choice == null || variantChoices(actor).stream().noneMatch(c -> c.id().equals(choice))) return false;
+        if (choice.startsWith("question:")) { selectedQuestion = Integer.parseInt(choice.substring(9)); return true; }
+        if (choice.startsWith("medium:")) {
+            UUID medium = UUID.fromString(choice.substring(7));
+            if (!spiritism.choose(actor, selectedQuestion, medium)) return false;
+            note("spirit-chosen", actor, "player", name(medium));
+            individualDone(actor); return true;
+        }
+        if (choice.equals("spirit:answer")) {
+            spiritApproved = true;
+            note("spirit-answer", consultation.spiritMedium(), "question", consultation.text(), "answer", spiritAnswer);
+            emit("spirit-relay-turn", consultation.spiritMedium()); return true;
+        }
+        if (choice.equals("spirit:relay")) {
+            spiritPublished = true;
+            emit("spirit-public", null, "player", name(actor), "question", consultation.text(), "answer", spiritAnswer); return true;
+        }
+        if (choice.startsWith("appoint:")) {
+            UUID target = UUID.fromString(choice.substring(8));
+            if (!offices.appointTownCrier(actor, target)) return false;
+            emit("town-crier", null, "player", name(target)); return true;
+        }
+        NocturneEvent selected = NocturneEvent.valueOf(choice.substring(6));
+        if (!offices.recordEventAnnouncement(actor)) return false;
+        eventDeck.remove(selected); activeEvent = selected; eventOffer = List.of();
+        int adjusted = selected.duration("day-discussion", remainingSeconds, rules.accelerated());
+        remainingSeconds = adjusted; phaseDuration = Math.max(phaseDuration, adjusted);
+        emit("nocturne-event", null, "title", selected.title(), "effect", selected.description());
+        if (event(NocturneEvent.TALISMAN)) {
+            List<UUID> people = livingIds();
+            talisman = people.get(new Random(seed ^ night ^ 0x54414c49L).nextInt(people.size()));
+            emit("nocturne-talisman", null, "player", name(talisman));
+        }
+        Boolean omen = switch (selected) {
+            case MEMOIRE -> participants.values().stream().anyMatch(person -> !person.alive() && person.wolfAligned());
+            case RESONANCE -> alive().stream().anyMatch(Participant::charmed);
+            case MUE -> alive().stream().anyMatch(person -> person.role() != person.initialRole());
+            case CLOCHE -> alive().stream().filter(Participant::wolfAligned).count() >= 2;
+            default -> null;
+        };
+        if (omen != null) emit("nocturne-omen", null, "answer", omen ? "Oui" : "Non");
+        return true;
+    }
+
+    private void initializeVariants() {
+        spiritism = rules.nocturneVariants() ? new SpiritismDeck(NocturneQuestions.CARDS) : null;
+        offices = rules.nocturneVariants() ? new PublicOffices(rules.ruleProfile(), true, livingIds()) : null;
+        eventDeck.clear(); if (rules.nocturneVariants()) eventDeck.addAll(List.of(NocturneEvent.values()));
+        eventOffer = List.of(); activeEvent = null; variantDay = -1; firstEliminated = null; talisman = null;
+        consultation = null; spiritAnswer = null; selectedQuestion = -1; spiritApproved = false; spiritPublished = false;
+    }
+    private void syncVariantCaptain() {
+        if (offices == null) return;
+        UUID previous = offices.captain().orElse(null);
+        if (!Objects.equals(previous, mayor)) {
+            if (previous != null) offices.retireCaptain(previous);
+            if (mayor != null) offices.recordCaptain(mayor);
+        }
+    }
+    private void openVariantDay() {
+        if (offices == null) return;
+        syncVariantCaptain();
+        if (variantDay == night) return;
+        variantDay = night; offices.startDay(night);
+        List<NocturneEvent> shuffled = new ArrayList<>(eventDeck);
+        Collections.shuffle(shuffled, new Random(seed ^ night ^ 0x4556454eL));
+        eventOffer = shuffled.stream().limit(3).toList();
+    }
+    private void openSpiritDawn() {
+        activeEvent = null; talisman = null;
+        consultation = null; spiritApproved = false; spiritPublished = false;
+        if (spiritism == null) return;
+        consultation = spiritism.askAtDawn(firstEliminated).orElse(null);
+        if (consultation == null) return;
+        int index = NocturneQuestions.CARDS.stream().filter(card -> card.id().equals(consultation.cardId()))
+                .findFirst().orElseThrow().questions().indexOf(consultation.text());
+        spiritAnswer = NocturneQuestions.answer(consultation.cardId(), index, participants.values()) ? "Oui" : "Non";
+        if (!alive(consultation.spiritMedium())) { spiritPublished = true; emit("spirit-silence", null); return; }
+        remainingSeconds = Math.max(remainingSeconds, rules.accelerated() ? 4 : 30); phaseDuration = remainingSeconds;
+        emit("spirit-question", null, "player", name(consultation.spiritMedium()), "question", consultation.text());
+        note("spirit-answer", consultation.firstEliminated(), "question", consultation.text(), "answer", spiritAnswer);
+        emit("spirit-dead-turn", consultation.firstEliminated());
+    }
+
+    private boolean packEventTarget(UUID target) {
+        return !(event(NocturneEvent.PORTE_CAPITAINE) && target.equals(mayor))
+                && !(event(NocturneEvent.PORTE_GARDE) && townCrier().filter(target::equals).isPresent())
+                && !(event(NocturneEvent.TALISMAN) && target.equals(talisman));
+    }
+    private boolean guardEventTarget(UUID actor, UUID target) {
+        return !(event(NocturneEvent.RONDE_SOLIDAIRE) && actor.equals(target))
+                && (event(NocturneEvent.RONDE_FIDELE) || lastProtectionNight.getOrDefault(actor, 0) != night - 1
+                        || !target.equals(lastProtection.get(actor)));
+    }
+
     public GameSession(GameRules rules,long seed){
         this.rules=Objects.requireNonNull(rules);this.seed=seed;this.random=new Random(seed);
         handlers.put(ActionType.VOTE,this::vote);
@@ -192,8 +348,13 @@ public final class GameSession {
     public UUID ravenTarget(){return ravenTarget;}
     public CouncilEvent councilEvent() { return councilEvent; }
     public boolean publicVote(boolean configured) {
-        return configured && phase() != GamePhase.DAY_NOMINATION && phase() != GamePhase.DAY_DEFENSE
-                && (phase() != GamePhase.DAY_VOTE || councilEvent != CouncilEvent.CHANDELLES);
+        if (phase() == GamePhase.DAY_NOMINATION || phase() == GamePhase.DAY_DEFENSE) return false;
+        if (phase() == GamePhase.DAY_VOTE || phase() == GamePhase.TIE_BREAK && !electionRunoff) {
+            if (event(NocturneEvent.BULLETIN_SECRET)) return false;
+            if (event(NocturneEvent.BULLETIN_OUVERT)) return true;
+            if (councilEvent == CouncilEvent.CHANDELLES) return false;
+        }
+        return configured;
     }
     public boolean canPlead(UUID actor) {
         return phase() == GamePhase.DAY_DEFENSE && votes.candidates().contains(actor)
@@ -293,7 +454,7 @@ public final class GameSession {
         if(homes!=null&&(homes.values().stream().anyMatch(Objects::isNull)||!participants.keySet().containsAll(homes.keySet())
                 ||new HashSet<>(homes.values()).size()!=homes.size()))throw new IllegalArgumentException("Logements initiaux invalides.");
         RoleRegistry registry = littleGirlHumanRecipe ? RoleRegistry.forLittleGirlHumanRecipe()
-                : new RoleRegistry(rules.ruleProfile(), rules.villageModule());
+                : new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants());
         List<String> errors = startProblems(counts, registry);
         if(!errors.isEmpty())throw new IllegalArgumentException(String.join("\n",errors));
         RoleAssignmentService roleService = new RoleAssignmentService(registry);
@@ -301,6 +462,7 @@ public final class GameSession {
         deal.assignment().forEach((id,role)->{participants.get(id).assign(role);initialChoicePending.add(id);});
         thiefReserve.addAll(deal.thiefReserve());actorReserve.addAll(deal.actorReserve());
         seating=new LogicalSeating(List.copyOf(participants.keySet()));
+        initializeVariants();
         if(villageEnabled())initializeVillage(homes);
         if(officialProfile()){
             if(participants.values().stream().anyMatch(p->p.role()==RoleId.ABOMINABLE_SECTARIAN)){
@@ -321,7 +483,7 @@ public final class GameSession {
     }
     /** Uses the launch rules without assigning roles, emitting events or changing the phase. */
     public List<String> startProblems(Map<RoleId, Integer> counts) {
-        return startProblems(counts, new RoleRegistry(rules.ruleProfile(), rules.villageModule()));
+        return startProblems(counts, new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants()));
     }
     private List<String> startProblems(Map<RoleId, Integer> counts, RoleRegistry registry) {
         if (phase() != GamePhase.IDLE && phase() != GamePhase.LOBBY) return List.of("La partie doit être dans le lobby.");
@@ -406,7 +568,7 @@ public final class GameSession {
         if(targets.stream().anyMatch(Objects::isNull))return false;
         int required=action.targetCount();
         if(action==ActionType.HEAL){if(targets.size()>1||targets.size()==1&&!Objects.equals(targets.getFirst(),packVictim))return false;}
-        else if(action==ActionType.CHARM){if(targets.isEmpty()||targets.size()>2)return false;}
+        else if(action==ActionType.CHARM){if(targets.isEmpty()||targets.size()>(event(NocturneEvent.MELODIE_COURTE)?1:2))return false;}
         else if(action==ActionType.TEACH){if(targets.size()>2)return false;}
         else if(action!=ActionType.ELECTORATE&&targets.size()!=required)return false;
         if(new HashSet<>(targets).size()!=targets.size())return false;
@@ -415,7 +577,7 @@ public final class GameSession {
         return handler!=null&&handler.test(actor,targets);
     }
     public boolean pass(UUID actor,ActionToken token){
-        if(!valid(token)||availableActions(actor).isEmpty()&&!pendingRoleChoice(actor))return false;
+        if(!valid(token)||availableActions(actor).isEmpty()&&!pendingRoleChoice(actor)&&variantChoices(actor).isEmpty())return false;
         if(villageEnabled()&&villageDay()&&votes!=null&&!innkeeperMayVote(actor))return false;
         if(roleChoiceRequired(actor)||phase()==GamePhase.NIGHT_ACTIONS&&turn==NightTurn.WILD_CHILD
                 &&initialChoicePending.contains(actor))return false;
@@ -569,7 +731,7 @@ public final class GameSession {
         if (phase() == GamePhase.DAY_VOTE && rules.nightTactics() && actor.equals(ravenTarget)) {
             return ravenDefied ? Set.of() : Set.of(ActionType.VOTE, ActionType.DEFY_RAVEN);
         }
-        if(phase()==GamePhase.DAY_VOTE&&officialProfile()&&p.powerRole()==RoleId.STUTTERING_JUDGE&&p.judgePowerAvailable())return Set.of(ActionType.VOTE,ActionType.SECOND_VOTE);
+        if(phase()==GamePhase.DAY_VOTE&&officialProfile()&&p.powerRole()==RoleId.STUTTERING_JUDGE&&p.judgePowerAvailable()&&!event(NocturneEvent.JUSTICE_UNIQUE))return Set.of(ActionType.VOTE,ActionType.SECOND_VOTE);
         if(phase()==GamePhase.MAYOR_ELECTION||phase()==GamePhase.DAY_NOMINATION||phase()==GamePhase.DAY_VOTE)return Set.of(ActionType.VOTE);
         if(phase()==GamePhase.TIE_BREAK)return electionRunoff||verdictRunoff||actor.equals(mayor)?Set.of(ActionType.VOTE):Set.of();
         if(phase()!=GamePhase.NIGHT_ACTIONS||acted.contains(actor)||turn==null)return Set.of();
@@ -595,12 +757,12 @@ public final class GameSession {
                 if(power!=RoleId.WITCH)yield Set.of();
                 Set<ActionType> choices=EnumSet.noneOf(ActionType.class);
                 if(canHeal(p))choices.add(ActionType.HEAL);
-                if(p.deathPotion())choices.add(ActionType.POISON);
+                if(p.deathPotion()&&!event(NocturneEvent.TREVE_POISON))choices.add(ActionType.POISON);
                 yield Collections.unmodifiableSet(choices);
             }
             case RAVEN -> power==RoleId.RAVEN?Set.of(ActionType.RAVEN):Set.of();
             case PYROMANIAC -> power==RoleId.PYROMANIAC&&firePowers.computeIfAbsent(actor,unused->new VillageActions.PyromaniacPower()).available()?Set.of(ActionType.IGNITE):Set.of();
-            case BAKER -> Set.of();
+            case BAKER,GYPSY -> Set.of();
         };
     }
     public List<UUID> eligibleTargets(UUID actor,ActionType action){
@@ -608,19 +770,21 @@ public final class GameSession {
         List<UUID> candidates=alive().stream().map(Participant::id).toList();
         return candidates.stream().filter(target -> !officialProfile() || !lethalAction(action)
                 || !loveComponent(actor).contains(target)).filter(target->switch(action){
-            case VOTE -> votes!=null&&votes.candidates().contains(target);
+            case VOTE -> votes!=null&&votes.candidates().contains(target)
+                    && !(event(NocturneEvent.HUMILITE)&&phase()!=GamePhase.MAYOR_ELECTION&&!electionRunoff&&target.equals(actor));
             case CUPID,SHOOT,ELECTORATE,FOX_SNIFF -> true;
             case SUCCESSOR -> !villageEnabled()||housing.farmerCaptainCandidates(night).contains(target);
-            case PROTECT -> lastProtectionNight.getOrDefault(actor,0)!=night-1||!target.equals(lastProtection.get(actor));
-            case INSPECT,POISON,REPRIEVE,MODEL -> !target.equals(actor);
+            case PROTECT -> guardEventTarget(actor,target);
+            case INSPECT -> event(NocturneEvent.MIROIR)||!target.equals(actor);
+            case POISON,REPRIEVE,MODEL -> !target.equals(actor);
             case RAVEN -> !villageEnabled()&&!target.equals(actor);
             case CONFESS -> true;
             case SHAVE -> housing.isHoused(target);
             case TEACH -> housing.isHoused(target);
             case OFFER_HOUSING -> housing.isVagabond(target);
-            case PACK_VOTE -> !participants.get(target).wolfAligned()&&(housing==null||!housing.innkeeperImmune(target));
+            case PACK_VOTE -> !participants.get(target).wolfAligned()&&(housing==null||!housing.innkeeperImmune(target))&&packEventTarget(target);
             case WHITE_KILL -> !target.equals(actor)&&participants.get(target).wolfAligned();
-            case HEAL -> target.equals(packVictim);
+            case HEAL -> target.equals(packVictim)&&!(event(NocturneEvent.SOIN_ALTRUISTE)&&actor.equals(target));
             case BIG_BAD_WOLF -> !target.equals(actor)&&!participants.get(target).wolfAligned();
             case CHARM -> !target.equals(actor)&&!participants.get(target).charmed();
             case COLOSSUS_REVENGE -> !target.equals(actor)&&participants.get(target).wolfAligned();
@@ -757,7 +921,12 @@ public final class GameSession {
         note("lovers",a,"partner",name(b));note("lovers",b,"partner",name(a));individualDone(actor);return true;
     }
     private boolean protect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();protectedPlayers.add(target);lastProtection.put(actor,target);lastProtectionNight.put(actor,night);individualDone(actor);return true;}
-    private boolean inspect(UUID actor,List<UUID> targets){UUID target=targets.getFirst();note("inspect",actor,"target",name(target),"role",participants.get(target).role().name());individualDone(actor);return true;}
+    private boolean inspect(UUID actor,List<UUID> targets){
+        UUID target=targets.getFirst();
+        if(event(NocturneEvent.ORACLE_VOILE))note("nocturne-oracle",actor,"target",name(target),"answer",participants.get(target).wolfAligned()?"Oui":"Non");
+        else note("inspect",actor,"target",name(target),"role",participants.get(target).role().name());
+        individualDone(actor);return true;
+    }
     private boolean foxSniff(UUID actor,List<UUID> targets){
         List<UUID> trio=foxTrio(targets.getFirst());
         boolean wolf=trio.stream().anyMatch(id->participants.get(id).wolfAligned());
@@ -878,20 +1047,22 @@ public final class GameSession {
         case COLOSSUS -> p.powerRole()==RoleId.COLOSSUS&&effectivePackAttack(p.id());
         case PACK -> p.wolfAligned();case WHITE_WOLF -> p.powerRole()==RoleId.WHITE_WOLF;
         case WITCH -> p.powerRole()==RoleId.WITCH;case RAVEN -> p.powerRole()==RoleId.RAVEN;
+        case GYPSY -> spiritism!=null&&firstEliminated!=null&&spiritism.remainingCards()>0&&!spiritism.hasPendingQuestion()&&p.powerRole()==RoleId.GYPSY;
         case BAKER -> housing!=null&&housing.professionOf(p.id()).orElse(null)==VillageProfession.BAKER;
         case PYROMANIAC -> housing!=null&&p.powerRole()==RoleId.PYROMANIAC
                 &&firePowers.computeIfAbsent(p.id(),unused->new VillageActions.PyromaniacPower()).available();
     }).map(Participant::id).toList();}
     private boolean hasGuardTarget(UUID guardId){
         return alive().stream().anyMatch(target->
-                lastProtectionNight.getOrDefault(guardId,0)!=night-1||!target.id().equals(lastProtection.get(guardId)));
+                guardEventTarget(guardId,target.id()));
     }
     private boolean hasWitchAction(UUID witchId){
         Participant witch=participants.get(witchId);
-        return witch!=null&&((witch.deathPotion()&&alive().size()>=2)||canHeal(witch));
+        return witch!=null&&((witch.deathPotion()&&!event(NocturneEvent.TREVE_POISON)&&alive().size()>=2)||canHeal(witch));
     }
     private boolean canHeal(Participant witch) {
-        return witch.lifePotion() && packVictim != null && !packAttackWarded();
+        return witch.lifePotion() && packVictim != null && !packAttackWarded()
+                && !(event(NocturneEvent.SOIN_ALTRUISTE)&&witch.id().equals(packVictim));
     }
     private void beginNight(){
         if(villageActions!=null)villageActions.closeWindow();
@@ -922,6 +1093,7 @@ public final class GameSession {
         }
     }
     private void nextNightTurn(){
+        if(turn==NightTurn.GYPSY&&spiritism!=null){spiritism.cancelOffer();selectedQuestion=-1;}
         if(villageActions!=null&&(turn==NightTurn.BAKER||turn==NightTurn.PYROMANIAC))villageActions.closeWindow();
         if(turn==NightTurn.SAVANT_MONKEY)monkeySpent.addAll(nightActors());
         if(turn==NightTurn.PACK&&votes!=null){List<UUID> leaders=votes.leaders();packVictim=leaders.size()==1?leaders.getFirst():null;
@@ -933,10 +1105,16 @@ public final class GameSession {
         acted.clear();votes=null;
         while(++nightTurnIndex<NightTurn.values().length){
             turn=NightTurn.values()[nightTurnIndex];
+            if(turn==NightTurn.BIG_BAD_WOLF&&event(NocturneEvent.GRAND_LOUP_REPOS)
+                    ||turn==NightTurn.WHITE_WOLF&&event(NocturneEvent.LOUP_BLANC_REPOS))continue;
             if(turn==NightTurn.WHITE_WOLF&&night%2!=0)continue;
             List<UUID> actors=nightActors();
             boolean maskedCall=maskedVillageCards.entrySet().stream().anyMatch(entry->alive(entry.getKey())&&matchesTurn(entry.getValue(),turn));
             if(actors.isEmpty()&&!maskedCall)continue;
+            if(turn==NightTurn.GYPSY){
+                if(actors.isEmpty())continue;
+                spiritism.propose(actors.getFirst(),spiritism.availableCardIds().getFirst());selectedQuestion=-1;
+            }
             if(turn==NightTurn.BAKER&&!villageActions.openBakerObservationAfterWolvesSleep(night).accepted())continue;
             if(turn==NightTurn.PYROMANIAC&&!villageActions.openPyromaniacWindow(actors.getFirst(),night,firePowers.get(actors.getFirst())).accepted())continue;
             if((turn==NightTurn.CUPID||turn==NightTurn.SEER||turn==NightTurn.RAVEN)&&alive().size()<2)continue;
@@ -948,12 +1126,12 @@ public final class GameSession {
             }
             if(turn==NightTurn.PACK){
                 List<UUID> packTargets=alive().stream().filter(p->!p.wolfAligned())
-                        .filter(p->housing==null||!housing.innkeeperImmune(p.id())).map(Participant::id).toList();
+                        .filter(p->housing==null||!housing.innkeeperImmune(p.id())).filter(p->packEventTarget(p.id())).map(Participant::id).toList();
                 if(packTargets.isEmpty())continue;
                 votes=new VoteManager(actors,packTargets);
             }
             String key=turn.name().toLowerCase(Locale.ROOT).replace('_','-');
-            enter(GamePhase.NIGHT_ACTIONS,rules.duration(key));
+            enter(GamePhase.NIGHT_ACTIONS,activeEvent==null?rules.duration(key):activeEvent.duration(key,rules.duration(key),rules.accelerated()));
             if(turn==NightTurn.THIEF||turn==NightTurn.COMEDIAN)for(UUID actor:actors){
                 List<RoleId> cards=roleChoices(actor);
                 emit(turn==NightTurn.THIEF?"thief-reserve":"comedian-reserve",actor,"cards",cards.stream().map(Enum::name).collect(Collectors.joining(", ")));
@@ -1052,7 +1230,7 @@ public final class GameSession {
     }
     private VoteManager villageVote(Collection<UUID> candidates, boolean weighted) {
         VoteManager ballot = new VoteManager(eligibleVoters(), candidates);
-        if(officialProfile()&&weighted&&ballot.voters().contains(mayor))ballot.weight(mayor,2);
+        if(officialProfile()&&weighted&&ballot.voters().contains(mayor)&&!event(NocturneEvent.EGALITE_CITOYENNE))ballot.weight(mayor,2);
         return ballot;
     }
     private void startElection(){
@@ -1068,6 +1246,7 @@ public final class GameSession {
         enter(GamePhase.MAYOR_ELECTION,rules.duration("mayor-election"));
     }
     private void openTribunal() {
+        if(offices!=null)offices.closeForVillageVote();
         List<UUID> living = livingIds();
         if (rules.tribunal() && living.size() >= 4) {
             votes = villageVote(living, false);
@@ -1087,7 +1266,7 @@ public final class GameSession {
         if (finalists.size() < alive().size()) {
             emit("tribunal-finalists", null, "players", finalists.stream().map(this::name).collect(Collectors.joining(", ")));
             if (rules.councilEvents() && finalists.stream().anyMatch(id -> participants.get(id).connected())) {
-                votes = villageVote(finalists, true);
+                votes = villageVote(verdictCandidates(finalists), true);
                 enter(GamePhase.DAY_DEFENSE, rules.defenseSeconds());
                 return;
             }
@@ -1097,22 +1276,27 @@ public final class GameSession {
         startDayVote(finalists);
     }
     private void startDayVote(Collection<UUID> finalists){
-        votes=villageVote(finalists.stream().filter(id->housing==null||!housing.innkeeperImmune(id)
-                ||housing.markedOccupant().filter(id::equals).isPresent()).toList(),true);
+        votes=villageVote(verdictCandidates(finalists),true);
         openDayVote();
     }
+    private List<UUID> verdictCandidates(Collection<UUID> finalists) {
+        return finalists.stream()
+                .filter(id->!event(NocturneEvent.CAPITAINE_ABRITE)||!id.equals(mayor))
+                .filter(id->!event(NocturneEvent.GARDE_ABRITE)||townCrier().filter(id::equals).isEmpty()).filter(id->housing==null||!housing.innkeeperImmune(id)
+                ||housing.markedOccupant().filter(id::equals).isPresent()).toList();
+    }
     private void openDayVote() {
-        int seconds = rules.duration("day-vote");
+        int seconds = activeEvent==null?rules.duration("day-vote"):activeEvent.duration("day-vote",rules.duration("day-vote"),rules.accelerated());
         if (phase() == GamePhase.DAY_DEFENSE) {
             seconds = Math.max(rules.accelerated() ? 1 : 20, seconds - rules.defenseSeconds());
             if (votes.candidates().isEmpty()) {
                 var living = livingIds();
-                votes = villageVote(living, true);
+                votes = villageVote(verdictCandidates(living), true);
                 emit("tribunal-open", null);
             }
         }
         if(housing!=null)ravenTarget=housing.markedOccupant().orElse(null);
-        if(alive(ravenTarget)){votes.bonus(ravenTarget,2);emit("raven",null,"player",name(ravenTarget));}
+        if(alive(ravenTarget)){votes.bonus(ravenTarget,event(NocturneEvent.PLUME_MUETTE)?0:event(NocturneEvent.PLUME_LEGERE)?1:2);emit("raven",null,"player",name(ravenTarget));}
         enter(GamePhase.DAY_VOTE, seconds);
         if(officialProfile()&&votes.voters().isEmpty()){emit("no-electorate",null);secondVotePending=false;finishDay();}
     }
@@ -1135,6 +1319,7 @@ public final class GameSession {
         beginDiscussion();
     }
     private void beginDiscussion() {
+        openVariantDay();
         if(villageActions!=null)villageActions.openDay();
         votes = null;
         electionRunoff = false;
@@ -1151,17 +1336,18 @@ public final class GameSession {
     }
     private void finishDayVote(){
         finalVerdictBallots=votes.ballots().isEmpty()?finalVerdictBallots:Map.copyOf(votes.ballots());
-        List<UUID> leaders = councilEvent == CouncilEvent.GRACE ? leadersWithQuorum() : votes.leaders();
+        List<UUID> leaders = councilEvent == CouncilEvent.GRACE || event(NocturneEvent.QUORUM) ? leadersWithQuorum() : votes.leaders();
         publishVoteResults(leaders);
         if (leaders.isEmpty() && councilEvent == CouncilEvent.GRACE) {
             emit("council-reprieve", null);
         }
         if(leaders.size()==1){executeVerdict(leaders.getFirst());return;}
+        if(event(NocturneEvent.TREVE_EGALITES)&&leaders.size()>1){finishDay();return;}
         if(officialProfile()&&leaders.size()>1) {
             var scapegoat = alive().stream().filter(p -> p.role()==RoleId.SCAPEGOAT&&p.powersActive()).findFirst();
             if(scapegoat.isPresent()) {executeVerdict(scapegoat.get().id());return;}
             if(verdictRunoff){finishDay();return;}
-            if(!alive(mayor)) {
+            if(!alive(mayor)||event(NocturneEvent.CONSEIL_SANS_ARBITRE)) {
                 verdictRunoff=true;votes=villageVote(leaders,true);
                 enter(GamePhase.TIE_BREAK,rules.duration("tie-break"));return;
             }
@@ -1241,7 +1427,7 @@ public final class GameSession {
     private List<UUID> leadersWithQuorum() {
         Map<UUID, Long> support = votes.ballots().values().stream().collect(Collectors.groupingBy(
                 java.util.function.Function.identity(), Collectors.counting()));
-        int required = graceMinimum();
+        int required = event(NocturneEvent.QUORUM)?Math.max(1,Math.ceilDiv(votes.voters().size(),2)):graceMinimum();
         Map<UUID, Integer> totals = votes.totals();
         int top = totals.entrySet().stream().filter(entry -> support.getOrDefault(entry.getKey(), 0L) >= required)
                 .mapToInt(Map.Entry::getValue).max().orElse(0);
@@ -1285,6 +1471,8 @@ public final class GameSession {
             case SERVANT_CHOICE -> finishServantVerdict();
             case VILLAGE_VERDICT -> finishVillageVerdict();
             case DAWN -> {
+                if(consultation!=null&&!spiritPublished)emit("spirit-silence",null);
+                consultation=null;
                 if(rules.nightTactics() && alive(ravenTarget))note("raven-warning",ravenTarget);
                 if((villageEnabled()?night>=2&&mayor==null:night==1)&&alive().size()>=3&&!captainAbolished)startElection();else beginDiscussion();
             }
@@ -1337,7 +1525,7 @@ public final class GameSession {
                 if(p.role().isWolf()||p.role()==RoleId.WILD_CHILD||p.role()==RoleId.WOLF_DOG)bigBadPowerLost=true;
                 if(p.powerRole()==RoleId.ANGEL&&night<=1&&death.causes().stream().anyMatch(c->c==DeathCause.PUBLIC_VOTE||c==DeathCause.PACK||c==DeathCause.POISON))angelWinners.add(p.id());
             }
-            p.die();disconnected.remove(p.id());if(votes!=null)votes.remove(p.id());
+            p.die();if(firstEliminated==null)firstEliminated=p.id();if(offices!=null)offices.recordDeath(p.id());disconnected.remove(p.id());if(votes!=null)votes.remove(p.id());
             if(housing!=null){
                 housing.releaseOnDeath(p.id());housingOffers.remove(p.id());
                 housingOffers.values().removeIf(offer->offer.bailiff().equals(p.id()));
@@ -1398,7 +1586,7 @@ public final class GameSession {
         if(outcome.isPresent()){finish(outcome.get());return;}
         Continuation next=continuation;Snapshot original=suspended;suspended=null;continuation=null;
         if(next==Continuation.NEXT_NIGHT){controller.restore(GamePhase.DAY_VOTE);finishDay();}
-        else if(next==Continuation.DAWN){controller.restore(GamePhase.DAWN);turn=null;remainingSeconds=rules.duration("dawn");phaseDuration=remainingSeconds;revision++;phaseEvent();}
+        else if(next==Continuation.DAWN){controller.restore(GamePhase.DAWN);turn=null;remainingSeconds=rules.duration("dawn");phaseDuration=remainingSeconds;revision++;openSpiritDawn();phaseEvent();}
         else{restore(original);resumeInterruptedPhase();}
     }
     private void announceDeath(UUID id,RoleId role,DeathCause cause){
@@ -1477,6 +1665,7 @@ public final class GameSession {
         enter(GamePhase.GAME_END,rules.duration("game-end"));emit("game-end",null,"result",outcome.outcome().name());
     }
     private void resetLobby(){
+        spiritism=null;offices=null;eventDeck.clear();eventOffer=List.of();activeEvent=null;consultation=null;firstEliminated=null;talisman=null;
         closeVillage();housing=null;villageActions=null;firePowers.clear();
         participants.values().removeIf(p->!p.connected());participants.values().forEach(Participant::reset);
         turn=null;night=0;nightTurnIndex=-1;mayor=null;packVictim=null;whiteVictim=null;ravenTarget=null;result=null;

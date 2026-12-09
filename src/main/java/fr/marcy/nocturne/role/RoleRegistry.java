@@ -19,23 +19,29 @@ public final class RoleRegistry {
             RoleId.BIG_BAD_WOLF, RoleId.ANGEL, RoleId.ABOMINABLE_SECTARIAN,
             RoleId.FLUTE_PLAYER, RoleId.STUTTERING_JUDGE, RoleId.COLOSSUS,
             RoleId.SAVANT_MONKEY, RoleId.PUPPET_MASTER, RoleId.POWERFUL_WOLF_MOTHER,
-            RoleId.PYROMANIAC);
+            RoleId.PYROMANIAC, RoleId.GYPSY);
     private final Map<RoleId, Role> roles = new EnumMap<>(RoleId.class);
     private final RuleProfile profile;
     private final boolean villageModule;
     private final boolean littleGirlHumanRecipe;
+    private final boolean nocturneVariants;
 
     public RoleRegistry() { this(RuleProfile.CLASSIC); }
 
     public RoleRegistry(RuleProfile profile) {
-        this(profile, false, false);
+        this(profile, false, false, false);
     }
 
     public RoleRegistry(RuleProfile profile, boolean villageModule) {
-        this(profile, villageModule, false);
+        this(profile, villageModule, false, false);
     }
 
-    private RoleRegistry(RuleProfile profile, boolean villageModule, boolean littleGirlHumanRecipe) {
+    public RoleRegistry(RuleProfile profile, boolean villageModule, boolean nocturneVariants) {
+        this(profile, villageModule, nocturneVariants, false);
+    }
+
+    private RoleRegistry(RuleProfile profile, boolean villageModule, boolean nocturneVariants, boolean littleGirlHumanRecipe) {
+        this.nocturneVariants = nocturneVariants && profile == RuleProfile.THIERCELIEUX;
         this.profile = Objects.requireNonNull(profile, "profile");
         this.villageModule = villageModule && profile == RuleProfile.THIERCELIEUX;
         this.littleGirlHumanRecipe = littleGirlHumanRecipe;
@@ -104,7 +110,7 @@ public final class RoleRegistry {
         register(new Role(RoleId.ABOMINABLE_SECTARIAN, "Abominable Sectaire", Camp.NEUTRAL, "RED_BANNER",
                 "Deux groupes publics stables sont formés avant la partie. Vous gagnez lorsque tous les membres de l’autre groupe sont morts. Une infection remplace cet objectif par celui de la meute.", true));
         register(new Role(RoleId.GYPSY, "Gitane", Camp.VILLAGE, "AMETHYST_SHARD",
-                "Avec le module Spiritisme, sélectionnez une question disponible et le Spirite qui la posera au matin.", true));
+                "Variante Nocturne : après le premier décès, choisissez une question et un Spirite vivant pendant la nuit. À l’aube, le premier mort peut lui transmettre une réponse exacte à publier. Cinq consultations au maximum.", true));
         register(new Role(RoleId.COLOSSUS, "Colosse", Camp.VILLAGE, "IRON_GOLEM_SPAWN_EGG",
                 "Si une attaque de la meute vous élimine malgré les protections et soins, choisissez un Loup à emporter en fin de nuit, après la Sorcière. Vous vous réveillez alors avec les Loups.", true));
         register(new Role(RoleId.SAVANT_MONKEY, "Singe Savant", Camp.VILLAGE, "PANDA_SPAWN_EGG",
@@ -139,13 +145,14 @@ public final class RoleRegistry {
     public boolean playable(RoleId id) {
         return supports(id) && IMPLEMENTED.contains(id)
                 && (id != RoleId.LITTLE_GIRL || littleGirlHumanRecipe)
+                && (id != RoleId.GYPSY || nocturneVariants)
                 && (profile != RuleProfile.THIERCELIEUX
                 || (id != RoleId.RAVEN && id != RoleId.PYROMANIAC) || villageModule);
     }
 
     /** A scoped registry for the six-human D06 recipe; ordinary registries remain locked. */
     public static RoleRegistry forLittleGirlHumanRecipe() {
-        return new RoleRegistry(RuleProfile.THIERCELIEUX, false, true);
+        return new RoleRegistry(RuleProfile.THIERCELIEUX, false, false, true);
     }
 
     /** Roles that can safely be selected in a live composition for this profile. */

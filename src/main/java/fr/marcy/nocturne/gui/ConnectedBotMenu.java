@@ -4,6 +4,7 @@ import fr.marcy.nocturne.connected.preset.ConnectedPreset;
 import fr.marcy.nocturne.connected.preset.ConnectedPreset.BotSlot;
 import fr.marcy.nocturne.connected.preset.ConnectedPresetStore;
 import fr.marcy.nocturne.game.ActionToken;
+import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.presentation.MessageService;
 import fr.marcy.nocturne.role.RoleId;
@@ -44,6 +45,7 @@ public final class ConnectedBotMenu implements AutoCloseable {
         default MatchView view(Player viewer) { return view(); }
         List<String> accounts();
         default List<String> connectedHumans() { return List.of(); }
+        default GameRules rules() { return GameRules.defaults(); }
         default int minimumPlayers() { return 6; }
         void pause(Player actor, UUID match, boolean paused);
         void stop(Player actor, UUID match);
@@ -73,7 +75,6 @@ public final class ConnectedBotMenu implements AutoCloseable {
     private final ConnectedPresetStore presets;
     private final Runtime runtime;
     private final Consumer<Player> laboratory;
-    private final RoleRegistry roleRegistry = new RoleRegistry();
     private final Map<UUID, GuiMenu> views = new HashMap<>();
     private final Map<UUID, GuiMenu> supervisors = new HashMap<>();
     private final BukkitTask refresh;
@@ -405,13 +406,15 @@ public final class ConnectedBotMenu implements AutoCloseable {
     }
 
     private RoleRegistry registry(Editor editor) {
-        return editor.littleGirlHumanRecipe ? RoleRegistry.forLittleGirlHumanRecipe() : roleRegistry;
+        var rules = runtime.rules();
+        return editor.littleGirlHumanRecipe ? RoleRegistry.forLittleGirlHumanRecipe()
+                : new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants());
     }
 
     private List<String> validationErrors(Editor editor) {
         return editor.littleGirlHumanRecipe
                 ? editor.draft.littleGirlHumanRecipeErrors(runtime.minimumPlayers())
-                : editor.draft.validationErrors(runtime.minimumPlayers());
+                : editor.draft.validationErrors(runtime.rules());
     }
 
     private void behaviors(Player player, Editor editor) {

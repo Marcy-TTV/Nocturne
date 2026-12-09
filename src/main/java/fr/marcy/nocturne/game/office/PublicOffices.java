@@ -14,11 +14,9 @@ import java.util.UUID;
  * Captain election and succession remain decisions of the game engine; this
  * model records their outcome and enforces the Town Crier's appointment rules.
  *
- * <p>Source: Le Pacte, p. 23. The Town Crier requires actual Event cards other
- * than Spiritism. This class supplies no cards or substitute event effects.
- * {@link #recordEventAnnouncement(UUID)} may only follow an event validated and
- * applied by the event module. The function must remain disabled in a playable
- * session until that module and its exact selection of cards are available.
+ * <p>Appointment protocol inspired by Le Pacte, p. 23. Playable sessions use
+ * the explicitly labelled original Nocturne event catalogue.
+ * {@link #recordEventAnnouncement(UUID)} follows a validated event choice.
  */
 public final class PublicOffices {
     private final boolean townCrierEnabled;

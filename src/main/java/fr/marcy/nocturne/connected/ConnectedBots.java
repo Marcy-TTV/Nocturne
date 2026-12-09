@@ -8,6 +8,7 @@ import fr.marcy.nocturne.game.ActionType;
 import fr.marcy.nocturne.game.GameController;
 import fr.marcy.nocturne.game.GameEvent;
 import fr.marcy.nocturne.game.GameSession;
+import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.gui.ConnectedBotMenu;
 import fr.marcy.nocturne.gui.ConnectedBotMenu.BotView;
 import fr.marcy.nocturne.gui.ConnectedBotMenu.MatchView;
@@ -262,6 +263,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         Player player = Bukkit.getPlayerExact(state.name());
         return (!state.connected() && player == null) || reusable(state, player);
     }
+    @Override public GameRules rules() { return controller.config().rules(); }
     @Override public int minimumPlayers() { return controller.config().rules().minimumPlayers(); }
 
     private Map<String, BotState> agent() {
@@ -291,7 +293,7 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
         if (!controller.managed(actor.getUniqueId())) throw new IllegalStateException("Rejoignez d’abord le lobby Nocturne.");
         if (preset.bots().isEmpty()) throw new IllegalArgumentException("Ajoutez au moins un compte de bot.");
-        var errors = preset.validationErrors(controller.config().rules().minimumPlayers());
+        var errors = preset.validationErrors(controller.config().rules());
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join(" ", errors));
         Map<String, BotState> pool = agent();
         if (pool.isEmpty()) throw new IllegalStateException("Aucun compte disponible. Démarrez Lancer-bots.bat et renseignez les comptes Minecraft.");
@@ -558,6 +560,11 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         }
         if (bot.intent != null && !bot.intent.token().equals(token)) bot.intent = null;
         if (bot.intent != null && !legal(game, bot, bot.intent.action(), bot.intent.targets())) bot.intent = null;
+        var variants = game.variantChoices(bot.playerId);
+        if (!variants.isEmpty() && bot.automatic && !current.paused) {
+            navigateVariant(bot, client, state, variants.getFirst().id());
+            return;
+        }
         Set<ActionType> available = game.availableActions(bot.playerId);
         if (available.isEmpty()) return;
         if (bot.intent == null && bot.automatic && !current.paused && !bot.passed) {
@@ -575,6 +582,26 @@ public final class ConnectedBots implements ConnectedBotMenu.Runtime, AutoClosea
         if (bot.intent != null && (bot.intent.manual() || (!current.paused && bot.automatic))) {
             navigate(bot, client, state, bot.intent);
         }
+    }
+
+    // Uses only this client's authorized offers and real inventory clicks.
+    private void navigateVariant(Bot bot, Player client, BotState state, String choice) {
+        if (System.nanoTime() < bot.quietUntil) return;
+        var top = client.getOpenInventory().getTopInventory();
+        if (!(top.getHolder() instanceof GuiMenu menu) || menu.botView().isEmpty()) {
+            if (state.windowId() != null && state.windowId() > 0) issue(bot, "close", null, state);
+            else issue(bot, "open_journal", null, null);
+            return;
+        }
+        if (!menu.title().equals(state.title()) || state.windowId() == null || state.windowId() <= 0) return;
+        if (menu != bot.lastClickMenu && state.windowId().equals(bot.lastClickWindow)) return;
+        String button = menu.botView().equals("variant-choices") ? choice
+                : menu.botView().equals("journal") ? "actions" : "back";
+        Integer slot = menu.botSlot(button);
+        if (slot == null) { issue(bot, "close", null, state); return; }
+        issue(bot, "click", slot, state);
+        bot.lastClickMenu = menu;
+        bot.lastClickWindow = state.windowId();
     }
 
     private static boolean legal(GameSession game, Bot bot, ActionType action, List<UUID> targets) {

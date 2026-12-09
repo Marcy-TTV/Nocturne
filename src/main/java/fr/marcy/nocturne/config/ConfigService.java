@@ -195,8 +195,12 @@ public final class ConfigService implements AutoCloseable {
         return ruleProfile() == RuleProfile.THIERCELIEUX && bool("village-module", false);
     }
 
+    public boolean nocturneVariants() {
+        return ruleProfile() == RuleProfile.THIERCELIEUX && bool("nocturne-variants", false);
+    }
+
     private RoleRegistry roleRegistry(RuleProfile profile) {
-        return new RoleRegistry(profile, bool("village-module", false));
+        return new RoleRegistry(profile, bool("village-module", false), bool("nocturne-variants", false));
     }
 
     /** Changes the next lobby only; callers refresh it after validating their setup. */
@@ -224,7 +228,7 @@ public final class ConfigService implements AutoCloseable {
         if (section != null) for (String key : section.getKeys(false)) timers.put(key, section.getInt(key));
         GameRules rules = new GameRules(timers, integer("minimum-players", 6), integer("reconnect-grace-seconds", 60),
                 false, false, bool("night-tactics", false), bool("tribunal", false), bool("council-events", false),
-                ruleProfile(), villageModule());
+                ruleProfile(), villageModule(), nocturneVariants());
         return bool("express-pace", false) ? rules.withExpressPace() : rules;
     }
 
@@ -273,7 +277,7 @@ public final class ConfigService implements AutoCloseable {
         }
         return new GameRules(overrides, normal.minimumPlayers(), normal.reconnectGraceSeconds(),
                 true, normal.devMode(), normal.nightTactics(), normal.tribunal(), normal.councilEvents(),
-                normal.ruleProfile(), normal.villageModule());
+                normal.ruleProfile(), normal.villageModule(), normal.nocturneVariants());
     }
 
     public Map<RoleId, Integer> presetRoles(int size) {

@@ -789,7 +789,7 @@ public final class GameController implements PlayerMenu.Context {
                     continue;
                 }
             }
-            if (event.key().equals("vote") && !config.bool("public-vote",true) && event.recipient() == null) continue;
+            if (event.key().equals("vote") && !session.publicVote(config.bool("public-vote",true)) && event.recipient() == null) continue;
             if (event.key().equals("individual")) {
                 UUID winner = event.values().containsKey("uuid") ? UUID.fromString(event.values().get("uuid")) : findByName(event.values().get("player"));
                 if (winner != null && !connectedTest()) stats.individual(session,winner);
@@ -800,7 +800,8 @@ public final class GameController implements PlayerMenu.Context {
                 if (result != null && result.outcome() != GameResult.Outcome.FORCED) presentFinale(result);
             }
             if (event.key().equals("hunter-turn") || event.key().equals("successor-turn")
-                    || event.key().equals("scapegoat-turn")) {
+                    || event.key().equals("scapegoat-turn") || event.key().equals("spirit-dead-turn")
+                    || event.key().equals("spirit-relay-turn")) {
                 Player actor = Bukkit.getPlayer(event.recipient());
                 if (actor != null && managed(actor.getUniqueId())) {
                     // Restores the connected client's action route after the death transition.
@@ -993,7 +994,7 @@ public final class GameController implements PlayerMenu.Context {
         }
         updateVisibility();
         for (Player player : viewers) {
-            if (!viewingConnectedAdminMenu(player) && !session.availableActions(player.getUniqueId()).isEmpty()) {
+            if (!viewingConnectedAdminMenu(player) && (!session.availableActions(player.getUniqueId()).isEmpty() || !session.variantChoices(player.getUniqueId()).isEmpty())) {
                 if (privateWindow) sound(player, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.45f, 1.15f);
                 offerActionAccess(player);
             }
@@ -1152,12 +1153,13 @@ public final class GameController implements PlayerMenu.Context {
     private void offerActionAccess(Player player) {
         var available = session.availableActions(player.getUniqueId());
         boolean roleChoice = session.pendingRoleChoice(player.getUniqueId());
-        if (viewingConnectedAdminMenu(player) || (!roleChoice && available.isEmpty())) return;
+        boolean variant = !session.variantChoices(player.getUniqueId()).isEmpty();
+        if (viewingConnectedAdminMenu(player) || (!roleChoice && !variant && available.isEmpty())) return;
         boolean posthumous = player.getGameMode() == GameMode.SPECTATOR
-                && (available.contains(ActionType.SHOOT) || available.contains(ActionType.SUCCESSOR));
+                && (available.contains(ActionType.SHOOT) || available.contains(ActionType.SUCCESSOR) || variant);
         if (clientBot(player) || posthumous) {
             if (!(player.getOpenInventory().getTopInventory().getHolder() instanceof GuiMenu view)
-                    || !(roleChoice ? "role-choices" : "actions").equals(view.botView())) menu.actions(player);
+                    || !(roleChoice ? "role-choices" : variant ? "variant-choices" : "actions").equals(view.botView())) menu.actions(player);
         } else if (!PhaseStatus.privateWindow(session.phase())) {
             player.sendActionBar(messages.text("game.journal-action"));
         }

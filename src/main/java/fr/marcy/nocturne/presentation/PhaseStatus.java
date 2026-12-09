@@ -30,7 +30,7 @@ public final class PhaseStatus {
 
     public static boolean playerCountdown(GameSession game, UUID player) {
         return publicCountdown(game.phase()) || (privateWindow(game.phase())
-                && (game.pendingRoleChoice(player) || !game.availableActions(player).isEmpty()));
+                && (game.pendingRoleChoice(player) || !game.variantChoices(player).isEmpty() || !game.availableActions(player).isEmpty()));
     }
 
     public static boolean spectatorPanorama(GamePhase phase) {

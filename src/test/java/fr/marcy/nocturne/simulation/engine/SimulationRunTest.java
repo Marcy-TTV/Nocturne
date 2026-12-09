@@ -123,6 +123,45 @@ class SimulationRunTest {
                 human ? HUMAN : null, human ? "Testeur" : null, behavior);
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void spiritConsentOpensAnEarlierBotsRelayEvenAfterItAlreadyActed(boolean humanDead) {
+        var rules = SimulationPreset.minimalRules().withRuleProfile(fr.marcy.nocturne.game.RuleProfile.THIERCELIEUX)
+                .withNocturneVariants(true);
+        var roles = Map.of(RoleId.WEREWOLF, 2, RoleId.GYPSY, 1, RoleId.VILLAGER, 9);
+        var run = LongStream.range(0, 100).mapToObj(seed -> new SimulationRun(rules, seed, roles,
+                        humanDead ? HUMAN : null, humanDead ? "Testeur" : null, BotBehavior.STANDARD))
+                .filter(r -> !humanDead || r.session().participants().get(HUMAN).role() == RoleId.VILLAGER)
+                .findFirst().orElseThrow();
+        var game = run.session();
+        var villagers = game.participants().values().stream().filter(p -> p.role() == RoleId.VILLAGER).toList();
+        UUID dead = humanDead ? HUMAN : villagers.getLast().id();
+        UUID medium = villagers.getFirst().id();
+        until(game, () -> game.turn() == NightTurn.PACK && game.phase() == GamePhase.NIGHT_ACTIONS);
+        for (var wolf : game.alive().stream().filter(p -> p.wolfAligned()).toList())
+            assertTrue(game.submit(wolf.id(), ActionType.PACK_VOTE, List.of(dead), game.token()));
+        until(game, () -> game.night() == 2 && game.turn() == NightTurn.GYPSY && game.phase() == GamePhase.NIGHT_ACTIONS);
+        UUID gypsy = game.alive().stream().filter(p -> p.role() == RoleId.GYPSY).findFirst().orElseThrow().id();
+        assertTrue(game.chooseVariant(gypsy, "question:0", game.token()));
+        assertTrue(game.chooseVariant(gypsy, "medium:" + medium, game.token()));
+        until(game, () -> game.night() == 2 && game.phase() == GamePhase.DAWN);
+        run.drainEvents();
+        assertTrue(run.advance(1));
+        if (humanDead) {
+            assertTrue(run.drainEvents().stream().noneMatch(e -> e.key().equals("spirit-public")));
+            assertTrue(game.chooseVariant(dead, "spirit:answer", game.token()));
+            assertTrue(run.advance(1));
+        }
+        assertEquals(1, run.drainEvents().stream().filter(e -> e.key().equals("spirit-public")).count());
+        assertTrue(run.advance(1));
+        assertTrue(run.drainEvents().stream().noneMatch(e -> e.key().equals("spirit-public")));
+    }
+
+    private static void until(GameSession game, java.util.function.BooleanSupplier reached) {
+        for (int tick = 0; tick < 12000 && !reached.getAsBoolean(); tick++) game.tick();
+        assertTrue(reached.getAsBoolean(), () -> game.phase() + "/" + game.night() + "/" + game.turn());
+    }
+
     private static SimulationRun humanSeer() {
         return LongStream.range(0, 100).mapToObj(seed -> create(BotBehavior.STANDARD, seed, true))
                 .filter(candidate -> candidate.session().participants().get(HUMAN).role() == RoleId.SEER)

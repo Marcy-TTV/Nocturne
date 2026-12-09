@@ -7,6 +7,8 @@ Il complète le plan sans remplacer les attentes détaillées de
 
 ## Portée des preuves
 
+**Addendum 1.0.1, 8 décembre 2026 :** les statuts historiques D07 ci-dessous sont remplacés, pour les variantes originales autorisées, par le [suivi de finalisation](finalization-1.0.1.md). `NocturneVariantsGameTest` couvre désormais les deux croisements Servante/Garde (INT-018/019), l’héritage d’une pile Gitane entamée (INT-021), les fonctions publiques intégrées (INT-039), les vingt questions, audiences et cinq consultations (INT-040), ainsi que les 36 effets et leur expiration. Le build transversal comporte 927 tests réussis ; le cas d’héritage supplémentaire a été exécuté séparément. Le banc Paper 26.3 à huit clients a aussi validé techniquement D06, avec son statut protocolaire corrigé dans l’outil de recette ; le client officiel et l’essai humain restent à faire. Le relevé du 5 décembre et ses décomptes restent une archive, sans revendication 52/52. INT-045 attend toujours l’essai humain officiel ; INT-050/051 restent partielles pour la matrice transversale complète.
+
 - **F820 — campagne complète après les derniers contrats ciblés** :
   `build/v10-rc1-last-contracts-build.log`, commande `build engineTest`
   hors ligne, `BUILD SUCCESSFUL`, code 0. Le code de production reste celui
@@ -189,12 +191,12 @@ validées**. Les preuves des contrats acquis associent le moteur et les
 recettes Paper seulement lorsque la ligne le précise ; elles ne constituent
 pas une validation humaine du client officiel.
 
-Les obligations partielles sont INT-018, INT-019, INT-021 et INT-039 pour
-les modules encore verrouillés, INT-045 pour l’essai humain D06 et INT-050/INT-051 pour
-la couverture transversale R01–R36 des reconnexions et pauses à chaque phase.
+Pour la version 1.0.1, INT-018/019/021/039/040 sont couvertes par les variantes
+Nocturne selon le périmètre décrit dans le suivi de finalisation. Les obligations
+encore partielles sont INT-045 pour l’essai humain D06 et INT-050/INT-051 pour la
+couverture transversale R01–R36 des reconnexions et pauses à chaque phase.
 Pour INT-051, crash/restauration Paper et contrats FX-08/FX-15 sont acquis ;
-ils ne valent pas cette couverture transversale entière. INT-040 reste
-bloqué par les textes exacts de Spiritisme.
+ils ne valent pas cette couverture transversale entière.
 
 Les recettes Paper acquises (Classique à 6/24 clients, variantes, reconnexion,
 menus et parties complètes Thiercelieux/Village à 24 clients techniques), la
@@ -204,8 +206,7 @@ assertions précises encore absentes des lignes partielles. Les scénarios
 sans Barbier ont été exécutés sur des candidats antérieurs ; les empreintes
 et la portée de leur réutilisation y sont explicites.
 
-Restent le Garde Champêtre non raccordé, Gitane/Spiritisme verrouillés sans
-les questions exactes, la preuve humaine D06 et les compléments précis
+Restent l’essai humain D06 et les compléments transversaux précis
 ci-dessus. L’audit Cloudflare est un rapport distinct, incomplet pour
 exigences d’isolation et validateurs incompatibles avec les protections de
 lecture disponibles sous Windows ; aucun verdict de sécurité n’en est déduit.

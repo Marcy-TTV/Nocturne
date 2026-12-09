@@ -1,5 +1,6 @@
 package fr.marcy.nocturne.connected.preset;
 
+import fr.marcy.nocturne.game.GameRules;
 import fr.marcy.nocturne.role.RoleAssignmentService;
 import fr.marcy.nocturne.role.RoleId;
 import fr.marcy.nocturne.role.RoleRegistry;
@@ -56,6 +57,11 @@ public record ConnectedPreset(String name, int humans, List<BotSlot> bots, Map<R
     }
 
     public List<String> validationErrors(int minimum) {
+        return validationErrors(new GameRules(Map.of(), minimum, 60));
+    }
+
+    public List<String> validationErrors(GameRules rules) {
+        var registry = new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants());
         List<String> errors = new ArrayList<>();
         if (bots.isEmpty()) errors.add("Configurez au moins un bot.");
         if (hostRole != null && humans == 0) errors.add("Prévoyez une place humaine pour vous attribuer un rôle.");
@@ -70,7 +76,7 @@ public record ConnectedPreset(String name, int humans, List<BotSlot> bots, Map<R
             if (humanRoles.containsKey(key)) errors.add("Ce compte est configuré à la fois comme humain et bot : " + bot.account() + ".");
         }
         Map<RoleId, Integer> counts = roleCounts();
-        errors.addAll(new RoleAssignmentService().validate(counts, participants(), minimum));
+        errors.addAll(new RoleAssignmentService(registry).validate(counts, participants(), rules.minimumPlayers()));
         Map<RoleId, Integer> pinned = new EnumMap<>(RoleId.class);
         for (BotSlot bot : bots) if (bot.role() != null) pinned.merge(bot.role(), 1, Integer::sum);
         if (hostRole != null) pinned.merge(hostRole, 1, Integer::sum);

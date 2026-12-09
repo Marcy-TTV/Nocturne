@@ -18,7 +18,8 @@ public record GameRules(
         boolean tribunal,
         boolean councilEvents,
         RuleProfile ruleProfile,
-        boolean villageModule) {
+        boolean villageModule,
+        boolean nocturneVariants) {
     public static final String ACCELERATED_TEST_PROPERTY = "nocturne.acceleratedTest";
 
     private static final Map<String, Integer> DEFAULTS = Map.ofEntries(
@@ -26,7 +27,7 @@ public record GameRules(
             Map.entry("thief", 20), Map.entry("comedian", 20), Map.entry("wolf-dog", 15),
             Map.entry("wild-child", 20), Map.entry("infected-wolf", 15), Map.entry("servant", 15),
             Map.entry("colossus", 15), Map.entry("savant-monkey", 20), Map.entry("powerful-wolf-mother", 15),
-            Map.entry("guard", 15), Map.entry("seer", 15), Map.entry("fox", 15), Map.entry("pack", 30),
+            Map.entry("gypsy", 25), Map.entry("guard", 15), Map.entry("seer", 15), Map.entry("fox", 15), Map.entry("pack", 30),
             Map.entry("big-bad-wolf", 15), Map.entry("white-wolf", 15), Map.entry("witch", 20),
             Map.entry("flute-player", 20), Map.entry("raven", 15),
             Map.entry("village-verdict", 15), Map.entry("baker", 3), Map.entry("pyromaniac", 15),
@@ -49,7 +50,7 @@ public record GameRules(
             Map.entry("colossus", 4),
             Map.entry("savant-monkey", 5),
             Map.entry("powerful-wolf-mother", 4),
-            Map.entry("guard", 4),
+            Map.entry("gypsy", 6), Map.entry("guard", 4),
             Map.entry("seer", 4),
             Map.entry("fox", 4),
             Map.entry("big-bad-wolf", 4),
@@ -70,6 +71,7 @@ public record GameRules(
         Objects.requireNonNull(timers, "timers");
         Objects.requireNonNull(ruleProfile, "ruleProfile");
         villageModule = villageModule && ruleProfile == RuleProfile.THIERCELIEUX;
+        nocturneVariants = nocturneVariants && ruleProfile == RuleProfile.THIERCELIEUX;
         int minAllowed = devMode ? 3 : 6;
         if (minimumPlayers < minAllowed || minimumPlayers > 24) {
             throw new IllegalArgumentException("Le minimum doit être compris entre " + minAllowed + " et 24.");
@@ -107,6 +109,18 @@ public record GameRules(
 
     public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds,
                      boolean accelerated, boolean devMode, boolean nightTactics, boolean tribunal,
+                     boolean councilEvents, RuleProfile ruleProfile, boolean villageModule) {
+        this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics,
+                tribunal, councilEvents, ruleProfile, villageModule, false);
+    }
+
+    public GameRules withNocturneVariants(boolean enabled) {
+        return new GameRules(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode,
+                nightTactics, tribunal, councilEvents, ruleProfile, villageModule, enabled);
+    }
+
+    public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds,
+                     boolean accelerated, boolean devMode, boolean nightTactics, boolean tribunal,
                      boolean councilEvents, RuleProfile ruleProfile) {
         this(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics, tribunal,
                 councilEvents, ruleProfile, false);
@@ -120,12 +134,12 @@ public record GameRules(
 
     public GameRules withRuleProfile(RuleProfile profile) {
         return new GameRules(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics,
-                tribunal, councilEvents, profile, villageModule);
+                tribunal, councilEvents, profile, villageModule, nocturneVariants);
     }
 
     public GameRules withVillageModule(boolean enabled) {
         return new GameRules(timers, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics,
-                tribunal, councilEvents, ruleProfile, enabled);
+                tribunal, councilEvents, ruleProfile, enabled, nocturneVariants);
     }
 
     public GameRules(Map<String, Integer> timers, int minimumPlayers, int reconnectGraceSeconds, boolean accelerated, boolean devMode) {
@@ -150,7 +164,7 @@ public record GameRules(
                 Map.entry("tie-break", 12), Map.entry("game-end", 10))
                 .forEach((phase, limit) -> tempo.computeIfPresent(phase, (key, original) -> Math.min(original, limit)));
         return new GameRules(tempo, minimumPlayers, reconnectGraceSeconds, accelerated, devMode, nightTactics,
-                tribunal, councilEvents, ruleProfile, villageModule);
+                tribunal, councilEvents, ruleProfile, villageModule, nocturneVariants);
     }
 
     public int nominationSeconds() {
@@ -198,7 +212,7 @@ public record GameRules(
             }
         }
         return new GameRules(adjusted, minimumPlayers, reconnectGraceSeconds, true, devMode, nightTactics,
-                tribunal, councilEvents, ruleProfile, villageModule);
+                tribunal, councilEvents, ruleProfile, villageModule, nocturneVariants);
     }
 
     private static Map<String, Integer> fastTimers() {

@@ -40,10 +40,14 @@ public record SimulationPreset(String name, int participants, boolean human, Gam
         roles = Collections.unmodifiableMap(copy);
     }
 
+    private RoleRegistry registry() {
+        return new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants());
+    }
+
     public int bots() { return participants - (human ? 1 : 0); }
 
     public Map<RoleId, Integer> roleCounts(long actualSeed) {
-        var assignment = new RoleAssignmentService();
+        var assignment = new RoleAssignmentService(registry());
         return switch (composition) {
             case CUSTOM -> roles;
             case BALANCED -> assignment.preset(participants);
@@ -78,7 +82,7 @@ public record SimulationPreset(String name, int participants, boolean human, Gam
         if (participants < 6 || participants > 24) {
             errors.add("Le nombre de participants doit être compris entre 6 et 24.");
         } else {
-            var assignment = new RoleAssignmentService();
+            var assignment = new RoleAssignmentService(registry());
             errors.addAll(assignment.validate(roleCounts(seed == null ? 0L : seed), participants, rules.minimumPlayers()));
         }
         if (speed < 1 || speed > MAX_SPEED) errors.add("La vitesse doit être comprise entre ×1 et ×" + MAX_SPEED + ".");

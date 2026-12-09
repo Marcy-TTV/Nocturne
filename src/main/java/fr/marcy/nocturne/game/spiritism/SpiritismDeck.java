@@ -11,10 +11,8 @@ import java.util.UUID;
 /**
  * State machine for the five Gitane Spiritism cards.
  *
- * <p>The game supplies the exact card texts.  There is deliberately no
- * built-in catalogue: the official texts are data owned by the selected
- * ruleset, and an empty or partial catalogue must not silently become a
- * playable substitute.</p>
+ * <p>The game supplies the catalogue, including the original Nocturne variant.
+ * An empty or partial catalogue cannot silently become playable.</p>
  *
  * <p>One offer can be active at a time.  The Gitane chooses one of the four
  * questions and the future Spirite; the selected question is materialised at
@@ -75,6 +73,13 @@ public final class SpiritismDeck {
 
     public int remainingCards() {
         return remaining.size();
+    }
+
+    public List<String> availableCardIds() { return List.copyOf(remaining.keySet()); }
+
+    /** An unanswered night offer expires; a committed selection survives until dawn. */
+    public void cancelOffer() {
+        if (selection == null) { offered = null; offeredTo = null; }
     }
 
     public boolean hasActiveOffer() {

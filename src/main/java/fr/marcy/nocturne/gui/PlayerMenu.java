@@ -142,6 +142,9 @@ public final class PlayerMenu {
                     e -> roleChoices(player, game, token)).botControl("actions", 13);
         } else if (!available.isEmpty()) {
             journalAction(player, game, menu, available);
+        } else if (!game.variantChoices(id).isEmpty()) {
+            menu.button(13, Material.AMETHYST_SHARD, "Votre action", List.of("Variantes Nocturne"),
+                    e -> actions(player)).botControl("actions", 13);
         } else if (!hasLivingRole) {
             menu.button(13, Material.WRITABLE_BOOK, "Chronique", List.of(), e -> publicChronicle(player, game, 0, ChronicleFilter.ALL));
         } else if (game.phase() == GamePhase.DAY_DEFENSE) {
@@ -160,6 +163,12 @@ public final class PlayerMenu {
         if (hasLivingRole) menu.button(18, roleItem(player, participant, List.of(), "Mon rôle"), e -> ownRole(player, game));
         if (game.villageEnabled()) {
             menu.button(20, Material.OAK_DOOR, "Métiers et logements", List.of(), e -> villageHousing(player, game));
+        }
+        if (game.rules().nocturneVariants()) {
+            List<String> lore = new ArrayList<>();
+            lore.add("Garde Champêtre : " + game.townCrier().map(game::name).orElse("à nommer par le Capitaine"));
+            game.activeNocturneEvent().ifPresent(value -> { lore.add(value.title()); lore.add(value.description()); });
+            menu.button(22, Material.BELL, "Variantes Nocturne", lore, e -> actions(player));
         }
     }
 
@@ -606,7 +615,7 @@ public final class PlayerMenu {
     }
 
     static List<RoleId> almanacRoleIds(fr.marcy.nocturne.game.GameRules rules) {
-        return new RoleRegistry(rules.ruleProfile(), rules.villageModule()).all().stream()
+        return new RoleRegistry(rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants()).all().stream()
                 .map(role -> role.id()).toList();
     }
 
@@ -692,6 +701,10 @@ public final class PlayerMenu {
         UUID actor = player.getUniqueId();
         var available = game.availableActions(actor);
         ActionToken token = game.token();
+        if (!game.variantChoices(actor).isEmpty()) {
+            variantChoices(player, game, token, 0);
+            return;
+        }
         if (game.pendingRoleChoice(actor)) {
             roleChoices(player, game, token);
             return;
@@ -723,6 +736,34 @@ public final class PlayerMenu {
         }
         contextNotice(player, game, menu, 24);
         menu.button(worker ? 26 : 18, Material.ARROW, "Retour", List.of(), e -> open(player));
+        menu.open(player);
+    }
+
+    private void variantChoices(Player player, GameSession game, ActionToken token, int page) {
+        if (!controller.current(game, token)) return;
+        var choices = game.variantChoices(player.getUniqueId());
+        int current = Math.clamp(page, 0, Math.max(0, (choices.size() - 1) / 21));
+        var menu = controller.inventory(27, "Variantes Nocturne").phaseBound().botView("variant-choices");
+        int start = current * 21;
+        for (int i = start; i < Math.min(start + 21, choices.size()); i++) {
+            var choice = choices.get(i);
+            int slot = i - start;
+            menu.button(slot, Material.AMETHYST_SHARD, choice.title(), choice.lore(), e -> {
+                if (!controller.current(game, token)) return;
+                if (!game.chooseVariant(player.getUniqueId(), choice.id(), token)) return;
+                player.closeInventory();
+                controller.flush();
+                if (controller.current(game, token)) actions(player);
+            }).botControl(choice.id(), slot);
+        }
+        if (current > 0) menu.button(21, Material.ARROW, "Précédent", List.of(),
+                e -> variantChoices(player, game, token, current - 1)).botControl("previous", 21);
+        if (start + 21 < choices.size()) menu.button(23, Material.ARROW, "Suivant", List.of(),
+                e -> variantChoices(player, game, token, current + 1)).botControl("next", 23);
+        if (game.phase() == GamePhase.NIGHT_ACTIONS && game.turn() == NightTurn.GYPSY)
+            menu.button(25, Material.GRAY_DYE, "Passer cette nuit", List.of("Le groupe reste dans la pile."),
+                    e -> { if (controller.current(game, token)) controller.pass(player, token); }).botControl("pass", 25);
+        menu.button(26, Material.ARROW, "Journal", List.of(), e -> open(player)).botControl("back", 26);
         menu.open(player);
     }
 
@@ -947,8 +988,14 @@ public final class PlayerMenu {
                     ? List.of("Les premières places passent au scrutin.") : List.of();
             case PACK_VOTE -> List.of("Une égalité épargne les cibles.");
             case CUPID -> List.of("Choisissez deux personnes distinctes.");
-            case PROTECT -> List.of("Changez de cible chaque nuit.");
-            case INSPECT -> List.of("Vous seul voyez l’identité.");
+            case PROTECT -> game.activeNocturneEvent().map(event -> switch (event) {
+                case RONDE_FIDELE -> List.of("Vous pouvez reprendre la cible de la nuit précédente.");
+                case RONDE_SOLIDAIRE -> List.of("Protégez une autre personne et changez de cible.");
+                default -> List.of("Changez de cible chaque nuit.");
+            }).orElse(List.of("Changez de cible chaque nuit."));
+            case INSPECT -> game.activeNocturneEvent().filter(event -> event == fr.marcy.nocturne.game.office.NocturneEvent.ORACLE_VOILE)
+                    .map(event -> List.of("Vous seul apprenez si la cible appartient à la meute."))
+                    .orElse(List.of("Vous seul voyez l’identité."));
             case FOX_SNIFF -> List.of("Choisissez le centre du trio à flairer.", "Vous seul recevez le résultat.");
             case WHITE_KILL -> List.of("Choisissez un autre Loup.");
             case HEAL -> List.of("Sauver " + game.name(game.wolfVictim()) + ".");

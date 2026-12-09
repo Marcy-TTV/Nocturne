@@ -5,6 +5,8 @@ rule-profile: CLASSIC
 # Extension Village : logements et métiers, uniquement avec le profil THIERCELIEUX.
 # Activation explicite avant le lobby ; le mode Classique reste inchangé.
 village-module: false
+# Adaptations originales : Gitane/Spiritisme et 36 événements, profil THIERCELIEUX uniquement.
+nocturne-variants: false
 minimum-players: 6
 # true sur un serveur dédié Nocturne (rejoint automatiquement le village à la connexion).
 # false sur un serveur multi-modes (les joueurs entrent et sortent via /nocturne join et /nocturne leave).

@@ -178,6 +178,13 @@ public final class AdminMenu {
                 }));
         menu.button(15, Material.CLOCK, "Durées", List.of(), admin(player, () -> timers(player)));
         if (selected == RuleProfile.THIERCELIEUX) {
+            menu.button(20, Material.AMETHYST_SHARD, "Variantes Nocturne : " + (config.nocturneVariants() ? "oui" : "non"),
+                    List.of("Spiritisme original et 36 événements.", "Active la Gitane et le Garde Champêtre.",
+                            "Adaptations Nocturne, pour la prochaine partie."), edit(player, () -> {
+                        if (config.ruleProfile() != RuleProfile.THIERCELIEUX) return;
+                        config.set("nocturne-variants", !config.nocturneVariants());
+                        config.saveConfig(); game.refreshLobbyRules(); gameSettings(player);
+                    }));
             menu.button(22, Material.OAK_DOOR, "Village : " + (config.villageModule() ? "oui" : "non"),
                     List.of("Métiers et logements publics pour la prochaine partie."), edit(player, () -> {
                         if (config.ruleProfile() != RuleProfile.THIERCELIEUX) return;
@@ -221,7 +228,11 @@ public final class AdminMenu {
     }
 
     static List<List<RoleId>> compositionRolePages(RuleProfile profile, boolean villageModule) {
-        var roles = new RoleRegistry(profile, villageModule).all().stream().map(role -> role.id()).toList();
+        return compositionRolePages(profile, villageModule, false);
+    }
+
+    static List<List<RoleId>> compositionRolePages(RuleProfile profile, boolean villageModule, boolean variants) {
+        var roles = new RoleRegistry(profile, villageModule, variants).all().stream().map(role -> role.id()).toList();
         var pages = new ArrayList<List<RoleId>>();
         for (int first = 0; first < roles.size(); first += 21) {
             pages.add(List.copyOf(roles.subList(first, Math.min(first + 21, roles.size()))));
@@ -232,8 +243,8 @@ public final class AdminMenu {
     private void roles(Player player, int page) {
         GuiMenu menu = back(player, "Composition", () -> preparation(player));
         int slot = 0;
-        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
-        var pages = compositionRolePages(activeRegistry.profile(), activeRegistry.villageModule());
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule(), config.nocturneVariants());
+        var pages = compositionRolePages(activeRegistry.profile(), activeRegistry.villageModule(), config.nocturneVariants());
         int currentPage = Math.clamp(page, 0, pages.size() - 1);
         for (RoleId role : pages.get(currentPage)) {
             int value = config.roleCounts().getOrDefault(role.name(), 0);
@@ -241,7 +252,7 @@ public final class AdminMenu {
             menu.button(slot++, RolePresentation.icon(role), messages.roleName(role) + " : " + value,
                     compositionRoleLore(definition, messages.roleDescription(role)), event -> {
                         if (!editable(player)) return;
-                        RoleRegistry currentRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
+                        RoleRegistry currentRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule(), config.nocturneVariants());
                         if (currentRegistry.profile() != activeRegistry.profile()
                                 || currentRegistry.villageModule() != activeRegistry.villageModule()
                                 || !currentRegistry.playable(role)) {
@@ -481,6 +492,7 @@ public final class AdminMenu {
             keys.add(keys.indexOf("WITCH") + 1, "COLOSSUS");
             keys.add(keys.indexOf("RAVEN"), "FLUTE_PLAYER");
             keys.add(keys.indexOf("RAVEN") + 1, "PYROMANIAC");
+            keys.add(keys.indexOf("DAWN"), "GYPSY");
             keys.add(keys.indexOf("TIE_BREAK") + 1, "VILLAGE_VERDICT");
             keys.addAll(keys.size() - 1, List.of("SCAPEGOAT", "SERVANT"));
         }
@@ -503,6 +515,7 @@ public final class AdminMenu {
             case "INFECTED_WOLF" -> "Infection"; case "WHITE_WOLF" -> "Loup Blanc";
             case "POWERFUL_WOLF_MOTHER" -> "Puissante Mère des Loups"; case "COLOSSUS" -> "Colosse";
             case "WITCH" -> "Sorcière"; case "FLUTE_PLAYER" -> "Joueur de Flûte"; case "RAVEN" -> "Corbeau";
+            case "GYPSY" -> "Gitane (variante Nocturne)";
             case "DAWN" -> "Aube"; case "MAYOR_ELECTION" -> "Élection";
             case "DAY_DISCUSSION" -> "Discussion"; case "DAY_VOTE" -> "Vote du village";
             case "TIE_BREAK" -> "Départage"; case "HUNTER" -> "Chasseur"; case "SUCCESSOR" -> "Succession";
@@ -689,7 +702,7 @@ public final class AdminMenu {
         lines.add("Java : " + System.getProperty("java.version"));
         lines.add("Serveur : " + Bukkit.getVersion());
         Map<RoleId, Integer> counts = new java.util.EnumMap<>(RoleId.class);
-        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule());
+        RoleRegistry activeRegistry = new RoleRegistry(config.ruleProfile(), config.villageModule(), config.nocturneVariants());
         for (var role : activeRegistry.all()) counts.put(role.id(), config.roleCounts().getOrDefault(role.id().name(), 0));
         lines.addAll(new RoleAssignmentService(activeRegistry).validate(counts, game.session().participants().size(), config.integer("minimum-players", 6)));
         GuiMenu menu = back(player, "État du serveur", () -> tools(player));

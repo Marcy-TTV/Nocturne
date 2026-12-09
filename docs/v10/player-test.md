@@ -41,7 +41,7 @@ La Petite Fille reste verrouillée dans les compositions ordinaires. Cette recet
 
 Consigner séparément les vues de la Petite Fille, du Loup et du Villageois, avec l’heure, la configuration d’accessibilité et le résultat. Ne pas publier de capture montrant des rôles secrets. Le test automatisé couvre les transitions moteur et l’expiration ; il ne remplace pas ces vérifications humaines.
 
-**Gitane/Spiritisme** et **Garde Champêtre avec cartes Événement** restent indisponibles : les trois livrets officiels ne donnent pas les vingt questions Spiritisme ; le modèle Garde est testé isolément mais non raccordé aux parties, et le catalogue d’événements reste incomplet. Aucun effet manquant n’est inventé et aucun déverrouillage manuel n’est requis pour essayer le reste du jeu.
+**Gitane/Spiritisme** et **Garde Champêtre avec événements** sont disponibles dans la branche 1.0.1 en activant explicitement **Variantes Nocturne** sous le profil Thiercelieux. Le [guide des variantes](nocturne-variants.md) présente les vingt questions, les 36 événements originaux et un parcours humain en cinq étapes. Ces adaptations ne sont pas les cartes officielles de Thiercelieux ; leur essai collectif reste à consigner séparément.
 
 L’audit **Cloudflare security-audit** a produit un rapport **incomplet**, limité à la reconnaissance : les protections de lecture des deux validateurs ne sont pas disponibles sous Windows et le sandbox OS exigé pour les validations dynamiques manque. Aucune couverture sécurité ni absence de vulnérabilité n’est établie. Le [rapport candidat](release-candidate.md#audit-cloudflare) fournit les pièces et le plan de reprise sur un hôte conforme. Ce blocage ne transforme pas les recettes Paper acquises en validation sécurité.
 

@@ -33,6 +33,7 @@ public final class PresetYaml {
         rules.set("accelerated", preset.rules().accelerated());
         rules.set("dev-mode", preset.rules().devMode());
         rules.set("rule-profile", preset.rules().ruleProfile().name());
+        if (preset.rules().nocturneVariants()) rules.set("nocturne-variants", true);
         if (preset.rules().villageModule()) rules.set("village-module", true);
         if (preset.rules().nightTactics()) rules.set("night-tactics", true);
         if (preset.rules().tribunal()) rules.set("tribunal", true);
@@ -57,17 +58,18 @@ public final class PresetYaml {
         RuleProfile ruleProfile = ruleSection.contains("rule-profile")
                 ? RuleProfile.parse(string(ruleSection, "rule-profile")) : RuleProfile.CLASSIC;
         boolean villageModule = ruleSection.contains("village-module") && bool(ruleSection, "village-module");
+        boolean variants = ruleSection.contains("nocturne-variants") && bool(ruleSection, "nocturne-variants");
         GameRules rules;
         if (ruleSection.contains("accelerated")) {
             rules = new GameRules(timers, minimum, grace, bool(ruleSection, "accelerated"), devMode, nightTactics,
-                    tribunal, councilEvents, ruleProfile, villageModule);
+                    tribunal, councilEvents, ruleProfile, villageModule, variants);
         } else {
             try {
                 rules = new GameRules(timers, minimum, grace, false, devMode, nightTactics, tribunal, councilEvents,
-                        ruleProfile, villageModule);
+                        ruleProfile, villageModule, variants);
             } catch (IllegalArgumentException normalRulesError) {
                 rules = new GameRules(timers, minimum, grace, true, devMode, nightTactics, tribunal, councilEvents,
-                        ruleProfile, villageModule);
+                        ruleProfile, villageModule, variants);
             }
         }
         return SimulationPreset.builder()

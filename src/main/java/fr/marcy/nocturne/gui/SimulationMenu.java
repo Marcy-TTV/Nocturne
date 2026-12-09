@@ -313,7 +313,7 @@ public final class SimulationMenu implements AutoCloseable {
 
     static GameRules withTimers(GameRules rules, Map<String, Integer> timers) {
         return new GameRules(timers, rules.minimumPlayers(), rules.reconnectGraceSeconds(), rules.accelerated(),
-                rules.devMode(), rules.nightTactics(), rules.tribunal(), rules.councilEvents(), rules.ruleProfile(), rules.villageModule());
+                rules.devMode(), rules.nightTactics(), rules.tribunal(), rules.councilEvents(), rules.ruleProfile(), rules.villageModule(), rules.nocturneVariants());
     }
 
     private void launch(Player player, SimulationPreset preset, Runnable back) {

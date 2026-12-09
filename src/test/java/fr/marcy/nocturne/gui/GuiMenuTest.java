@@ -107,7 +107,7 @@ class GuiMenuTest {
                     .withRuleProfile(RuleProfile.THIERCELIEUX).withVillageModule(village));
             for (var menu : List.of(composition, almanac)) {
                 assertFalse(menu.contains(RoleId.LITTLE_GIRL), "D06 reste verrouillé avant sa recette humaine.");
-                assertFalse(menu.contains(RoleId.GYPSY), "Spiritisme reste verrouillé sans ses textes vérifiés.");
+                assertFalse(menu.contains(RoleId.GYPSY), "La Gitane exige l’activation des variantes Nocturne.");
                 assertFalse(menu.contains(RoleId.JESTER), "Le Bouffon original appartient au Classique.");
             }
         }
@@ -160,12 +160,12 @@ class GuiMenuTest {
         var official = AdminMenu.timerKeys(RuleProfile.THIERCELIEUX);
         var additions = java.util.Set.of("THIEF", "COMEDIAN", "WOLF_DOG", "WILD_CHILD", "FOX",
                 "BIG_BAD_WOLF", "INFECTED_WOLF", "FLUTE_PLAYER", "SCAPEGOAT", "SERVANT",
-                "SAVANT_MONKEY", "POWERFUL_WOLF_MOTHER", "COLOSSUS", "BAKER", "PYROMANIAC", "VILLAGE_VERDICT");
+                "SAVANT_MONKEY", "POWERFUL_WOLF_MOTHER", "COLOSSUS", "BAKER", "PYROMANIAC", "VILLAGE_VERDICT", "GYPSY");
         assertEquals(classic, official.stream()
                 .filter(key -> !additions.contains(key)).toList());
         for (String key : additions) assertEquals(1L, official.stream().filter(key::equals).count(), key);
         assertTrue(official.size() < 45, "Les durées doivent laisser les commandes de navigation libres.");
-        assertEquals(33, official.size());
+        assertEquals(34, official.size());
         assertEquals(official.indexOf("COMEDIAN") + 1, official.indexOf("SAVANT_MONKEY"));
         assertTrue(official.indexOf("POWERFUL_WOLF_MOTHER") < official.indexOf("WITCH"));
         assertEquals(official.indexOf("WITCH") + 1, official.indexOf("COLOSSUS"));
@@ -183,6 +183,7 @@ class GuiMenuTest {
         assertEquals("Singe Savant", AdminMenu.timerLabel("SAVANT_MONKEY"));
         assertEquals("Puissante Mère des Loups", AdminMenu.timerLabel("POWERFUL_WOLF_MOTHER"));
         assertEquals("Colosse", AdminMenu.timerLabel("COLOSSUS"));
+        assertEquals("Gitane (variante Nocturne)", AdminMenu.timerLabel("GYPSY"));
         assertEquals("Boulanger", AdminMenu.timerLabel("BAKER"));
         assertEquals("Pyromane", AdminMenu.timerLabel("PYROMANIAC"));
         assertEquals("Grâce du Châtelain", AdminMenu.timerLabel("VILLAGE_VERDICT"));

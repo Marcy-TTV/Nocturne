@@ -1,6 +1,6 @@
 # Nocturne 1.0.0 — périmètre stable
 
-Le suivi ultérieur de la branche de finalisation 1.0.1 est consigné dans l’[addendum de finalisation](finalization-1.0.1.md). Cet addendum distingue les preuves ciblées acquises des obligations encore ouvertes et ne modifie pas l’historique de la version stable.
+Le suivi ultérieur de la branche de finalisation 1.0.1 est consigné dans l’[addendum de finalisation](finalization-1.0.1.md). Les variantes Nocturne y raccordent Gitane/Spiritisme et Garde/Événements avec des contenus originaux autorisés. Les verrous décrits ci-dessous concernent la version stable 1.0.0 ; ils ne décrivent pas cette branche de développement.
 
 La première version stable clôt le développement initial sur le périmètre activé de RC3, validé indépendamment au commit `a961899`. Publication et intégration dans main autorisées par le propriétaire le 7 décembre 2026. Les [notes de version](../releases/1.0.0.md) décrivent la livraison actuelle, les contrôles de publication et les limites. Le [rapport RC3](rc3-targeted-validation.md) complète les preuves historiques ci-dessous.
 

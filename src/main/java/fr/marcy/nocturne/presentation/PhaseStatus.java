@@ -10,7 +10,7 @@ public final class PhaseStatus {
 
     public static GamePhase publicPhase(GamePhase phase) {
         return switch (phase) {
-            case NIGHT_ACTIONS -> GamePhase.NIGHT_TRANSITION;
+            case NIGHT_ACTIONS -> GamePhase.NIGHT_ACTIONS;
             case SERVANT_CHOICE -> GamePhase.DEATH_RESOLUTION;
             default -> phase;
         };

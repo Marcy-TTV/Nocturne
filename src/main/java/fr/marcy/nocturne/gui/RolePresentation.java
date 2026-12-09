@@ -57,6 +57,7 @@ public final class RolePresentation {
             case "RAVEN" -> "Corbeau";
             case "WHITE_WOLF" -> "Loup-Garou Blanc";
             case "JESTER", "FOOL" -> "Bouffon";
+            case "GYPSY" -> "Gitane";
             case "ELDER" -> "Ancien";
             case "IDIOT" -> "Idiot du Village";
             case "SCAPEGOAT" -> "Bouc Émissaire";
@@ -77,6 +78,7 @@ public final class RolePresentation {
             case "ELDER" -> "Résistez à une attaque de Loup. Votre condamnation retire les pouvoirs du Village.";
             case "IDIOT" -> "Un premier verdict vous révèle et vous prive du vote. Le suivant vous tue.";
             case "SCAPEGOAT" -> "Une égalité vous condamne. Désignez les électeurs de la prochaine journée.";
+            case "GYPSY" -> "La nuit, choisissez une question puis désignez un Spirite vivant. À l’aube, le premier mort peut consentir à transmettre une réponse exacte, que le Spirite publie facultativement.";
             default -> "Discutez, observez et éliminez les Loups par le vote.";
         };
     }

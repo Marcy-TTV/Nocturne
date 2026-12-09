@@ -200,7 +200,11 @@ public final class ConfigService implements AutoCloseable {
     }
 
     private RoleRegistry roleRegistry(RuleProfile profile) {
-        return new RoleRegistry(profile, bool("village-module", false), bool("nocturne-variants", false));
+        return roleRegistry(profile, bool("village-module", false), bool("nocturne-variants", false));
+    }
+
+    private static RoleRegistry roleRegistry(RuleProfile profile, boolean villageModule, boolean nocturneVariants) {
+        return new RoleRegistry(profile, villageModule, nocturneVariants);
     }
 
     /** Changes the next lobby only; callers refresh it after validating their setup. */
@@ -356,12 +360,20 @@ public final class ConfigService implements AutoCloseable {
         roles().set(path + "." + role.name(), Math.max(0, Math.min(24, value)));
     }
 
-    public record RoleComposition(String name, Map<RoleId, Integer> counts, RuleProfile ruleProfile) {
+    public record RoleComposition(String name, Map<RoleId, Integer> counts, RuleProfile ruleProfile,
+                                  boolean villageModule, boolean nocturneVariants) {
         public RoleComposition {
             counts = Map.copyOf(counts);
             Objects.requireNonNull(ruleProfile, "ruleProfile");
+            villageModule = villageModule && ruleProfile == RuleProfile.THIERCELIEUX;
+            nocturneVariants = nocturneVariants && ruleProfile == RuleProfile.THIERCELIEUX;
         }
-        public RoleComposition(String name, Map<RoleId, Integer> counts) { this(name, counts, RuleProfile.CLASSIC); }
+        public RoleComposition(String name, Map<RoleId, Integer> counts, RuleProfile ruleProfile) {
+            this(name, counts, ruleProfile, false, false);
+        }
+        public RoleComposition(String name, Map<RoleId, Integer> counts) {
+            this(name, counts, RuleProfile.CLASSIC, false, false);
+        }
         public int size() { return counts.values().stream().mapToInt(Integer::intValue).sum(); }
     }
 
@@ -396,20 +408,30 @@ public final class ConfigService implements AutoCloseable {
             throw new IllegalArgumentException("Le profil a changé. Rouvrez la composition avant de l'enregistrer.");
         }
         String normalized = compositionName(name);
-        Map<RoleId, Integer> counts = validatedComposition(snapshot, profile);
+        boolean village = profile == RuleProfile.THIERCELIEUX && bool("village-module", false);
+        boolean variants = profile == RuleProfile.THIERCELIEUX && bool("nocturne-variants", false);
+        Map<RoleId, Integer> counts = validatedComposition(snapshot, profile, village, variants);
         String key = normalized.toLowerCase(Locale.ROOT);
         String path = namedCompositionsPath(profile) + "." + key;
         if (roles().isSet(path)) {
             var existing = readComposition(key, profile);
-            if (!existing.counts().equals(counts) || existing.ruleProfile() != profile) {
+            if (!existing.counts().equals(counts) || existing.ruleProfile() != profile
+                    || existing.villageModule() != village || existing.nocturneVariants() != variants) {
                 throw new IllegalArgumentException("Une autre composition porte déjà ce nom. Choisissez un nom différent.");
             }
             saveRoles();
             return existing;
         }
-        roles().createSection(path, Map.of("name", normalized, "roles", yamlRoleCounts(counts)));
+        Map<String, Object> stored = new LinkedHashMap<>();
+        stored.put("name", normalized);
+        stored.put("roles", yamlRoleCounts(counts));
+        if (profile == RuleProfile.THIERCELIEUX) {
+            stored.put("village-module", village);
+            stored.put("nocturne-variants", variants);
+        }
+        roles().createSection(path, stored);
         saveRoles();
-        return new RoleComposition(normalized, counts, profile);
+        return new RoleComposition(normalized, counts, profile, village, variants);
     }
 
     public void applyRoleComposition(RoleComposition displayed) {
@@ -417,6 +439,8 @@ public final class ConfigService implements AutoCloseable {
         String distributionPath = roleDistributionPath(current.ruleProfile());
         roles().createSection(distributionPath, yamlRoleCounts(current.counts()));
         config().set("rule-profile", current.ruleProfile().name());
+        config().set("village-module", current.ruleProfile() == RuleProfile.THIERCELIEUX && current.villageModule());
+        config().set("nocturne-variants", current.ruleProfile() == RuleProfile.THIERCELIEUX && current.nocturneVariants());
         saveConfig();
         saveRoles();
     }
@@ -438,7 +462,21 @@ public final class ConfigService implements AutoCloseable {
         if (section == null) throw new IllegalArgumentException("Cette composition est absente ou illisible.");
         String name = compositionName(section.getString("name", ""));
         if (!name.toLowerCase(Locale.ROOT).equals(key)) throw new IllegalArgumentException("Le nom de cette composition est incohérent.");
-        return new RoleComposition(name, validatedComposition(readCompositionCounts(section.getConfigurationSection("roles")), profile), profile);
+        Map<RoleId, Integer> counts = readCompositionCounts(section.getConfigurationSection("roles"));
+        boolean village = profile == RuleProfile.THIERCELIEUX
+                && (section.contains("village-module")
+                    ? section.getBoolean("village-module")
+                    : containsAny(counts, RoleId.RAVEN, RoleId.PYROMANIAC));
+        boolean variants = profile == RuleProfile.THIERCELIEUX
+                && (section.contains("nocturne-variants")
+                    ? section.getBoolean("nocturne-variants")
+                    : containsAny(counts, RoleId.GYPSY));
+        return new RoleComposition(name, validatedComposition(counts, profile, village, variants), profile, village, variants);
+    }
+
+    private static boolean containsAny(Map<RoleId, Integer> counts, RoleId... roles) {
+        for (RoleId role : roles) if (counts.getOrDefault(role, 0) > 0) return true;
+        return false;
     }
 
     private static String roleDistributionPath(RuleProfile profile) {
@@ -477,9 +515,15 @@ public final class ConfigService implements AutoCloseable {
     }
 
     private Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts, RuleProfile profile) {
+        return validatedComposition(counts, profile, profile == RuleProfile.THIERCELIEUX && bool("village-module", false),
+                profile == RuleProfile.THIERCELIEUX && bool("nocturne-variants", false));
+    }
+
+    private Map<RoleId, Integer> validatedComposition(Map<RoleId, Integer> counts, RuleProfile profile,
+                                                        boolean villageModule, boolean nocturneVariants) {
         long total = counts.values().stream().filter(Objects::nonNull).mapToLong(Integer::intValue).sum();
         if (total < 6 || total > 24) throw new IllegalArgumentException("Une composition doit compter de 6 à 24 rôles.");
-        var registry = roleRegistry(profile);
+        var registry = roleRegistry(profile, villageModule, nocturneVariants);
         var errors = new RoleAssignmentService(registry).validate(counts, (int) total, 6);
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
         var canonical = new EnumMap<RoleId, Integer>(RoleId.class);

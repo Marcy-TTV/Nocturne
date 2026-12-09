@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class NocturneVariantsConfigTest {
     private static final Map<RoleId, Integer> ROLES = Map.of(RoleId.WEREWOLF, 1, RoleId.GYPSY, 1, RoleId.VILLAGER, 4);
 
-    @Test void optInCapturesRulesWithoutUnlockingLittleGirlAndRejectsOldSavedCompositions() {
+    @Test void optInCapturesRulesWithoutUnlockingLittleGirlAndRestoresSavedCompositions() {
         var yaml = new YamlConfiguration();
         yaml.set("rule-profile", "THIERCELIEUX");
         try (var service = new ConfigService(yaml, new YamlConfiguration())) {
@@ -29,7 +29,9 @@ class NocturneVariantsConfigTest {
             yaml.set("nocturne-variants", false);
             assertTrue(captured.nocturneVariants());
             assertFalse(service.rules().nocturneVariants());
-            assertThrows(IllegalArgumentException.class, () -> service.applyRoleComposition(saved));
+            assertEquals(saved, service.roleCompositions().getFirst());
+            service.applyRoleComposition(saved);
+            assertTrue(service.nocturneVariants());
             for (Object invalid : new Object[]{"true", 1}) {
                 yaml.set("nocturne-variants", invalid);
                 assertFalse(service.nocturneVariants());
@@ -37,6 +39,22 @@ class NocturneVariantsConfigTest {
             yaml.set("nocturne-variants", true);
             yaml.set("rule-profile", "CLASSIC");
             assertFalse(service.nocturneVariants());
+        }
+    }
+
+    @Test void legacyCompositionWithoutModuleFieldsRemainsReadable() throws Exception {
+        var yaml = new YamlConfiguration();
+        yaml.set("rule-profile", "THIERCELIEUX");
+        yaml.set("village-module", false);
+        yaml.set("nocturne-variants", false);
+        var roles = new YamlConfiguration();
+        roles.loadFromString("thiercelieux:\n  named-compositions:\n    ancienne:\n      name: Ancienne\n      roles: { VILLAGER: 4, WEREWOLF: 1, GYPSY: 1 }\n");
+        try (var service = new ConfigService(yaml, roles)) {
+            var saved = service.roleCompositions().getFirst();
+            assertTrue(saved.nocturneVariants());
+            service.applyRoleComposition(saved);
+            assertTrue(service.nocturneVariants());
+            assertEquals(1, service.roleCounts().get("GYPSY"));
         }
     }
 

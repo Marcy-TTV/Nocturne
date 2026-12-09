@@ -171,6 +171,19 @@ def jester() -> Canvas:
     return art
 
 
+def gypsy() -> Canvas:
+    """A moonlit crystal and ribbon, the original Nocturne mark for the Gitane."""
+    art = Canvas()
+    art.polygon([(8, 1), (12, 4), (13, 9), (10, 14), (6, 14), (3, 9), (4, 4)], "ink")
+    art.polygon([(8, 2), (11, 5), (11, 9), (9, 12), (6, 12), (4, 8), (5, 5)], "violet")
+    art.line(5, 5, 10, 10, "pink")
+    art.line(10, 5, 6, 10, "goldlight")
+    art.pixel(8, 4, "white"); art.pixel(8, 8, "gold")
+    art.line(1, 14, 6, 12, "gold"); art.line(15, 14, 10, 12, "gold")
+    art.pixel(2, 13, "pink"); art.pixel(13, 13, "pink")
+    return art
+
+
 def vote() -> Canvas:
     art = Canvas()
     art.rect(3, 1, 11, 14, "ink"); art.rect(4, 2, 9, 12, "goldlight")
@@ -242,6 +255,7 @@ def role_card(name: str, glyph: Canvas) -> Canvas:
         "witch": ("purple", "pink"), "guard": ("greendark", "green"),
         "hunter": ("brown", "gold"), "cupid": ("purple", "pink"),
         "raven": ("blue", "violet"), "jester": ("red", "goldlight"),
+        "gypsy": ("violet", "goldlight"),
     }
     pane, trim = accents[name]
     art = Canvas(48, 48)
@@ -267,7 +281,7 @@ def role_card(name: str, glyph: Canvas) -> Canvas:
 def main() -> None:
     cover_icons = {
         "villager": villager(), "werewolf": wolf(), "seer": seer(), "witch": witch(),
-        "guard": guard(), "hunter": hunter(), "cupid": cupid(), "raven": raven(),
+        "guard": guard(), "hunter": hunter(), "cupid": cupid(), "raven": raven(), "gypsy": gypsy(),
         "white_wolf": wolf(True), "jester": jester(), "vote": vote(), "power": power(),
     }
     menu_icons = {"val_map": valley_map(), "fort_map": valley_map(True), "tribunal_seal": tribunal_seal()}

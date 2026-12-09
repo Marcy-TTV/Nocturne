@@ -32,11 +32,11 @@ sounds: true
 soundtrack-volume: 75
 effects-intensity: 1
 resource-pack:
-  # The pack is optional for players; this direct HTTPS endpoint is public and SHA-1 verified.
-  enabled: true
+  # The corrected pack is offered locally in test mode. Enable a public HTTPS URL only after publishing that ZIP.
+  enabled: false
   local-test: true
-  url: 'https://github.com/Marcy-TTV/Nocturne/releases/download/v1.0.0/Nocturne-resource-pack.zip'
-  sha1: 'f252b25daf9d35d2ca2234189a87299876f67d64'
+  url: ''
+  sha1: '1fb4a3cf13e6684d6c6f80fbf82bfa0574c36914'
   required: false
 timers:
   role-reveal: 12

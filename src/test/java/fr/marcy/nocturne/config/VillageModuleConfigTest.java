@@ -101,19 +101,17 @@ class VillageModuleConfigTest {
     }
 
     @Test
-    void aSavedVillageCompositionCannotBeAppliedAfterTheModuleIsDisabled() {
+    void aSavedVillageCompositionKeepsItsModuleWhenTheCurrentModuleIsDisabled() {
         var yaml = officialConfig(true);
         var roles = new YamlConfiguration();
         try (var service = new ConfigService(yaml, roles)) {
             var saved = service.saveRoleComposition("Village", VILLAGE_COMPOSITION);
             assertEquals(saved, service.roleCompositions().getFirst());
             yaml.set("village-module", false);
-            assertTrue(service.roleCompositions().isEmpty());
-            String unchanged = roles.saveToString();
-            assertThrows(IllegalArgumentException.class, () -> service.applyRoleComposition(saved));
-            assertEquals(unchanged, roles.saveToString());
-            yaml.set("village-module", true);
+            assertEquals(saved, service.roleCompositions().getFirst());
             service.applyRoleComposition(saved);
+            assertTrue(service.villageModule());
+            yaml.set("village-module", true);
             assertEquals(1, service.roleCounts().get("PYROMANIAC"));
         }
     }

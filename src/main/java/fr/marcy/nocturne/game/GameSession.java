@@ -142,12 +142,14 @@ public final class GameSession {
                 || remainingSeconds() <= 0) return List.of();
         if (phase() == GamePhase.DAWN && consultation != null && !spiritPublished) {
             if (!spiritApproved && actor.equals(consultation.firstEliminated()))
-                return List.of(new VariantChoice("spirit:answer", "Transmettre : " + spiritAnswer,
-                        List.of(consultation.text(), "Réponse exacte figée à l’aube.", "Destinataire : " + name(consultation.spiritMedium()),
+                return List.of(new VariantChoice("spirit:answer", "Consentir à transmettre : " + spiritAnswer,
+                        List.of("Étape 3/5 · Consentement du premier mort", consultation.text(),
+                                "Réponse exacte figée à l’aube.", "Destinataire privé : " + name(consultation.spiritMedium()),
                                 "Vous pouvez garder le silence.")));
             if (spiritApproved && p.alive() && actor.equals(consultation.spiritMedium()))
-                return List.of(new VariantChoice("spirit:relay", "Publier : " + spiritAnswer,
-                        List.of(consultation.text(), "Cette réponse sera annoncée au Village.")));
+                return List.of(new VariantChoice("spirit:relay", "Publier facultativement : " + spiritAnswer,
+                        List.of("Étape 5/5 · Publication par le Spirite", consultation.text(),
+                                "La réponse sera annoncée au Village uniquement si vous publiez.")));
         }
         if (!p.alive()) return List.of();
         if (phase() == GamePhase.NIGHT_ACTIONS && turn == NightTurn.GYPSY && p.powerRole() == RoleId.GYPSY
@@ -157,12 +159,14 @@ public final class GameSession {
             if (selectedQuestion < 0) {
                 List<VariantChoice> choices = new ArrayList<>();
                 for (int i = 0; i < offer.get().questions().size(); i++)
-                    choices.add(new VariantChoice("question:" + i, offer.get().questions().get(i),
-                            "Spiritisme · variante Nocturne · " + spiritism.remainingCards() + " groupes restants"));
+                    choices.add(new VariantChoice("question:" + i, "Question : " + offer.get().questions().get(i),
+                            List.of("Étape 1/5 · Choix de la question", "Spiritisme · variante Nocturne · "
+                                    + spiritism.remainingCards() + " groupes restants", "Votre choix reste privé.")));
                 return List.copyOf(choices);
             }
-            return alive().stream().map(person -> new VariantChoice("medium:" + person.id(), person.name(),
-                    List.of("Désigner comme Spirite à l’aube.", offer.get().questions().get(selectedQuestion)))).toList();
+            return alive().stream().map(person -> new VariantChoice("medium:" + person.id(), "Spirite : " + person.name(),
+                    List.of("Étape 2/5 · Désignation du Spirite", offer.get().questions().get(selectedQuestion),
+                            "Seule la Gitane voit cette désignation."))).toList();
         }
         if (phase() != GamePhase.DAY_DISCUSSION || offices == null) return List.of();
         syncVariantCaptain();

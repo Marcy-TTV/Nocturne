@@ -325,6 +325,13 @@ public final class AdminMenu {
             var composition = saved.get(index);
             var lore = new ArrayList<String>();
             lore.add(composition.size() + " rôles");
+            if (composition.ruleProfile() == RuleProfile.THIERCELIEUX) {
+                lore.add("Profil : Thiercelieux");
+                lore.add("Village : " + (composition.villageModule() ? "oui" : "non"));
+                lore.add("Variantes Nocturne : " + (composition.nocturneVariants() ? "oui" : "non"));
+            } else {
+                lore.add("Profil : Classique");
+            }
             for (RoleId role : RoleId.values()) {
                 int count = composition.counts().getOrDefault(role, 0);
                 if (count > 0) lore.add(count + " × " + messages.roleName(role));
@@ -378,7 +385,11 @@ public final class AdminMenu {
             return;
         }
         game.refreshLobbyRules();
-        messages.send(player, Component.text("Composition « " + composition.name() + " » chargée."));
+        String modules = composition.ruleProfile() == RuleProfile.THIERCELIEUX
+                ? " · Village " + (composition.villageModule() ? "oui" : "non")
+                    + " · Variantes Nocturne " + (composition.nocturneVariants() ? "oui" : "non") : "";
+        messages.send(player, Component.text("Composition « " + composition.name() + " » chargée ("
+                + composition.ruleProfile().displayName() + modules + ")."));
         int present = game.session().participants().size();
         int minimum = config.integer("minimum-players", 6);
         if (present != composition.size()) {

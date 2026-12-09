@@ -28,7 +28,7 @@ visuel en jeu figurent dans la [recette client](../docs/testing/validation-histo
 
 Sur l’instance isolée de `Lancer-serveur-test.bat`, le plugin propose le pack intégré au JAR sur `127.0.0.1`. Le réglage `resource-pack.local-test: false` désactive cette offre locale.
 
-La configuration par défaut demande automatiquement le ZIP hébergé sur GitHub Releases. L’URL est un téléchargement HTTPS direct sans authentification ni page intermédiaire ; le SHA-1 correspond au ZIP de 1 039 346 octets vérifié depuis un client HTTP public. Le pack reste facultatif (`required: false`) : les joueurs peuvent le refuser et conserver l’interface vanilla. Après publication d’une version corrective, mettez à jour l’URL de version si le pack change et recalculez son SHA-1.
+La configuration par défaut garde le pack corrigé en mode local (`local-test: true`, `enabled: false`) tant que son ZIP n’est pas publié. Après publication d’une version corrective, renseignez une URL HTTPS directe, activez le pack et recalculez son SHA-1. Le pack reste facultatif (`required: false`) : les joueurs peuvent le refuser et conserver l’interface vanilla.
 
 Hébergez le **ZIP** sur une URL HTTPS publique qui retourne directement le fichier,
 sans page de connexion, mot de passe, page HTML ou lien temporaire. Un chemin local
@@ -52,7 +52,7 @@ Le plugin conserve une présentation vanilla quand le pack n’a pas été accep
 
 Les modèles sont nommés `nocturne:villager`, `nocturne:werewolf`, `nocturne:seer`,
 `nocturne:witch`, `nocturne:guard`, `nocturne:hunter`, `nocturne:cupid`,
-`nocturne:raven`, `nocturne:white_wolf`, `nocturne:jester`, `nocturne:vote` et
+`nocturne:raven`, `nocturne:white_wolf`, `nocturne:jester`, `nocturne:gypsy`, `nocturne:vote` et
 `nocturne:power`. Les menus utilisent aussi `nocturne:val_map`, `nocturne:fort_map` et
 `nocturne:tribunal_seal`. Chaque fichier `assets/nocturne/items/*.json` pointe vers un
 modèle d’objet `minecraft:item/generated`. Aucune texture ni définition d’objet

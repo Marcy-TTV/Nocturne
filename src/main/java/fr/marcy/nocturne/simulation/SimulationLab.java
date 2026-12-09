@@ -404,7 +404,7 @@ public final class SimulationLab implements AutoCloseable {
             case DAY_DISCUSSION -> "Débat";
             case DAY_NOMINATION -> "Tribunal";
             case DAY_VOTE -> "Vote";
-            case NIGHT_ACTIONS -> "La nuit tombe";
+            case NIGHT_ACTIONS -> "Actions nuit";
             case VILLAGE_VERDICT -> "Grâce";
             case SERVANT_CHOICE, DEATH_RESOLUTION -> "Réactions";
             case PAUSED -> "En pause";

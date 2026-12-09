@@ -681,8 +681,10 @@ public final class PlayerMenu {
         int end = Math.min(first + pageSize, availableRoles.size());
         for (int index = first; index < end; index++) {
             RoleId role = availableRoles.get(index);
-            menu.button(index - first, RolePresentation.icon(role), controller.messages().roleName(role),
-                    List.of(controller.messages().roleDescription(role)), null);
+            menu.button(index - first,
+                    illustratedItem(player, GuiMenu.item(RolePresentation.icon(role), controller.messages().roleName(role),
+                            List.of(controller.messages().roleDescription(role))),
+                            role.name().toLowerCase(java.util.Locale.ROOT)), null);
         }
         if (pageSize == 21) {
             menu.button(22, Material.ARROW, "Règles", List.of(), e -> rules(player));

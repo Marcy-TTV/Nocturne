@@ -158,11 +158,11 @@ events:
   nocturne-omen: "<aqua>L’esprit répond : <answer>.</aqua>"
   nocturne-oracle: "<aqua><target> appartient-il à la meute ? <answer>.</aqua>"
   spirit-chosen: "<aqua><player> sera le Spirite. Le premier mort pourra lui transmettre la réponse à l’aube.</aqua>"
-  spirit-question: "<aqua>Spiritisme · variante Nocturne. <player> est Spirite. <question></aqua>"
-  spirit-answer: "<aqua><question> Réponse de l’esprit : <answer>. Ouvrez votre Journal pour la transmettre.</aqua>"
-  spirit-dead-turn: "<aqua>Votre voix revient un instant. Transmettez la réponse exacte au Spirite depuis votre Journal, ou gardez le silence.</aqua>"
-  spirit-relay-turn: "<aqua>L’esprit vous a répondu. Vous pouvez publier sa réponse depuis votre Journal.</aqua>"
-  spirit-public: "<aqua><player> transmet la voix des morts : <question> <answer>.</aqua>"
+  spirit-question: "<aqua>Spiritisme · étape 4/5 · réception privée. <player> est Spirite. Question : <question></aqua>"
+  spirit-answer: "<aqua>Spiritisme · réponse exacte : <answer>. Le premier mort peut consentir à la transmettre depuis son Journal.</aqua>"
+  spirit-dead-turn: "<aqua>Spiritisme · étape 3/5 · consentement. Votre voix revient un instant : consentez à transmettre la réponse exacte au Spirite, ou gardez le silence.</aqua>"
+  spirit-relay-turn: "<aqua>Spiritisme · étape 5/5 · publication facultative. Vous avez reçu la réponse privée ; publiez-la depuis votre Journal si vous le souhaitez.</aqua>"
+  spirit-public: "<aqua>Spiritisme publié · <player> transmet la voix des morts : <question> <answer>.</aqua>"
   spirit-silence: "<gray>La séance s’achève dans le silence.</gray>"
   village-housing: '<color:#E8BB77>Les métiers et logements sont attribués. Consultez-les dans le Journal.</color>'
   village-housing-offer: '<color:#E5B95B><player> vous propose <building>. Acceptez ou refusez dans vos actions.</color>'
